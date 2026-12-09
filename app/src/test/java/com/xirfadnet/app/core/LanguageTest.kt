@@ -34,4 +34,15 @@ class LanguageTest {
         assertTrue(fr, fr.replace(' ', ' ').replace(' ', ' ') == "150 000")
         assertEquals("150,000", Formatters.number(150000, AppLanguage.EN))
     }
+
+    /**
+     * Arabic amounts use Arabic-Indic digits and the Arabic thousands separator, which stay in
+     * order inside right-to-left text. A plain space between digit groups would let the bidi
+     * algorithm show "150 000" as "000 150", so none may appear.
+     */
+    @Test fun `arabic numbers have no space between digit groups`() {
+        val ar = Formatters.number(150000, AppLanguage.AR)
+        assertTrue(ar, ar.none { it.isWhitespace() || it == '\u00A0' || it == '\u202F' })
+        assertTrue(ar, ar.length >= 6)
+    }
 }

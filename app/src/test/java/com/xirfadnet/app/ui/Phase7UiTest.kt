@@ -1,10 +1,12 @@
 package com.xirfadnet.app.ui
 
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.support.SupportRepository
@@ -69,6 +71,14 @@ class Phase7UiTest {
         assertEquals("Your request has been sent. An administrator will delete your account and its data.", message)
         compose.onNodeWithTag("deletion_sent").assertIsDisplayed()
         compose.onNodeWithTag("deletion_request").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "ar")
+    fun arabicIsRightToLeft() {
+        var direction: LayoutDirection? = null
+        compose.setContent { XirfadNetTheme { direction = LocalLayoutDirection.current } }
+        compose.waitForIdle()
+        assertEquals(LayoutDirection.Rtl, direction)
     }
 
     @Test fun notFoundIsTagged() {

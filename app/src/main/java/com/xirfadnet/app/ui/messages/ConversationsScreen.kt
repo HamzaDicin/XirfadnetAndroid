@@ -40,6 +40,7 @@ import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.messaging.LiveEvent
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.MessagingRepository
@@ -68,6 +69,7 @@ class ConversationsViewModel @Inject constructor(
     auth: AuthRepository,
     private val messaging: MessagingRepository,
     live: LiveUpdates,
+    private val cache: UserCache,
 ) : SignedInViewModel(auth) {
     private val _state = MutableStateFlow(ConversationsState())
     val state: StateFlow<ConversationsState> = _state.asStateFlow()
@@ -82,7 +84,7 @@ class ConversationsViewModel @Inject constructor(
         viewModelScope.launch {
             val uid = user().userId
             if (pull) _state.update { it.copy(refreshing = true) }
-            val r = messaging.inbox(uid).toLoadable()
+            val r = cache.load(cache.inbox(uid)) { messaging.inbox(uid) }.toLoadable()
             // A failed background refresh keeps the list already shown.
             _state.update { s ->
                 val keep = r is Loadable.Failed && s.inbox is Loadable.Ready && !pull

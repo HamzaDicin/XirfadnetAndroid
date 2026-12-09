@@ -145,6 +145,7 @@ Where the website's code and the original brief disagreed, the app follows the w
 
 12. Deep links (phase 7): the app opens these website links itself — `/jobs/<id>`, `/workers/<id>`, `/tenders/<id>`, `/tenders/new`, `/tenders/manage/<token>` and `/reset-password`. Every other address of the website keeps opening in the browser. A malformed id shows the "Page not found" screen. "Log in" from a job, worker or tender page comes back to that page after logging in (the website's `?next=`); only paths of this site are accepted as `next`.
 13. Job, worker and tender pages have a Share button that sends the public website link through the Android share sheet.
+14. Offline: besides trades, locations and site settings, the app keeps the last copy of "My jobs", "My applications" and the conversation list, and shows it when the network is down (with the offline banner). These copies belong to the signed-in user, are removed at sign-out and are not included in Android backups. Home and My tenders can be refreshed by pulling down, like the other lists.
 
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
 

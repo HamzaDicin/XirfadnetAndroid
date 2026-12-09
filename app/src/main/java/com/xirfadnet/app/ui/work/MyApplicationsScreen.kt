@@ -35,6 +35,7 @@ import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.MyApplication
@@ -69,6 +70,7 @@ class MyApplicationsViewModel @Inject constructor(
     auth: AuthRepository,
     private val repository: ApplicationsRepository,
     reference: ReferenceRepository,
+    private val cache: UserCache,
 ) : SignedInViewModel(auth) {
     private val _rows = MutableStateFlow<Loadable<List<MyApplication>>>(Loadable.Loading)
     val rows: StateFlow<Loadable<List<MyApplication>>> = _rows.asStateFlow()
@@ -83,7 +85,8 @@ class MyApplicationsViewModel @Inject constructor(
     fun load(pull: Boolean = false) {
         viewModelScope.launch {
             if (pull) _refreshing.value = true else _rows.value = Loadable.Loading
-            _rows.value = repository.mine(user().userId).toLoadable()
+            val uid = user().userId
+            _rows.value = cache.load(cache.myApplications(uid)) { repository.mine(uid) }.toLoadable()
             _refreshing.value = false
         }
     }

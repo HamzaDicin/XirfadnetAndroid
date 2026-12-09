@@ -99,9 +99,24 @@ interface ReferenceDao {
     }
 }
 
+/** The signed-in user's offline lists, stored in `cached_json` (see UserCache). */
+@Dao
+interface UserCacheDao {
+    @Query("SELECT * FROM cached_json WHERE `key` = :key")
+    suspend fun get(key: String): CachedJson?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(value: CachedJson)
+
+    /** Removes every document whose key starts with [prefix]. */
+    @Query("DELETE FROM cached_json WHERE `key` LIKE :prefix || '%'")
+    suspend fun deletePrefix(prefix: String)
+}
+
 @Database(entities = [TradeEntity::class, LocationEntity::class, CachedJson::class], version = 1, exportSchema = true)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun reference(): ReferenceDao
+    abstract fun userCache(): UserCacheDao
 }
 
 @Module
@@ -115,4 +130,7 @@ object DatabaseModule {
 
     @Provides
     fun referenceDao(db: AppDatabase): ReferenceDao = db.reference()
+
+    @Provides
+    fun userCacheDao(db: AppDatabase): UserCacheDao = db.userCache()
 }

@@ -6,6 +6,7 @@ import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.LanguageManager
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.prefs.PreferencesRepository
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.core.network.Connectivity
@@ -35,6 +36,7 @@ class AppViewModel @Inject constructor(
     private val live: LiveUpdates,
     connectivity: Connectivity,
     config: SupabaseConfig,
+    private val userCache: UserCache,
 ) : ViewModel() {
     val isConfigured: Boolean = config.isConfigured
 
@@ -72,6 +74,10 @@ class AppViewModel @Inject constructor(
 
     init {
         if (isConfigured) {
+            // The offline copies of the user's lists are removed as soon as nobody is signed in.
+            viewModelScope.launch {
+                auth.state.filter { it == AuthState.SignedOut }.collect { userCache.clear() }
+            }
             // Trades, locations and site settings: refreshed at start and whenever the network comes back.
             viewModelScope.launch {
                 connectivity.online.distinctUntilChanged().filter { it }.collect { reference.refresh() }

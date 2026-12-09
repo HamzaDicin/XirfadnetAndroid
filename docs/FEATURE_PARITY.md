@@ -228,14 +228,14 @@ uses the same two column lists as `lib/supabase.ts`.
 - [x] Somali (`so.json`) is not imported.
 
 ### 5.2 RTL
-- [ ] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web).
+- [x] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web). *Phone numbers, e-mails, logins and the manage link use a left-to-right text direction everywhere they are shown. Arabic amounts use Arabic-Indic digits and the Arabic thousands separator (no spaces), which keep their order in right-to-left text, so they need no override.*
 
 ### 5.3 Formatting
 - [x] Money: `common.djf` template ("{{amount}} FDJ" in French) with locale number format (fr, en-GB, ar-DJ) + `common.perDay`. Dates: medium style; relative "time ago" like `timeAgo`.
 
 ### 5.4 Offline / performance
-- [ ] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *P2: trades, locations and site settings done (refreshed at start and when the network returns); the rest with their screens.*
-- [ ] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *P2: done for the public lists (Coil 3 default memory + disk cache).*
+- [x] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *Trades, locations and site settings since P2. My jobs, my applications and the conversation list are saved as JSON in `cached_json` (`UserCache`) each time they load; on a network error the last copy is shown under the offline banner. Server refusals are never replaced by the copy. Copies are per user and removed when nobody is signed in; the database is excluded from backups.*
+- [x] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *Public lists: Paging 3 (12 per page). Admin lists: numbered pages of 20 (§6). Notifications and chat history page as in §6. The user's own lists (my jobs, applications, applicants, favourites, verification, my tenders, conversations) load in full, as on the website. Every list has skeletons, retry and pull-to-refresh (Home and My tenders added now). Coil 3 loads images at the size they are shown, with its memory and disk cache.*
 
 ### 5.5 Deep links and sharing — P7
 - [x] App Links (`autoVerify`) for `https://xirfadnet.com` (host from `SITE_URL`): `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/new`, `/tenders/manage/{token}`, `/reset-password`. Share buttons (job, worker, tender) build these URLs. Bad ids and unknown paths → `NotFoundScreen`. One parser (`DeepLinks`) maps every web route of §1, so `next` can point at any of them; pages that need an account go through Login first.

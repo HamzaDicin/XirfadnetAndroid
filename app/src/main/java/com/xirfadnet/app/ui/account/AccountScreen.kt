@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -74,7 +75,8 @@ fun AccountScreen(
         Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         if (state.profile?.isSuspended == true) ErrorBanner(stringResource(R.string.account_suspendedBanner))
         Section(R.string.account_info) {
-            Labeled(if (state.isPhoneAccount) R.string.fields_loginPhone else R.string.fields_email, state.login)
+            // Phone numbers and e-mails stay left-to-right in Arabic, as the website's dir="ltr"
+            Labeled(if (state.isPhoneAccount) R.string.fields_loginPhone else R.string.fields_email, state.login, ltr = true)
             state.profile?.let { Labeled(R.string.account_role, stringResource(roleLabel(it.role))) }
         }
         Section(R.string.account_preferences) {
@@ -125,10 +127,11 @@ private fun Section(title: Int, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Labeled(label: Int, value: String) {
+private fun Labeled(label: Int, value: String, ltr: Boolean = false) {
     Column {
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.bodyLarge)
+        val style = MaterialTheme.typography.bodyLarge
+        Text(value, style = if (ltr) style.copy(textDirection = TextDirection.Ltr) else style)
     }
 }
 

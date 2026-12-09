@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +43,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -106,47 +109,50 @@ data class HomeActions(
     val about: () -> Unit,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(signedIn: Boolean, actions: HomeActions, viewModel: HomeViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
     val lang = currentLanguage()
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Hero(signedIn, ref, lang, actions) }
-        item { Stats(state.stats, lang, Modifier.padding(horizontal = 16.dp)) }
-        item { HowItWorks(signedIn, actions, Modifier.padding(horizontal = 16.dp)) }
-        item { PopularTrades(ref, state.tradeCounts, lang, onTrade = { actions.search(true, it, null) }) }
-        section(
-            title = { SectionHeader(stringResource(R.string.home_featured_title), subtitle = stringResource(R.string.home_featured_subtitle),
-                action = { ViewAll(actions.allWorkers) }) },
-            data = state.featured,
-            onRetry = viewModel::loadFeatured,
-            empty = {
-                EmptyState(stringResource(R.string.home_featured_empty), icon = Icons.Outlined.Groups, action = {
-                    Button(onClick = { actions.signup(false) }) { Text(stringResource(R.string.home_hero_ctaWorker)) }
-                })
-            },
-        ) { w -> WorkerCard(w, ref, onClick = { actions.worker(w.id) }) }
-        section(
-            title = { SectionHeader(stringResource(R.string.home_latest_title), subtitle = stringResource(R.string.home_latest_subtitle),
-                action = { ViewAll(actions.allJobs) }) },
-            data = state.jobs,
-            onRetry = viewModel::loadJobs,
-            empty = {
-                EmptyState(stringResource(R.string.home_latest_empty), icon = Icons.Outlined.WorkOutline, action = {
-                    Button(onClick = actions.postJob) { Text(stringResource(R.string.jobs_post)) }
-                })
-            },
-        ) { j -> JobCard(j, ref, onClick = { actions.job(j.id) }) }
-        item { TendersIntro(actions, Modifier.padding(horizontal = 16.dp)) }
-        section(
-            title = null,
-            data = state.tenders,
-            onRetry = viewModel::loadTenders,
-            empty = { EmptyState(stringResource(R.string.tenders_empty), icon = Icons.Outlined.Description,
-                description = stringResource(R.string.tenders_emptyText)) },
-        ) { t -> TenderCard(t, ref, onClick = { actions.tender(t.id) }) }
-        item { CallToAction(signedIn, actions, Modifier.padding(horizontal = 16.dp)) }
+    PullToRefreshBox(state.refreshing, onRefresh = viewModel::pull, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            item { Hero(signedIn, ref, lang, actions) }
+            item { Stats(state.stats, lang, Modifier.padding(horizontal = 16.dp)) }
+            item { HowItWorks(signedIn, actions, Modifier.padding(horizontal = 16.dp)) }
+            item { PopularTrades(ref, state.tradeCounts, lang, onTrade = { actions.search(true, it, null) }) }
+            section(
+                title = { SectionHeader(stringResource(R.string.home_featured_title), subtitle = stringResource(R.string.home_featured_subtitle),
+                    action = { ViewAll(actions.allWorkers) }) },
+                data = state.featured,
+                onRetry = viewModel::loadFeatured,
+                empty = {
+                    EmptyState(stringResource(R.string.home_featured_empty), icon = Icons.Outlined.Groups, action = {
+                        Button(onClick = { actions.signup(false) }) { Text(stringResource(R.string.home_hero_ctaWorker)) }
+                    })
+                },
+            ) { w -> WorkerCard(w, ref, onClick = { actions.worker(w.id) }) }
+            section(
+                title = { SectionHeader(stringResource(R.string.home_latest_title), subtitle = stringResource(R.string.home_latest_subtitle),
+                    action = { ViewAll(actions.allJobs) }) },
+                data = state.jobs,
+                onRetry = viewModel::loadJobs,
+                empty = {
+                    EmptyState(stringResource(R.string.home_latest_empty), icon = Icons.Outlined.WorkOutline, action = {
+                        Button(onClick = actions.postJob) { Text(stringResource(R.string.jobs_post)) }
+                    })
+                },
+            ) { j -> JobCard(j, ref, onClick = { actions.job(j.id) }) }
+            item { TendersIntro(actions, Modifier.padding(horizontal = 16.dp)) }
+            section(
+                title = null,
+                data = state.tenders,
+                onRetry = viewModel::loadTenders,
+                empty = { EmptyState(stringResource(R.string.tenders_empty), icon = Icons.Outlined.Description,
+                    description = stringResource(R.string.tenders_emptyText)) },
+            ) { t -> TenderCard(t, ref, onClick = { actions.tender(t.id) }) }
+            item { CallToAction(signedIn, actions, Modifier.padding(horizontal = 16.dp)) }
+        }
     }
 }
 
