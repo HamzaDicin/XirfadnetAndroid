@@ -122,6 +122,7 @@ data class DashboardActions(
     val applicants: (String) -> Unit,
     val favourites: () -> Unit,
     val verification: () -> Unit,
+    val messages: () -> Unit,
     val message: (String) -> Unit,
 )
 
@@ -248,7 +249,7 @@ private fun WorkerDashboardContent(
             Stat(Icons.Outlined.CheckCircle, stringResource(R.string.appStatus_accepted),
                 apps?.count { it.status == ApplicationStatus.Accepted }?.toLong(), m, actions.myApplications)
         },
-        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m) },
+        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
         { m ->
             Stat(Icons.Outlined.StarOutline, stringResource(R.string.dashboard_reviews), worker?.reviewCount?.toLong(), m) {
                 actions.publicProfile(signedIn.userId)
@@ -402,7 +403,7 @@ private fun EmployerDashboardContent(state: DashboardState, ref: ReferenceData, 
             Stat(Icons.Outlined.WorkOutline, stringResource(R.string.dashboard_openJobs), open, m, actions.myJobs)
         },
         { m -> Stat(Icons.Outlined.Groups, stringResource(R.string.dashboard_newApplicants), jobs?.sumOf { it.newApplicants }?.toLong(), m, actions.myJobs) },
-        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m) },
+        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
         { m -> Stat(Icons.Outlined.FavoriteBorder, stringResource(R.string.favourites_title), d.favourites, m, actions.favourites) },
     )
     XnCard(padding = 20.dp) {

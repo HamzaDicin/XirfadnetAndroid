@@ -30,3 +30,6 @@ import kotlinx.serialization.Serializable
 @Serializable data class ApplicantsRoute(val jobId: String)
 @Serializable data object FavouritesRoute
 @Serializable data object VerificationRoute
+@Serializable data object MessagesRoute
+@Serializable data class ChatRoute(val id: String)
+@Serializable data object NotificationsRoute

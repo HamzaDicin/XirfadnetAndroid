@@ -16,6 +16,7 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** Number, money and date formatting with the same locales as the website (fr, en-GB, ar-DJ). */
+@Suppress("TooManyFunctions") // one small function per format of the website
 object Formatters {
     private const val MINUTE = 60L
     private const val HOUR = 3_600L
@@ -57,6 +58,12 @@ object Formatters {
             parseInstant(value)?.atZone(ZoneId.systemDefault())?.toLocalDate()
         } ?: return ""
         return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(lang.formatLocale).format(local)
+    }
+
+    /** Short local time ("14:05" / "2:05 pm"), like `formatDate(d, lang, { timeStyle: "short" })`. */
+    fun time(value: String?, lang: AppLanguage): String {
+        val instant = parseInstant(value) ?: return ""
+        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(lang.formatLocale).format(instant.atZone(ZoneId.systemDefault()))
     }
 
     /** "décembre 2026", for "member since". */

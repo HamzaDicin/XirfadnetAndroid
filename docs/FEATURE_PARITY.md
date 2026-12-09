@@ -92,7 +92,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 - [x] **Jobs list**: only `status=open` and `is_approved`; search on title/description (debounced 400 ms, `%,()` stripped as on web); filters trade, location, pay type (daily / fixed); newest first; page 12; result count; "clear filters"; empty state differs with / without filters. Employers get a "Post a job" action. *P2: done except the employer "Post a job" action (P3, with the job form).*
 - [x] **Job detail**: trade, status, "pending approval" note for the owner, posted ago, pay (per day or fixed), location, workers needed, start date ("flexible"), duration (plural days/weeks/months), description, employer card (company name when company, Verified badge, type). Owner: "View applicants", "Edit". Signed out: sign-up / log-in (with `next`). Report (not owner). Share link. *P2: done for everyone; the owner's "View applicants" / "Edit" and the worker's Apply come in P3.*
 - [x] **Workers directory** (`worker_directory`): trade (`trade_ids` contains), location, min experience (1/3/5/10), min rating (3/4/4.5), available only, verified only; sort rating (default) / experience / daily rate low→high (nulls last) / newest; page 12.
-- [x] **Worker detail**: cover, avatar, name + Verified, main trade, rating stars + count, location, years, bio, other trades, portfolio grid + full-screen viewer, daily rate or "on request", availability, certificates (title, issuer · year), member since, visible reviews (up to 50, with employer, job title, comment). **Phone / WhatsApp only when signed in** (`profiles.phone, whatsapp` — anon has no column grant). Call link for any signed-in viewer except self. Employer actions: Message, WhatsApp (pre-filled text `workers.waText`), favourite toggle. Signed out: "Log in to contact". Own profile: "Edit profile". Report (not self). Share. *P2: done except "Message" (P4, with messaging).*
+- [x] **Worker detail**: cover, avatar, name + Verified, main trade, rating stars + count, location, years, bio, other trades, portfolio grid + full-screen viewer, daily rate or "on request", availability, certificates (title, issuer · year), member since, visible reviews (up to 50, with employer, job title, comment). **Phone / WhatsApp only when signed in** (`profiles.phone, whatsapp` — anon has no column grant). Call link for any signed-in viewer except self. Employer actions: Message, WhatsApp (pre-filled text `workers.waText`), favourite toggle. Signed out: "Log in to contact". Own profile: "Edit profile". Report (not self). Share.
 - [x] **About**, **Terms**, **Privacy** (6 sections each, text from i18n).
 - [x] **Contact**: name 2–120, e-mail ≤ 200, optional phone, message 5–4000 → `contact_messages`. Server limit 3 / e-mail / hour and 30 / hour site-wide (error "contact rate limit exceeded" → `errors.rateLimited`). Shows contact e-mail, phone, WhatsApp, address from `site_settings`.
 
@@ -107,19 +107,19 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 ### 2.4 Worker — P3
 
 - [x] **Apply** from job detail with a message ≤ 1000 (only if job is open and user not suspended). Server forces `status=sent`; `job_not_open` → `errors.jobNotOpen`.
-- [x] After applying: "already applied", status badge, "Message employer" (`get_or_create_conversation(employer, job)`), **Withdraw** (delete) unless accepted. *("Message employer" arrives with messaging in P4.)*
-- [x] **My applications**: tabs All / Sent / Viewed / Accepted / Rejected with counts; job status badge when not open; employer (company name first), location, pay; "job removed" when the job is gone. *("Message employer" comes in P4.)*
-- [x] **Worker dashboard**: availability switch; stats (applications sent, accepted, unread messages *(count only until P4)*, reviews → public profile); 5 recent applications; 4 suggested open jobs in the main trade (or "set your trade"); profile strength % from 6 checks (photo, trade, location, bio > 20 chars, ≥ 1 portfolio photo, verified); buttons Edit profile, Get verified (if not), Browse tenders; rating card when reviews > 0.
+- [x] After applying: "already applied", status badge, "Message employer" (`get_or_create_conversation(employer, job)`), **Withdraw** (delete) unless accepted.
+- [x] **My applications**: tabs All / Sent / Viewed / Accepted / Rejected with counts; job status badge when not open; employer (company name first), location, pay; "Message employer"; "job removed" when the job is gone.
+- [x] **Worker dashboard**: availability switch; stats (applications sent, accepted, unread messages → Messages, reviews → public profile); 5 recent applications; 4 suggested open jobs in the main trade (or "set your trade"); profile strength % from 6 checks (photo, trade, location, bio > 20 chars, ≥ 1 portfolio photo, verified); buttons Edit profile, Get verified (if not), Browse tenders; rating card when reviews > 0.
 
 ### 2.5 Employer — P3
 
 - [x] **Job form** (new / edit): title 3–120, trade (required), location (required), description 10–4000 (DB max 4000), workers 1–500, start date, duration 1–1000 + unit, pay type, amount 0–100 000 000, status. Insert sets `employer_id`; server decides `is_approved` from `require_job_approval`. Toast: published / submitted for review / updated. Pre-approval note when the setting is on. Disabled when suspended.
 - [x] **My jobs**: status, "pending approval", "N new applicants" (status `sent`), trade · location · pay, age; menu: view, edit, change status (open / filled / closed / completed), delete with confirmation; applicants button with count.
-- [x] **Applicants**: opening the list marks every `sent` application as `viewed` (worker gets notified). For each: avatar, name, Verified, status, trade · years, rating, message, age; Accept / Reject (hidden once job completed); Message *(P4)*; WhatsApp (from `profiles.whatsapp` or phone); "Mark job completed" (confirm) when ≥ 1 accepted; after completion: "Rate" per accepted worker, or "Reviewed ★N". Empty state links to Workers filtered by the job's trade.
+- [x] **Applicants**: opening the list marks every `sent` application as `viewed` (worker gets notified). For each: avatar, name, Verified, status, trade · years, rating, message, age; Accept / Reject (hidden once job completed); Message; WhatsApp (from `profiles.whatsapp` or phone); "Mark job completed" (confirm) when ≥ 1 accepted; after completion: "Rate" per accepted worker, or "Reviewed ★N". Empty state links to Workers filtered by the job's trade.
 - [x] **Review**: 1–5 stars + comment ≤ 1000, once per (job, worker); `review_not_allowed` → `errors.reviewNotAllowed`.
 - [x] **Employer dashboard**: Post a job, Find workers, My tenders *(opens the website until P5)*, Get verified / Verified chip; stats (open jobs, new applicants, unread messages, favourites); 6 latest jobs with applicant counts and total applications.
 - [x] **Favourites**: list in saved order (`favourites` → `worker_directory`), toggle on worker detail.
-- [x] Employers can call / WhatsApp workers (see 2.2); in-app messaging comes in P4.
+- [x] Employers can call / WhatsApp / message workers (see 2.2).
 
 ### 2.6 Verification — P3
 
@@ -130,21 +130,21 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.7 Messaging — P4
 
-- [ ] Conversation list: other party (avatar, name), last message or job title, time ago, unread count per conversation (bold), newest first.
-- [ ] Chat: day separators, bubbles (mine / theirs, RTL-aware corners), time, ✓ sent / ✓✓ read, body 1–2000, send disabled when suspended, link to worker profile (employer side) and to the job.
-- [ ] Opening a chat with unread incoming messages calls `mark_conversation_read`.
-- [ ] Start a chat from worker detail, job detail (after applying), My applications, Applicants → `get_or_create_conversation(p_other, p_job)`. `invalid_participants` / `account_suspended` mapped.
-- [ ] Realtime (one channel per user, as `useRealtimeSync`): `messages` INSERT, `conversations` *, `notifications` * filtered by `user_id`. Unread total badge from `unread_message_count`.
-- [ ] Loads last 500 messages (web) → app pages older messages on scroll.
+- [x] Conversation list: other party (avatar, name), last message or job title, time ago, unread count per conversation (bold), newest first.
+- [x] Chat: day separators, bubbles (mine / theirs, RTL-aware corners), time, ✓ sent / ✓✓ read, body 1–2000, send disabled when suspended, link to worker profile (employer side) and to the job.
+- [x] Opening a chat with unread incoming messages calls `mark_conversation_read`.
+- [x] Start a chat from worker detail, job detail (after applying), My applications, Applicants → `get_or_create_conversation(p_other, p_job)`. `invalid_participants` / `account_suspended` mapped.
+- [x] Realtime (one channel per user, as `useRealtimeSync`): `messages` INSERT, `conversations` *, `notifications` * filtered by `user_id`. Unread total badge from `unread_message_count`.
+- [x] Loads last 500 messages (web) → app pages older messages on scroll.
 
 ### 2.8 Notifications — P4
 
-- [ ] Types and text / destination exactly as `lib/notifications.ts`:
+- [x] Types and text / destination exactly as `lib/notifications.ts`:
   `application_new` → Applicants of the job · `application_status` → My applications · `message_new` → Chat ·
-  `review_new` → own public profile (worker) / Dashboard · `verification_approved` / `verification_rejected` (with reason) → Verification ·
-  `tender_bid` → My tenders · unknown → Notifications.
-- [ ] Bell badge (unread count, "9+"), list with unread highlight, tap = mark read + open, mark all read, delete one.
-- [ ] Realtime refresh while the app is open. (No system push until the FCM phase.)
+  `review_new` → Profile edit (worker; the website links `/dashboard/profile`) / Dashboard · `verification_approved` / `verification_rejected` (with reason) → Verification ·
+  `tender_bid` → My tenders *(website until P5)* · unknown → Notifications.
+- [x] Bell badge (unread count, "9+"; counted on the server, the website counts its last 30), list with unread highlight, tap = mark read + open, mark all read, delete one.
+- [x] Realtime refresh while the app is open (the channel closes when the app goes to the background and reopens with fresh counts). (No system push until the FCM phase.)
 
 ### 2.9 Reports — P4
 

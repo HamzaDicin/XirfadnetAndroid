@@ -93,6 +93,10 @@ import com.xirfadnet.app.ui.components.accentText
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.tradeIcon
+import com.xirfadnet.app.ui.messages.MessageButton
+import com.xirfadnet.app.ui.messages.StartChat
+import com.xirfadnet.app.ui.messages.messageEmployerLabel
+import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.navigation.JobDetailRoute
 import com.xirfadnet.app.ui.report.ReportButton
 import com.xirfadnet.app.ui.theme.LocalExtraColors
@@ -208,6 +212,8 @@ data class JobDetailActions(
     val applicants: (String) -> Unit,
     val edit: (String) -> Unit,
     val message: (String) -> Unit,
+    /** Opens a conversation by id. */
+    val chat: (String) -> Unit,
 )
 
 @Composable
@@ -219,6 +225,7 @@ fun JobDetailScreen(actions: JobDetailActions, viewModel: JobDetailViewModel = h
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) { viewModel.messages.collect { actions.message(it.resolve(context)) } }
+    val startChat = rememberStartChat(actions.chat, actions.message)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (val j = job) {
             Loadable.Loading -> {
@@ -235,7 +242,7 @@ fun JobDetailScreen(actions: JobDetailActions, viewModel: JobDetailViewModel = h
                     })
                 } else {
                     JobContent(value, ref, auth, viewModel.shareUrl, actions)
-                    SidePanel(value, auth, application, busy, viewModel, actions)
+                    SidePanel(value, auth, application, busy, viewModel, actions, startChat)
                     EmployerCard(value)
                 }
             }
@@ -318,11 +325,12 @@ private fun SidePanel(
     busy: Boolean,
     viewModel: JobDetailViewModel,
     actions: JobDetailActions,
+    startChat: StartChat,
 ) {
     val signedIn = auth as? AuthState.SignedIn
     when {
         signedIn?.userId == job.employerId -> OwnerCard(job, actions)
-        signedIn?.profile?.role == Role.Worker -> ApplyCard(job, signedIn.profile.isSuspended, application, busy, viewModel)
+        signedIn?.profile?.role == Role.Worker -> ApplyCard(job, signedIn.profile.isSuspended, application, busy, viewModel, startChat)
         auth is AuthState.SignedOut -> SignedOutApply(actions)
         else -> Unit
     }
@@ -346,7 +354,14 @@ private fun OwnerCard(job: Job, actions: JobDetailActions) {
 }
 
 @Composable
-private fun ApplyCard(job: Job, suspended: Boolean, application: Loadable<Application?>, busy: Boolean, viewModel: JobDetailViewModel) {
+private fun ApplyCard(
+    job: Job,
+    suspended: Boolean,
+    application: Loadable<Application?>,
+    busy: Boolean,
+    viewModel: JobDetailViewModel,
+    startChat: StartChat,
+) {
     val extra = LocalExtraColors.current
     var message by rememberSaveable { mutableStateOf("") }
     XnCard(padding = 20.dp) {
@@ -373,6 +388,12 @@ private fun ApplyCard(job: Job, suspended: Boolean, application: Loadable<Applic
                             Text(stringResource(R.string.apply_status), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                             ApplicationStatusBadge(app.status)
                         }
+                        MessageButton(
+                            messageEmployerLabel(),
+                            enabled = !startChat.busy,
+                            onClick = { startChat.start(job.employerId, job.id) },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        )
                         if (app.status != ApplicationStatus.Accepted) {
                             TextButton(onClick = viewModel::withdraw, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                                 Text(stringResource(R.string.apply_withdraw), color = MaterialTheme.colorScheme.error)
