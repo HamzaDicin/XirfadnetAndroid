@@ -1,0 +1,11 @@
+{
+  "app": {
+    "setupText": "The app is not connected to its database yet. Add SUPABASE_URL and SUPABASE_ANON_KEY to local.properties (see the README), then rebuild.",
+    "theme": "Theme",
+    "themeSystem": "Same as system",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "loading": "Loading…",
+    "offline": "You are offline. Some information may be out of date."
+  }
+}
