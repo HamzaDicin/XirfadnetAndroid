@@ -13,7 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Place
@@ -179,7 +179,7 @@ private fun ReachUs(settings: SiteSettings?) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ContactLine(Icons.Outlined.Mail, settings.contactEmail, ltr = true) { Intents.email(context, settings.contactEmail) }
                 ContactLine(Icons.Outlined.Phone, settings.contactPhone, ltr = true) { Intents.open(context, telUri(settings.contactPhone)) }
-                ContactLine(Icons.Outlined.Chat, stringResource(R.string.app_whatsapp), tint = LocalExtraColors.current.success) {
+                ContactLine(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.app_whatsapp), tint = LocalExtraColors.current.success) {
                     Intents.open(context, whatsappLink(settings.contactWhatsapp).toUri())
                 }
                 ContactLine(Icons.Outlined.Place, settings.address, onClick = null)

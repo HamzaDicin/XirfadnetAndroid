@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.xirfadnet.app.R
+import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.Loadable
@@ -124,7 +125,7 @@ class JobDetailViewModel @Inject constructor(
     config: SupabaseConfig,
 ) : ViewModel() {
     val id: String = handle.toRoute<JobDetailRoute>().id
-    val shareUrl: String = "${config.siteUrl}/jobs/$id"
+    val shareUrl: String = SiteUrls.jobUrl(config.siteUrl, id)
     private val _job = MutableStateFlow<Loadable<Job?>>(Loadable.Loading)
     val job: StateFlow<Loadable<Job?>> = _job.asStateFlow()
     val auth: StateFlow<AuthState> = authRepository.state

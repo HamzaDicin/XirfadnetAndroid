@@ -137,14 +137,34 @@ Where the website's code and the original brief disagreed, the app follows the w
 4. Worker sign-up is by phone number only, employer sign-up by e-mail, as on the website (the website has no e-mail option for workers).
 5. Password reset by e-mail works for e-mail accounts only; phone accounts are reset by an administrator, as on the website.
 6. Tenders (phase 5): the posted view, the management screen and "My tenders" work as on the website. Management links are kept on the phone (newest first, at most 20) instead of in the browser, so a link saved on the website does not appear in the app until it is opened once in the app. The management screen refreshes every minute while it is on screen. A worker's name on a quote opens their profile.
-7. Account deletion: a "request deletion" form that sends a message to the administrators (phase 7).
-
+7. Account deletion (phase 7; the website has none, Google Play requires one): Account → "Request account deletion" sends a message to the administrators' contact inbox (`contact_messages`), after a confirmation. The message holds the user id, the login and the role; an administrator deletes the account from the admin area. No backend change. Administrators do not see this section. Phone accounts send their phone number; the admin inbox never shows their internal login address.
 8. Employer sign-up: the optional company registration document is picked with the system file picker (image or PDF). It is sent right after sign-up when a session comes back, as on the website. If e-mail confirmation is on, it is sent later from the Verification page. A failed upload does not block the new account.
 9. Bottom bar: workers and employers get Home · Jobs · Workers · Messages · Dashboard (Messages shows the unread count). Signed-out users and admins get Tenders instead of Messages. Admins get Home · Jobs · Workers · Tenders · Admin; the Admin tab replaces Messages and Dashboard. The notification bell is in the top bar for every signed-in user.
 10. Messages and notifications (phase 4): chat history loads 50 messages at a time and pages back on scroll (the website loads the last 500). The notification list pages through every notification (the website shows the last 100), and the bell opens the full list instead of a dropdown. Its count comes from the server, not from the loaded rows. Realtime runs only while the app is on screen.
 11. Admin (phase 6): the sign-up and activity charts use Vico; "by trade" and "by location" are drawn as native horizontal bars. Verification documents open in the app (images, and PDFs through the system PDF renderer, up to 10 pages), with "open in another app" through a 2-minute signed link. CSV exports are written to the app cache and shared through the Android share sheet. Trades and locations are edited in French, English and Arabic only; a new row copies the French name into the Somali column so the website still shows a name. Reordering is done by editing the sort order, as on the website.
 
+12. Deep links (phase 7): the app opens these website links itself — `/jobs/<id>`, `/workers/<id>`, `/tenders/<id>`, `/tenders/new`, `/tenders/manage/<token>` and `/reset-password`. Every other address of the website keeps opening in the browser. A malformed id shows the "Page not found" screen. "Log in" from a job, worker or tender page comes back to that page after logging in (the website's `?next=`); only paths of this site are accepted as `next`.
+13. Job, worker and tender pages have a Share button that sends the public website link through the Android share sheet.
+
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
+
+## App Links (opening website links in the app)
+
+The links above open in the app without asking only when Android can verify that the app and the website belong
+together. The website must serve [`docs/assetlinks.json`](docs/assetlinks.json) at
+`https://xirfadnet.com/.well-known/assetlinks.json` (content type `application/json`, no redirect), with the
+`REPLACE_…` values filled in:
+
+| Value | Where to find it |
+|---|---|
+| Play App Signing key SHA-256 | Play Console → the app → Test and release → App integrity → App signing |
+| Upload key SHA-256 | `keytool -list -v -keystore upload-key.jks -alias upload` (line `SHA256:`) |
+| Debug key SHA-256 (optional, for testing debug builds) | `keytool -list -v -keystore ~/.android/debug.keystore -storepass android` — it differs on every computer |
+
+Until the file is online, Android shows the usual "open with" choice, or the browser opens the link; the app still
+works. To check on a phone: `adb shell pm get-app-links com.xirfadnet.app` (`verified` next to `xirfadnet.com`).
+To test one link: `adb shell am start -a android.intent.action.VIEW -d "https://xirfadnet.com/jobs/<id>"`.
+The host follows `SITE_URL`; the app never changes the website.
 
 ## Fonts and assets
 

@@ -2,6 +2,8 @@ package com.xirfadnet.app.ui.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +43,18 @@ import com.xirfadnet.app.ui.auth.ResetPasswordViewModel
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.dashboard.roleLabel
 
-/** Account settings: login, role, preferences (language, theme), password, sign out. */
+/** The website footer's links, shown at the bottom of Account. */
+data class AccountLinks(
+    val about: () -> Unit,
+    val contact: () -> Unit,
+    val terms: () -> Unit,
+    val privacy: () -> Unit,
+)
+
+/**
+ * Account settings: login, role, preferences (language, theme), password, sign out, the
+ * request to delete the account (not for administrators) and the information links.
+ */
 @Composable
 fun AccountScreen(
     state: AuthState.SignedIn,
@@ -50,6 +64,8 @@ fun AccountScreen(
     onTheme: (ThemeMode) -> Unit,
     onPasswordSaved: () -> Unit,
     onSignOut: () -> Unit,
+    links: AccountLinks,
+    onMessage: (String) -> Unit,
     passwordViewModel: ResetPasswordViewModel = hiltViewModel(),
 ) {
     val pw by passwordViewModel.state.collectAsStateWithLifecycle()
@@ -74,6 +90,21 @@ fun AccountScreen(
             Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
             Text("  " + stringResource(R.string.nav_logout))
         }
+        if (!state.isAdmin) {
+            Section(R.string.app_deleteTitle) { DeletionSection(state, onMessage) }
+        }
+        LinksRow(links)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LinksRow(links: AccountLinks) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        TextButton(onClick = links.about, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_about)) }
+        TextButton(onClick = links.contact, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_contact)) }
+        TextButton(onClick = links.terms, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_terms)) }
+        TextButton(onClick = links.privacy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_privacy)) }
     }
 }
 

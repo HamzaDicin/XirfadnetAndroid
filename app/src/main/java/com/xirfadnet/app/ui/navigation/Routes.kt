@@ -3,7 +3,8 @@ package com.xirfadnet.app.ui.navigation
 import kotlinx.serialization.Serializable
 
 @Serializable data object HomeRoute
-@Serializable data object LoginRoute
+/** [next] is a path of the website to open after logging in (Login.tsx `?next=`), e.g. "/jobs/<id>". */
+@Serializable data class LoginRoute(val next: String? = null)
 @Serializable data class SignupRoute(val employer: Boolean = false)
 @Serializable data object ForgotPasswordRoute
 
@@ -11,6 +12,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class ResetPasswordRoute(val fragment: String? = null)
 @Serializable data object DashboardRoute
 @Serializable data object AccountRoute
+
+/** A website link the app does not know (the website's `*` route). */
+@Serializable data object NotFoundRoute
 
 /** Filters arrive from Home (hero search, popular trades), like the website's query string. */
 @Serializable data class JobsRoute(val trade: Int? = null, val location: Int? = null)

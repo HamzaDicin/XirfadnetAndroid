@@ -55,6 +55,7 @@ import androidx.navigation.toRoute
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.i18n.localName
+import com.xirfadnet.app.core.phone.PhoneAccount
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.ui.toLoadable
@@ -298,12 +299,16 @@ private fun MessageCard(m: ContactMessage, onRead: () -> Unit, onDelete: () -> U
                 Text(Formatters.date(m.createdAt, lang) + " " + Formatters.time(m.createdAt, lang), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Account-deletion requests of phone accounts carry the internal login address: show the phone only.
+            val phoneAccount = PhoneAccount.phoneOfAccount(m.email)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { Intents.email(context, m.email) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Text(m.email, style = MaterialTheme.typography.bodySmall.merge(Ltr), modifier = Modifier.padding(start = 4.dp))
+                if (phoneAccount == null) {
+                    TextButton(onClick = { Intents.email(context, m.email) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(m.email, style = MaterialTheme.typography.bodySmall.merge(Ltr), modifier = Modifier.padding(start = 4.dp))
+                    }
                 }
-                m.phone?.takeIf { it.isNotBlank() }?.let { phone ->
+                (m.phone?.takeIf { it.isNotBlank() } ?: phoneAccount)?.let { phone ->
                     TextButton(onClick = { Intents.dial(context, phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(phone, style = MaterialTheme.typography.bodySmall.merge(Ltr), modifier = Modifier.padding(start = 4.dp))

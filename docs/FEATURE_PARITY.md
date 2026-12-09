@@ -74,7 +74,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.1 Auth and account — P1
 
-- [x] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination. *P1: goes to Dashboard; the Admin tab arrives in P6 and `next` with deep links in P7.*
+- [x] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination. *P7: `next` is set by "log in" on job, worker and tender pages and by deep links to pages that need an account; only paths of this site are accepted.*
 - [x] **Sign-up, worker** = phone + password + full name + terms only (web has **no** e-mail option for workers). Calls Edge Function `phone-account` `{action:"signup", phone, password, full_name, lang}` and then signs in with the mapped e-mail → Profile edit. *P1: lands on Dashboard with the welcome message; Profile edit arrives in P2.*
 - [x] **Sign-up, employer** = e-mail sign-up (`auth.signUp`) with metadata `role, full_name, phone, lang, employer_type, company_name`. Phone is required (contact, not login). Company: company name (≥ 2) + optional registration document. If a session comes back: upload the doc to `documents`, insert `verification_documents(kind=company_registration)`, set `employer_profiles.registration_doc_path`. If not: "check your e-mail" screen. Detect "e-mail already registered" when `identities` is empty. *P1: everything except the optional document picker, which comes with the upload code in P2; until then the form shows the web's "send it later from Verification" note.*
 - [x] Validation like the web: name 2–120, password ≥ 8 (≤ 72 server side), phone regex `^\+?[\d\s-]{6,20}$`, and for workers `normalizePhone` ≠ null.
@@ -238,8 +238,10 @@ uses the same two column lists as `lib/supabase.ts`.
 - [ ] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *P2: done for the public lists (Coil 3 default memory + disk cache).*
 
 ### 5.5 Deep links and sharing — P7
-- [ ] App Links (`autoVerify`) for `https://xirfadnet.com`: `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/manage/{token}`, `/reset-password`. Share buttons build these URLs.
-- [ ] `assetlinks.json` delivered in `docs/assetlinks.json` for `https://xirfadnet.com/.well-known/assetlinks.json` (debug + release SHA-256). Not deployed by me.
+- [x] App Links (`autoVerify`) for `https://xirfadnet.com` (host from `SITE_URL`): `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/new`, `/tenders/manage/{token}`, `/reset-password`. Share buttons (job, worker, tender) build these URLs. Bad ids and unknown paths → `NotFoundScreen`. One parser (`DeepLinks`) maps every web route of §1, so `next` can point at any of them; pages that need an account go through Login first.
+- [x] `assetlinks.json` delivered in `docs/assetlinks.json` for `https://xirfadnet.com/.well-known/assetlinks.json`, with placeholders for the Play App Signing, upload and debug SHA-256 (see README → App Links). Not deployed by me.
+- [x] **Account deletion request** (Q4 a): Account → "Request account deletion" → confirmation → `contact_messages` insert (user id, login, role, optional reason ≤ 1000). Not shown to admins. Admin inbox hides the internal login address of phone accounts.
+- [x] **Account** footer links (About, Contact, Terms, Privacy) as the website's footer.
 
 ### 5.6 Trade icons
 Lucide names stored in `trades.icon` → Material Symbols equivalents: brick-wall→`Foundation`, hammer→`Hardware`, zap→`ElectricBolt`,

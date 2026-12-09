@@ -1,3 +1,4 @@
+import java.net.URI
 import java.util.Properties
 
 plugins {
@@ -42,6 +43,8 @@ android {
         buildConfigField("String", "SUPABASE_URL", quoted(config("SUPABASE_URL")))
         buildConfigField("String", "SUPABASE_ANON_KEY", quoted(config("SUPABASE_ANON_KEY")))
         buildConfigField("String", "SITE_URL", quoted(config("SITE_URL", "https://xirfadnet.com")))
+        // App Links open pages of this host (see AndroidManifest.xml)
+        manifestPlaceholders["siteHost"] = URI(config("SITE_URL", "https://xirfadnet.com")).host ?: "xirfadnet.com"
     }
 
     androidResources {
