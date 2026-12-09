@@ -88,21 +88,21 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.2 Public — P2
 
-- [ ] **Home**: hero with Jobs / Workers tabs + trade + location pickers → search; signed-out CTAs "I'm a worker / employer"; stats card (`public_stats`: workers, open_jobs, verified_workers, completed_jobs); How it works (3 worker + 3 employer steps); popular trades (top 8 by workers + open jobs from `trade_job_counts`, tap → Workers filtered); featured workers (`worker_directory` ordered verified ↓, rating ↓, reviews ↓, 6); latest jobs (6 open + approved); latest 3 open tenders + "Post a tender"; orange CTA; announcement banner.
-- [ ] **Jobs list**: only `status=open` and `is_approved`; search on title/description (debounced 400 ms, `%,()` stripped as on web); filters trade, location, pay type (daily / fixed); newest first; page 12; result count; "clear filters"; empty state differs with / without filters. Employers get a "Post a job" action.
-- [ ] **Job detail**: trade, status, "pending approval" note for the owner, posted ago, pay (per day or fixed), location, workers needed, start date ("flexible"), duration (plural days/weeks/months), description, employer card (company name when company, Verified badge, type). Owner: "View applicants", "Edit". Signed out: sign-up / log-in (with `next`). Report (not owner). Share link.
-- [ ] **Workers directory** (`worker_directory`): trade (`trade_ids` contains), location, min experience (1/3/5/10), min rating (3/4/4.5), available only, verified only; sort rating (default) / experience / daily rate low→high (nulls last) / newest; page 12.
-- [ ] **Worker detail**: cover, avatar, name + Verified, main trade, rating stars + count, location, years, bio, other trades, portfolio grid + full-screen viewer, daily rate or "on request", availability, certificates (title, issuer · year), member since, visible reviews (up to 50, with employer, job title, comment). **Phone / WhatsApp only when signed in** (`profiles.phone, whatsapp` — anon has no column grant). Call link for any signed-in viewer except self. Employer actions: Message, WhatsApp (pre-filled text `workers.waText`), favourite toggle. Signed out: "Log in to contact". Own profile: "Edit profile". Report (not self). Share.
-- [ ] **About**, **Terms**, **Privacy** (6 sections each, text from i18n).
-- [ ] **Contact**: name 2–120, e-mail ≤ 200, optional phone, message 5–4000 → `contact_messages`. Server limit 3 / e-mail / hour and 30 / hour site-wide (error "contact rate limit exceeded" → `errors.rateLimited`). Shows contact e-mail, phone, WhatsApp, address from `site_settings`.
+- [x] **Home**: hero with Jobs / Workers tabs + trade + location pickers → search; signed-out CTAs "I'm a worker / employer"; stats card (`public_stats`: workers, open_jobs, verified_workers, completed_jobs); How it works (3 worker + 3 employer steps); popular trades (top 8 by workers + open jobs from `trade_job_counts`, tap → Workers filtered); featured workers (`worker_directory` ordered verified ↓, rating ↓, reviews ↓, 6); latest jobs (6 open + approved); latest 3 open tenders + "Post a tender"; orange CTA; announcement banner. *P2: done; tapping a tender or "Post a tender" opens the website until the tender screens arrive in P5.*
+- [x] **Jobs list**: only `status=open` and `is_approved`; search on title/description (debounced 400 ms, `%,()` stripped as on web); filters trade, location, pay type (daily / fixed); newest first; page 12; result count; "clear filters"; empty state differs with / without filters. Employers get a "Post a job" action. *P2: done except the employer "Post a job" action (P3, with the job form).*
+- [x] **Job detail**: trade, status, "pending approval" note for the owner, posted ago, pay (per day or fixed), location, workers needed, start date ("flexible"), duration (plural days/weeks/months), description, employer card (company name when company, Verified badge, type). Owner: "View applicants", "Edit". Signed out: sign-up / log-in (with `next`). Report (not owner). Share link. *P2: done for everyone; the owner's "View applicants" / "Edit" and the worker's Apply come in P3.*
+- [x] **Workers directory** (`worker_directory`): trade (`trade_ids` contains), location, min experience (1/3/5/10), min rating (3/4/4.5), available only, verified only; sort rating (default) / experience / daily rate low→high (nulls last) / newest; page 12.
+- [x] **Worker detail**: cover, avatar, name + Verified, main trade, rating stars + count, location, years, bio, other trades, portfolio grid + full-screen viewer, daily rate or "on request", availability, certificates (title, issuer · year), member since, visible reviews (up to 50, with employer, job title, comment). **Phone / WhatsApp only when signed in** (`profiles.phone, whatsapp` — anon has no column grant). Call link for any signed-in viewer except self. Employer actions: Message, WhatsApp (pre-filled text `workers.waText`), favourite toggle. Signed out: "Log in to contact". Own profile: "Edit profile". Report (not self). Share. *P2: done except "Message" (P4, with messaging).*
+- [x] **About**, **Terms**, **Privacy** (6 sections each, text from i18n).
+- [x] **Contact**: name 2–120, e-mail ≤ 200, optional phone, message 5–4000 → `contact_messages`. Server limit 3 / e-mail / hour and 30 / hour site-wide (error "contact rate limit exceeded" → `errors.rateLimited`). Shows contact e-mail, phone, WhatsApp, address from `site_settings`.
 
 ### 2.3 Profiles and uploads — P2
 
-- [ ] **Avatar**: pick (Photo Picker), compress to WebP (≤ 0.3 MB, ≤ 512 px, quality 0.8), upload `avatars/<uid>/<epochMs>-<rand6>.webp` (`cacheControl 31536000`, no upsert), save public URL in `profiles.avatar_url`, delete the old file.
-- [ ] **Worker profile**: full name, phone (required), WhatsApp, location, main trade (required), secondary trades (chips, main excluded; saved by delete-all + insert in `worker_trades`), years 0–60, daily rate 0–1 000 000, availability, bio ≤ 1000, certificates (≤ 20; title 2–120, issuer ≤ 120, year 1950–2100) stored as JSON.
-- [ ] **Portfolio**: up to 12 photos, multi-pick, WebP ≤ 0.6 MB / 1600 px, URLs in `worker_profiles.portfolio_photos`, delete removes the file.
-- [ ] **Employer profile**: employer type, company name (required for companies, ≤ 160), contact / full name, phone, WhatsApp, location, description ≤ 1000, note + link to Verification for companies.
-- [ ] "View public profile" for workers. Save button enabled only when something changed.
+- [x] **Avatar**: pick (Photo Picker), compress to WebP (≤ 0.3 MB, ≤ 512 px, quality 0.8), upload `avatars/<uid>/<epochMs>-<rand6>.webp` (`cacheControl 31536000`, no upsert), save public URL in `profiles.avatar_url`, delete the old file.
+- [x] **Worker profile**: full name, phone (required), WhatsApp, location, main trade (required), secondary trades (chips, main excluded; saved by delete-all + insert in `worker_trades`), years 0–60, daily rate 0–1 000 000, availability, bio ≤ 1000, certificates (≤ 20; title 2–120, issuer ≤ 120, year 1950–2100) stored as JSON.
+- [x] **Portfolio**: up to 12 photos, multi-pick, WebP ≤ 0.6 MB / 1600 px, URLs in `worker_profiles.portfolio_photos`, delete removes the file.
+- [x] **Employer profile**: employer type, company name (required for companies, ≤ 160), contact / full name, phone, WhatsApp, location, description ≤ 1000, note + link to Verification for companies. *P2: the Verification link opens the dashboard until the Verification screen arrives in P3.*
+- [x] "View public profile" for workers. Save button enabled only when something changed.
 
 ### 2.4 Worker — P3
 
@@ -148,7 +148,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.9 Reports — P4
 
-- [ ] Report a user, job or tender: reason (spam, fraud, inappropriate, fake_profile, other) + details ≤ 1000. Signed-out tap → Login. Hidden on own items.
+- [ ] Report a user, job or tender: reason (spam, fraud, inappropriate, fake_profile, other) + details ≤ 1000. Signed-out tap → Login. Hidden on own items. *P2: users and jobs done (sheet, reasons, details, sign-in redirect, hidden on own items); tenders in P5.*
 
 ### 2.10 Tenders — P5
 
@@ -231,21 +231,21 @@ uses the same two column lists as `lib/supabase.ts`.
 - [ ] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web).
 
 ### 5.3 Formatting
-- [ ] Money: `common.djf` template ("{{amount}} FDJ" in French) with locale number format (fr, en-GB, ar-DJ) + `common.perDay`. Dates: medium style; relative "time ago" like `timeAgo`.
+- [x] Money: `common.djf` template ("{{amount}} FDJ" in French) with locale number format (fr, en-GB, ar-DJ) + `common.perDay`. Dates: medium style; relative "time ago" like `timeAgo`.
 
 ### 5.4 Offline / performance
-- [ ] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull).
-- [ ] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails.
+- [ ] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *P2: trades, locations and site settings done (refreshed at start and when the network returns); the rest with their screens.*
+- [ ] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *P2: done for the public lists (Coil 3 default memory + disk cache).*
 
 ### 5.5 Deep links and sharing — P7
 - [ ] App Links (`autoVerify`) for `https://xirfadnet.com`: `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/manage/{token}`, `/reset-password`. Share buttons build these URLs.
 - [ ] `assetlinks.json` delivered in `docs/assetlinks.json` for `https://xirfadnet.com/.well-known/assetlinks.json` (debug + release SHA-256). Not deployed by me.
 
 ### 5.6 Trade icons
-Lucide names stored in `trades.icon` → Material Symbols equivalents: brick-wall→`Wall`, hammer→`Hardware`, zap→`ElectricBolt`,
+Lucide names stored in `trades.icon` → Material Symbols equivalents: brick-wall→`Foundation`, hammer→`Hardware`, zap→`ElectricBolt`,
 droplets→`WaterDrop`, paint-roller→`FormatPaint`, flame→`LocalFireDepartment`, grid-3x3→`GridOn`, construction→`Construction`,
-tractor→`Agriculture`, hard-hat→`Engineering`, clipboard-check→`AssignmentTurnedIn`, paintbrush→`Brush`, fan→`ModeFan`,
-wrench→`Build`; unknown → hammer (as web). The admin icon picker offers exactly these 14 keys.
+tractor→`Agriculture`, hard-hat→`Engineering`, clipboard-check→`AssignmentTurnedIn`, paintbrush→`Brush`, fan→`Air`,
+wrench→`Build`; unknown → hammer (as web). (`Wall` and `ModeFan` are not in the Material icon set, hence `Foundation` and `Air`.) The admin icon picker offers exactly these 14 keys.
 
 ### 5.7 Brand
 Navy `#0a2d6e`, orange `#fd8502`; logos copied unchanged from `src/assets/logo.webp`, `logo-mark.webp`, `public/icon-512.png`;

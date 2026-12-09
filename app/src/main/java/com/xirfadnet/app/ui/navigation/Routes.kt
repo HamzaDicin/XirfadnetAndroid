@@ -11,3 +11,14 @@ import kotlinx.serialization.Serializable
 @Serializable data class ResetPasswordRoute(val fragment: String? = null)
 @Serializable data object DashboardRoute
 @Serializable data object AccountRoute
+
+/** Filters arrive from Home (hero search, popular trades), like the website's query string. */
+@Serializable data class JobsRoute(val trade: Int? = null, val location: Int? = null)
+@Serializable data class JobDetailRoute(val id: String)
+@Serializable data class WorkersRoute(val trade: Int? = null, val location: Int? = null)
+@Serializable data class WorkerDetailRoute(val id: String)
+@Serializable data object TendersRoute
+@Serializable data object AboutRoute
+@Serializable data object ContactRoute
+@Serializable data class LegalRoute(val privacy: Boolean)
+@Serializable data object ProfileEditRoute

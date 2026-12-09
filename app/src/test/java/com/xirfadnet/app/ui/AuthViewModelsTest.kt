@@ -10,6 +10,7 @@ import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.SignupOutcome
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Role
+import io.mockk.mockk
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.MainDispatcherRule
 import com.xirfadnet.app.ui.auth.ForgotPasswordViewModel
@@ -66,7 +67,7 @@ class AuthViewModelsTest {
     }
 
     @Test fun `worker signup needs a valid phone, name, password and the terms`() {
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onPhone("123")
         vm.submit()
         val e = vm.state.value.errors
@@ -79,7 +80,7 @@ class AuthViewModelsTest {
     }
 
     @Test fun `worker signup sends the current language`() {
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onFullName("Ali Hassan")
         vm.onPhone("77 12 34 56")
         vm.onPassword("password1")
@@ -91,7 +92,7 @@ class AuthViewModelsTest {
 
     @Test fun `phone already used shows the phone-taken message`() {
         auth.workerResult = FakeAuthRepository.failure("phone_taken")
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onFullName("Ali Hassan")
         vm.onPhone("77 12 34 56")
         vm.onPassword("password1")
@@ -101,7 +102,7 @@ class AuthViewModelsTest {
     }
 
     @Test fun `company employer needs a company name and an e-mail`() {
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onRole(Role.Employer)
         vm.onEmployerType(EmployerType.Company)
         vm.onFullName("Amina")
@@ -115,7 +116,7 @@ class AuthViewModelsTest {
 
     @Test fun `employer signup waiting for e-mail confirmation`() {
         auth.employerResult = AppResult.Success(SignupOutcome.CheckEmail("boss@example.com"))
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onRole(Role.Employer)
         vm.onEmployerType(EmployerType.Company)
         vm.onCompanyName("BTP Djibouti")
@@ -132,7 +133,7 @@ class AuthViewModelsTest {
     }
 
     @Test fun `individual employers send no company name`() {
-        val vm = SignupViewModel(SavedStateHandle(), auth, languages)
+        val vm = SignupViewModel(SavedStateHandle(), auth, languages, mockk(relaxed = true), mockk(relaxed = true))
         vm.onRole(Role.Employer)
         vm.onCompanyName("ignored")
         vm.onFullName("Amina")

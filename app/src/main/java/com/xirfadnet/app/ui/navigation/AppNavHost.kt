@@ -1,15 +1,18 @@
 package com.xirfadnet.app.ui.navigation
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -39,7 +42,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -49,6 +51,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import androidx.core.net.toUri
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.data.auth.AuthState
@@ -60,31 +64,53 @@ import com.xirfadnet.app.ui.auth.ForgotPasswordRoute as ForgotPasswordContent
 import com.xirfadnet.app.ui.auth.LoginRoute as LoginContent
 import com.xirfadnet.app.ui.auth.ResetPasswordRoute as ResetPasswordContent
 import com.xirfadnet.app.ui.auth.SignupRoute as SignupContent
+import com.xirfadnet.app.ui.components.AnnouncementBanner
+import com.xirfadnet.app.ui.components.Intents
+import com.xirfadnet.app.ui.components.OfflineBanner
 import com.xirfadnet.app.ui.components.XnLogo
+import com.xirfadnet.app.ui.dashboard.DashboardActions
 import com.xirfadnet.app.ui.dashboard.DashboardScreen
+import com.xirfadnet.app.ui.home.HomeActions
 import com.xirfadnet.app.ui.home.HomeScreen
+import com.xirfadnet.app.ui.info.AboutScreen
+import com.xirfadnet.app.ui.info.ContactScreen
+import com.xirfadnet.app.ui.info.LegalScreen
+import com.xirfadnet.app.ui.jobs.JobDetailActions
+import com.xirfadnet.app.ui.jobs.JobDetailScreen
+import com.xirfadnet.app.ui.jobs.JobsScreen
+import com.xirfadnet.app.ui.profile.ProfileEditActions
+import com.xirfadnet.app.ui.profile.ProfileEditScreen
+import com.xirfadnet.app.ui.tenders.TendersScreen
+import com.xirfadnet.app.ui.workers.WorkerDetailActions
+import com.xirfadnet.app.ui.workers.WorkerDetailScreen
+import com.xirfadnet.app.ui.workers.WorkersScreen
 import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
 
 private data class BottomItem(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector)
 
 /**
- * Bottom bar by role (approved plan). Items for Jobs, Workers, Tenders, Messages and Admin
- * join it in the phases that build those screens; the admin entry only ever shows when
- * is_admin() is true.
+ * Bottom bar by role (approved plan). Messages joins it in phase 4 and Admin in phase 6;
+ * the admin entry only ever shows when is_admin() is true.
  */
 private fun bottomItems(state: AuthState): List<BottomItem> = buildList {
     add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home))
-    if (state is AuthState.SignedIn) {
+    add(BottomItem(JobsRoute(), JobsRoute::class, R.string.nav_jobs, Icons.Outlined.WorkOutline))
+    add(BottomItem(WorkersRoute(), WorkersRoute::class, R.string.nav_workers, Icons.Outlined.Groups))
+    val signedIn = state as? AuthState.SignedIn
+    if (signedIn == null || signedIn.isAdmin) {
+        add(BottomItem(TendersRoute, TendersRoute::class, R.string.nav_tendersShort, Icons.Outlined.Description))
+    }
+    if (signedIn != null) {
         add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Icons.Outlined.Dashboard))
     } else {
         add(BottomItem(LoginRoute, LoginRoute::class, R.string.nav_login, Icons.AutoMirrored.Outlined.Login))
     }
 }
 
-/** Opens a page of the website (legal pages and contact, until those screens exist in the app). */
+/** Opens a page of the website, for the parts the app builds in later phases (tender pages). */
 private fun openSite(context: android.content.Context, siteUrl: String, path: String) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, "$siteUrl$path".toUri()))
+    Intents.open(context, "$siteUrl$path".toUri())
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +130,12 @@ fun AppNavHost(
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val passwordUpdated = stringResource(R.string.auth_passwordUpdated)
+    val reportSent = stringResource(R.string.report_sent)
     val welcome = stringResource(R.string.auth_welcome)
+    val online by appViewModel.online.collectAsStateWithLifecycle()
+    val settings by appViewModel.settings.collectAsStateWithLifecycle()
+    val announcementDismissed by appViewModel.announcementDismissed.collectAsStateWithLifecycle()
+    val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
 
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
@@ -121,8 +152,8 @@ fun AppNavHost(
         }
     }
 
-    fun afterSignIn(message: String?) {
-        navController.navigate(DashboardRoute) {
+    fun afterSignIn(message: String?, route: Any = DashboardRoute) {
+        navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id)
             launchSingleTop = true
         }
@@ -151,13 +182,79 @@ fun AppNavHost(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.padding(padding)) {
+      Column(Modifier.padding(padding)) {
+        if (!online) OfflineBanner()
+        val announcement = settings?.announcement(appViewModel.language).orEmpty()
+        if (announcement.isNotBlank() && !announcementDismissed) AnnouncementBanner(announcement, appViewModel::dismissAnnouncement)
+        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.weight(1f)) {
             composable<HomeRoute> {
                 HomeScreen(
                     signedIn = authState is AuthState.SignedIn,
-                    onSignup = { employer -> navController.navigate(SignupRoute(employer)) },
-                    onDashboard = { goTopLevel(DashboardRoute) },
+                    actions = HomeActions(
+                        search = { workers, trade, location ->
+                            navController.navigate(if (workers) WorkersRoute(trade, location) else JobsRoute(trade, location))
+                        },
+                        signup = { employer -> navController.navigate(SignupRoute(employer)) },
+                        dashboard = { goTopLevel(DashboardRoute) },
+                        job = { navController.navigate(JobDetailRoute(it)) },
+                        worker = { navController.navigate(WorkerDetailRoute(it)) },
+                        tender = { openSite(context, siteUrl, "/tenders/$it") },
+                        allJobs = { goTopLevel(JobsRoute()) },
+                        allWorkers = { goTopLevel(WorkersRoute()) },
+                        allTenders = { navController.navigate(TendersRoute) },
+                        postTender = { openSite(context, siteUrl, "/tenders/new") },
+                        postJob = {
+                            if (authState is AuthState.SignedIn) goTopLevel(DashboardRoute) else navController.navigate(SignupRoute(employer = true))
+                        },
+                        about = { navController.navigate(AboutRoute) },
+                    ),
                 )
+            }
+            composable<JobsRoute> { JobsScreen(onJob = { navController.navigate(JobDetailRoute(it)) }) }
+            composable<JobDetailRoute> {
+                JobDetailScreen(
+                    JobDetailActions(
+                        back = { navController.popBackStack() },
+                        login = { navController.navigate(LoginRoute) },
+                        signupWorker = { navController.navigate(SignupRoute()) },
+                        reported = { showMessage(reportSent) },
+                    ),
+                )
+            }
+            composable<WorkersRoute> { WorkersScreen(onWorker = { navController.navigate(WorkerDetailRoute(it)) }) }
+            composable<WorkerDetailRoute> {
+                WorkerDetailScreen(
+                    WorkerDetailActions(
+                        back = { navController.popBackStack() },
+                        login = { navController.navigate(LoginRoute) },
+                        editProfile = { navController.navigate(ProfileEditRoute) },
+                        message = showMessage,
+                    ),
+                )
+            }
+            composable<TendersRoute> {
+                TendersScreen(onTender = { openSite(context, siteUrl, "/tenders/$it") }, onPost = { openSite(context, siteUrl, "/tenders/new") })
+            }
+            composable<AboutRoute> {
+                AboutScreen(
+                    onSignup = { navController.navigate(SignupRoute()) },
+                    onContact = { navController.navigate(ContactRoute) },
+                    onTerms = { navController.navigate(LegalRoute(privacy = false)) },
+                    onPrivacy = { navController.navigate(LegalRoute(privacy = true)) },
+                )
+            }
+            composable<ContactRoute> { ContactScreen() }
+            composable<LegalRoute> { entry -> LegalScreen(entry.toRoute<LegalRoute>().privacy) }
+            composable<ProfileEditRoute> {
+                SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute) }) {
+                    ProfileEditScreen(
+                        ProfileEditActions(
+                            viewPublic = { navController.navigate(WorkerDetailRoute(it)) },
+                            verification = { goTopLevel(DashboardRoute) },
+                            message = showMessage,
+                        ),
+                    )
+                }
             }
             composable<LoginRoute> {
                 LoginContent(
@@ -168,16 +265,16 @@ fun AppNavHost(
             }
             composable<SignupRoute> {
                 SignupContent(
-                    onSignedIn = { afterSignIn(welcome) },
+                    onSignedIn = { afterSignIn(welcome, ProfileEditRoute) },
                     onLogin = { navController.navigate(LoginRoute) { popUpTo<SignupRoute> { inclusive = true } } },
-                    onOpenTerms = { openSite(context, siteUrl, "/terms") },
-                    onOpenPrivacy = { openSite(context, siteUrl, "/privacy") },
+                    onOpenTerms = { navController.navigate(LegalRoute(privacy = false)) },
+                    onOpenPrivacy = { navController.navigate(LegalRoute(privacy = true)) },
                 )
             }
             composable<ForgotPasswordRoute> {
                 ForgotPasswordContent(
                     onBack = { navController.popBackStack() },
-                    onContact = { openSite(context, siteUrl, "/contact") },
+                    onContact = { navController.navigate(ContactRoute) },
                 )
             }
             composable<ResetPasswordRoute> {
@@ -188,7 +285,15 @@ fun AppNavHost(
             }
             composable<DashboardRoute> {
                 SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute) }) { signedIn ->
-                    DashboardScreen(signedIn, onAccount = { navController.navigate(AccountRoute) })
+                    DashboardScreen(
+                        signedIn,
+                        DashboardActions(
+                            editProfile = { navController.navigate(ProfileEditRoute) },
+                            account = { navController.navigate(AccountRoute) },
+                            about = { navController.navigate(AboutRoute) },
+                            contact = { navController.navigate(ContactRoute) },
+                        ),
+                    )
                 }
             }
             composable<AccountRoute> {
@@ -205,6 +310,7 @@ fun AppNavHost(
                 }
             }
         }
+      }
     }
 }
 

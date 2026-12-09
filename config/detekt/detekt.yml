@@ -1,5 +1,8 @@
 # Built upon detekt's default rules; Compose-specific adjustments only.
 naming:
+  # Compose files hold a screen plus its small Actions/ViewModel types.
+  MatchingDeclarationName:
+    active: false
   FunctionNaming:
     ignoreAnnotated: ['Composable']
   TopLevelPropertyNaming:

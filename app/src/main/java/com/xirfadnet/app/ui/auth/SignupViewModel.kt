@@ -1,5 +1,12 @@
 package com.xirfadnet.app.ui.auth
 
+import android.net.Uri
+import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.profile.ProfileRepository
+import com.xirfadnet.app.data.storage.UploadRepository
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -39,6 +46,9 @@ data class SignupUiState(
     val signedIn: Boolean = false,
     /** Set when Supabase sent a confirmation e-mail to this address. */
     val checkEmail: String? = null,
+    /** Optional company registration document (image or PDF), sent once a session exists. */
+    val document: Uri? = null,
+    val documentName: String? = null,
 ) {
     val isCompany: Boolean get() = role == Role.Employer && employerType == EmployerType.Company
 }
@@ -50,6 +60,8 @@ class SignupViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val auth: AuthRepository,
     private val languages: LanguageManager,
+    private val profiles: ProfileRepository,
+    private val uploads: UploadRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(
         SignupUiState(role = if (savedState.toRouteOrNull()?.employer == true) Role.Employer else Role.Worker),
@@ -66,6 +78,7 @@ class SignupViewModel @Inject constructor(
     fun onPhone(v: String) = clear(SignupField.Phone) { it.copy(phone = v) }
     fun onEmail(v: String) = clear(SignupField.Email) { it.copy(email = v) }
     fun onPassword(v: String) = clear(SignupField.Password) { it.copy(password = v) }
+    fun onDocument(uri: Uri?) = _state.update { it.copy(document = uri, documentName = uri?.let(uploads::displayName)) }
     fun onTerms(v: Boolean) = clear(SignupField.Terms) { it.copy(terms = v) }
 
     /** Same rules as the website's signup schema. */
@@ -108,7 +121,10 @@ class SignupViewModel @Inject constructor(
                 )
                 when (val r = auth.signUpEmployer(input)) {
                     is AppResult.Success -> when (val o = r.value) {
-                        SignupOutcome.SignedIn -> _state.update { it.copy(loading = false, signedIn = true) }
+                        SignupOutcome.SignedIn -> {
+                            s.document?.takeIf { s.isCompany }?.let { sendDocument(it) }
+                            _state.update { it.copy(loading = false, signedIn = true) }
+                        }
                         is SignupOutcome.CheckEmail -> _state.update { it.copy(loading = false, checkEmail = o.email) }
                     }
                     is AppResult.Failure -> _state.update { it.copy(loading = false, formError = r.error.message) }
@@ -117,5 +133,19 @@ class SignupViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Like the website: with a session, the document goes to the documents bucket and the
+     * verification queue. A failure does not block the account; it can be sent again from
+     * the Verification page.
+     */
+    private suspend fun sendDocument(uri: Uri) {
+        val user = withTimeoutOrNull(SESSION_WAIT_MS) { auth.state.filterIsInstance<AuthState.SignedIn>().first() } ?: return
+        profiles.sendRegistrationDocument(user.userId, uri)
+    }
+
     private fun SavedStateHandle.toRouteOrNull(): SignupRoute? = runCatching { toRoute<SignupRoute>() }.getOrNull()
+
+    private companion object {
+        const val SESSION_WAIT_MS = 10_000L
+    }
 }
