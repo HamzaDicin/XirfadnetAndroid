@@ -19,6 +19,7 @@ import com.xirfadnet.app.data.model.WorkerDetail
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
+import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -49,7 +50,7 @@ class WorkerDetailViewModel @Inject constructor(
     config: SupabaseConfig,
 ) : ViewModel() {
     val id: String = handle.toRoute<WorkerDetailRoute>().id
-    val shareUrl: String = "${config.siteUrl}/workers/$id"
+    val shareUrl: String = SiteUrls.workerUrl(config.siteUrl, id)
     val auth: StateFlow<AuthState> = authRepository.state
     val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
 

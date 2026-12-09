@@ -19,6 +19,20 @@
     "filters": "Filters",
     "apply": "Apply",
     "more": "More",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "adminOpenWith": "Open in another app",
+    "adminPreviewError": "This file cannot be shown here.",
+    "adminMenuTitle": "Administration",
+    "adminPassword": "Password",
+    "adminNamesRequired": "Fill in the name in French, English and Arabic.",
+    "adminExportReady": "Choose where to send the CSV file.",
+    "adminSomaliNote": "Somali names are kept as they are; edit them on the website.",
+    "deleteTitle": "Delete my account",
+    "deleteText": "You can ask for your account and its data (profile, photos, jobs, applications, messages) to be deleted. An administrator handles the request and deletes the account; you will then no longer be able to log in.",
+    "deleteReason": "Reason (optional)",
+    "deleteButton": "Request account deletion",
+    "deleteConfirmTitle": "Delete your account?",
+    "deleteConfirmText": "Your request will be sent to the XirfadNet team. Once the account is deleted, this cannot be undone.",
+    "deleteSent": "Your request has been sent. An administrator will delete your account and its data."
   }
 }

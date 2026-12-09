@@ -74,7 +74,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.1 Auth and account — P1
 
-- [x] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination. *P1: goes to Dashboard; the Admin tab arrives in P6 and `next` with deep links in P7.*
+- [x] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination. *P7: `next` is set by "log in" on job, worker and tender pages and by deep links to pages that need an account; only paths of this site are accepted.*
 - [x] **Sign-up, worker** = phone + password + full name + terms only (web has **no** e-mail option for workers). Calls Edge Function `phone-account` `{action:"signup", phone, password, full_name, lang}` and then signs in with the mapped e-mail → Profile edit. *P1: lands on Dashboard with the welcome message; Profile edit arrives in P2.*
 - [x] **Sign-up, employer** = e-mail sign-up (`auth.signUp`) with metadata `role, full_name, phone, lang, employer_type, company_name`. Phone is required (contact, not login). Company: company name (≥ 2) + optional registration document. If a session comes back: upload the doc to `documents`, insert `verification_documents(kind=company_registration)`, set `employer_profiles.registration_doc_path`. If not: "check your e-mail" screen. Detect "e-mail already registered" when `identities` is empty. *P1: everything except the optional document picker, which comes with the upload code in P2; until then the form shows the web's "send it later from Verification" note.*
 - [x] Validation like the web: name 2–120, password ≥ 8 (≤ 72 server side), phone regex `^\+?[\d\s-]{6,20}$`, and for workers `normalizePhone` ≠ null.
@@ -163,19 +163,19 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.11 Admin (only when `is_admin()` is true) — P6
 
-- [ ] Entry points (Admin tab, menu) hidden unless `is_admin()` RPC returns true; every admin screen re-checks it. The app never writes `role='admin'`.
-- [ ] Badges in admin navigation: pending verifications, pending jobs, pending tenders (`pending_tender_count`), open reports, unread contact messages.
-- [ ] **Overview** (`admin_stats(p_days=182)`): 5 cards (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts with Vico: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Charts stay left-to-right in Arabic, as on web.
-- [ ] **Users** (`admin_list_users`, page 20, search debounced 350 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
-- [ ] **Verification queue**: tabs pending (oldest first) / approved / rejected; user, role, kind, date, note, reason; preview through a 120 s signed URL (image in-app; PDF with `PdfRenderer`, plus "open in another app"); approve; reject with reason ≥ 3 chars (≤ 300).
-- [ ] **Jobs**: search title, status filter, approval filter, page 20; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
-- [ ] **Tenders**: tabs pending / approved / all; contact details, anonymous badge, quote count; approve / un-approve, close, view, delete; CSV export.
-- [ ] **Reports**: tabs open / resolved / dismissed; reason, reporter, target (user / job / tender, "deleted" if gone), details, admin note; actions suspend user, hide job/tender (= `status closed` + `is_approved false`), resolve, dismiss (saves the note), reopen.
-- [ ] **Reviews**: tabs all / low (≤ 2★) / hidden; hide / show, delete (confirm). Ratings recalculate in the database trigger.
-- [ ] **Trades / Locations**: list (inactive badge), active switch, add / edit names FR / EN / AR (+ SO, see §6), icon (trades, 14 icons) or region (locations, 7 regions), sort order, slug auto-generated from the English name. Reorder = edit sort order (plus up/down arrows that rewrite `sort_order`).
-- [ ] **Site settings**: contact e-mail, phone, WhatsApp, address; announcement on/off + FR / EN / AR text; job pre-approval; tender pre-approval.
-- [ ] **Contact inbox**: newest first (300), new badge, mailto / tel links, mark read / unread, delete.
-- [ ] CSV files are written to the cache dir and shared through the Android share sheet (FileProvider).
+- [x] Entry points (Admin tab, menu) hidden unless `is_admin()` RPC returns true; every admin screen re-checks it. The app never writes `role='admin'`.
+- [x] Badges in admin navigation: pending verifications, pending jobs, pending tenders (`pending_tender_count`), open reports, unread contact messages.
+- [x] **Overview** (`admin_stats(p_days=182)`): 5 cards (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts with Vico: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Charts stay left-to-right in Arabic, as on web.
+- [x] **Users** (`admin_list_users`, page 20, search debounced 350 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
+- [x] **Verification queue**: tabs pending (oldest first) / approved / rejected; user, role, kind, date, note, reason; preview through a 120 s signed URL (image in-app; PDF with `PdfRenderer`, plus "open in another app"); approve; reject with reason ≥ 3 chars (≤ 300).
+- [x] **Jobs**: search title, status filter, approval filter, page 20; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
+- [x] **Tenders**: tabs pending / approved / all; contact details, anonymous badge, quote count; approve / un-approve, close, view, delete; CSV export.
+- [x] **Reports**: tabs open / resolved / dismissed; reason, reporter, target (user / job / tender, "deleted" if gone), details, admin note; actions suspend user, hide job/tender (= `status closed` + `is_approved false`), resolve, dismiss (saves the note), reopen.
+- [x] **Reviews**: tabs all / low (≤ 2★) / hidden; hide / show, delete (confirm). Ratings recalculate in the database trigger.
+- [x] **Trades / Locations**: list (inactive badge), active switch, add / edit names FR / EN / AR (+ SO, see §6), icon (trades, 14 icons) or region (locations, 7 regions), sort order, slug auto-generated from the English name. Reorder = edit the sort order field (as on web).
+- [x] **Site settings**: contact e-mail, phone, WhatsApp, address; announcement on/off + FR / EN / AR text; job pre-approval; tender pre-approval.
+- [x] **Contact inbox**: newest first (300), new badge, mailto / tel links, mark read / unread, delete.
+- [x] CSV files are written to the cache dir and shared through the Android share sheet (FileProvider).
 
 ### 2.12 Suspended users (server rules, mirrored in the UI)
 
@@ -228,18 +228,20 @@ uses the same two column lists as `lib/supabase.ts`.
 - [x] Somali (`so.json`) is not imported.
 
 ### 5.2 RTL
-- [ ] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web).
+- [x] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web). *Phone numbers, e-mails, logins and the manage link use a left-to-right text direction everywhere they are shown. Arabic amounts use Arabic-Indic digits and the Arabic thousands separator (no spaces), which keep their order in right-to-left text, so they need no override.*
 
 ### 5.3 Formatting
 - [x] Money: `common.djf` template ("{{amount}} FDJ" in French) with locale number format (fr, en-GB, ar-DJ) + `common.perDay`. Dates: medium style; relative "time ago" like `timeAgo`.
 
 ### 5.4 Offline / performance
-- [ ] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *P2: trades, locations and site settings done (refreshed at start and when the network returns); the rest with their screens.*
-- [ ] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *P2: done for the public lists (Coil 3 default memory + disk cache).*
+- [x] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *Trades, locations and site settings since P2. My jobs, my applications and the conversation list are saved as JSON in `cached_json` (`UserCache`) each time they load; on a network error the last copy is shown under the offline banner. Server refusals are never replaced by the copy. Copies are per user and removed when nobody is signed in; the database is excluded from backups.*
+- [x] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *Public lists: Paging 3 (12 per page). Admin lists: numbered pages of 20 (§6). Notifications and chat history page as in §6. The user's own lists (my jobs, applications, applicants, favourites, verification, my tenders, conversations) load in full, as on the website. Every list has skeletons, retry and pull-to-refresh (Home and My tenders added now). Coil 3 loads images at the size they are shown, with its memory and disk cache.*
 
 ### 5.5 Deep links and sharing — P7
-- [ ] App Links (`autoVerify`) for `https://xirfadnet.com`: `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/manage/{token}`, `/reset-password`. Share buttons build these URLs.
-- [ ] `assetlinks.json` delivered in `docs/assetlinks.json` for `https://xirfadnet.com/.well-known/assetlinks.json` (debug + release SHA-256). Not deployed by me.
+- [x] App Links (`autoVerify`) for `https://xirfadnet.com` (host from `SITE_URL`): `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/new`, `/tenders/manage/{token}`, `/reset-password`. Share buttons (job, worker, tender) build these URLs. Bad ids and unknown paths → `NotFoundScreen`. One parser (`DeepLinks`) maps every web route of §1, so `next` can point at any of them; pages that need an account go through Login first.
+- [x] `assetlinks.json` delivered in `docs/assetlinks.json` for `https://xirfadnet.com/.well-known/assetlinks.json`, with placeholders for the Play App Signing, upload and debug SHA-256 (see README → App Links). Not deployed by me.
+- [x] **Account deletion request** (Q4 a): Account → "Request account deletion" → confirmation → `contact_messages` insert (user id, login, role, optional reason ≤ 1000). Not shown to admins. Admin inbox hides the internal login address of phone accounts.
+- [x] **Account** footer links (About, Contact, Terms, Privacy) as the website's footer.
 
 ### 5.6 Trade icons
 Lucide names stored in `trades.icon` → Material Symbols equivalents: brick-wall→`Foundation`, hammer→`Hardware`, zap→`ElectricBolt`,

@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job as LoadJob
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -33,6 +35,7 @@ data class HomeState(
     val featured: Loadable<List<WorkerSummary>> = Loadable.Loading,
     val jobs: Loadable<List<Job>> = Loadable.Loading,
     val tenders: Loadable<List<Tender>> = Loadable.Loading,
+    val refreshing: Boolean = false,
 )
 
 private const val POPULAR_TRADES = 8
@@ -58,36 +61,47 @@ class HomeViewModel @Inject constructor(
     }
 
     fun refresh() {
+        loadAll()
+    }
+
+    /** Pull-to-refresh: reloads every section and keeps the spinner until all have answered. */
+    fun pull() {
+        if (_state.value.refreshing) return
+        viewModelScope.launch {
+            _state.update { it.copy(refreshing = true) }
+            loadAll().joinAll()
+            _state.update { it.copy(refreshing = false) }
+        }
+    }
+
+    private fun loadAll(): List<LoadJob> = listOf(
         viewModelScope.launch {
             _state.update { it.copy(stats = Loadable.Loading) }
             _state.update { it.copy(stats = stats.publicStats().toLoadable()) }
-        }
-        viewModelScope.launch { stats.tradeCounts().getOrNull()?.let { c -> _state.update { it.copy(tradeCounts = c) } } }
-        loadFeatured()
-        loadJobs()
-        loadTenders()
-    }
+        },
+        viewModelScope.launch { stats.tradeCounts().getOrNull()?.let { c -> _state.update { it.copy(tradeCounts = c) } } },
+        loadFeatured(),
+        loadJobs(),
+        loadTenders(),
+    )
 
-    fun loadFeatured() {
+    fun loadFeatured(): LoadJob =
         viewModelScope.launch {
             _state.update { it.copy(featured = Loadable.Loading) }
             _state.update { it.copy(featured = workers.featured().toLoadable()) }
         }
-    }
 
-    fun loadJobs() {
+    fun loadJobs(): LoadJob =
         viewModelScope.launch {
             _state.update { it.copy(jobs = Loadable.Loading) }
             _state.update { it.copy(jobs = jobs.latest().toLoadable()) }
         }
-    }
 
-    fun loadTenders() {
+    fun loadTenders(): LoadJob =
         viewModelScope.launch {
             _state.update { it.copy(tenders = Loadable.Loading) }
             _state.update { it.copy(tenders = tenders.latestOpen().toLoadable()) }
         }
-    }
 
     private companion object {
         const val STOP_MS = 5_000L

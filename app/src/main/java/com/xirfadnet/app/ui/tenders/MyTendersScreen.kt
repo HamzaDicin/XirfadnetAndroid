@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -19,10 +20,12 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -84,6 +87,7 @@ data class MyTendersState(
     val mine: Loadable<MyTendersList> = Loadable.Loading,
     val canBid: Boolean = false,
     val bids: Loadable<List<MyBid>> = Loadable.Ready(emptyList()),
+    val refreshing: Boolean = false,
 )
 
 @HiltViewModel
@@ -100,10 +104,11 @@ class MyTendersViewModel @Inject constructor(
         load()
     }
 
-    fun load() {
+    /** [pull]: pull-to-refresh keeps the lists on screen under the spinner. */
+    fun load(pull: Boolean = false) {
         viewModelScope.launch {
             val u = user()
-            _state.update { it.copy(mine = Loadable.Loading) }
+            _state.update { if (pull) it.copy(refreshing = true) else it.copy(mine = Loadable.Loading) }
             val p = u.profile
             val type = if (p?.role == Role.Employer) (profiles.employer(u.userId) as? AppResult.Success)?.value?.employerType else null
             // MyTenders.tsx: workers and companies (suspended or not) see their quotes
@@ -114,7 +119,7 @@ class MyTendersViewModel @Inject constructor(
                 is AppResult.Success -> Loadable.Ready(MyTendersList.of(r.value, saved.saved.first()))
                 is AppResult.Failure -> Loadable.Failed(r.error)
             }
-            _state.update { it.copy(mine = mine, bids = bids.await()) }
+            _state.update { it.copy(mine = mine, bids = bids.await(), refreshing = false) }
         }
     }
 }
@@ -122,43 +127,46 @@ class MyTendersViewModel @Inject constructor(
 data class MyTendersActions(val post: () -> Unit, val manage: (String) -> Unit, val tender: (String) -> Unit, val browse: () -> Unit)
 
 /** MyTenders.tsx (/dashboard/tenders) */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val extra = LocalExtraColors.current
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle(stringResource(R.string.tenders_myTendersTitle), stringResource(R.string.tenders_myTendersSubtitle))
-        Button(
-            onClick = actions.post,
-            modifier = Modifier.heightIn(min = 48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
-        ) {
-            Icon(Icons.Outlined.Add, contentDescription = null)
-            Text(stringResource(R.string.tenders_post))
-        }
-        when (val m = state.mine) {
-            Loadable.Loading -> CardSkeletons(count = 2)
-            is Loadable.Failed -> ErrorState(viewModel::load, error = m.error)
-            is Loadable.Ready -> if (m.value.isEmpty) {
-                EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Icons.Outlined.Description)
-            } else {
-                m.value.own.forEach { OwnTender(it, actions) }
-                m.value.saved.forEach { SavedRow(it, actions) }
+    PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PageTitle(stringResource(R.string.tenders_myTendersTitle), stringResource(R.string.tenders_myTendersSubtitle))
+            Button(
+                onClick = actions.post,
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Text(stringResource(R.string.tenders_post))
             }
-        }
-        if (state.canBid) {
-            Spacer(Modifier.height(16.dp))
-            Text(stringResource(R.string.tenders_myQuotesTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() })
-            when (val b = state.bids) {
+            when (val m = state.mine) {
                 Loadable.Loading -> CardSkeletons(count = 2)
-                is Loadable.Failed -> ErrorState(viewModel::load, error = b.error)
-                is Loadable.Ready -> if (b.value.isEmpty()) {
-                    EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Icons.AutoMirrored.Outlined.Send, action = {
-                        OutlinedButton(onClick = actions.browse) { Text(stringResource(R.string.tenders_browse)) }
-                    })
+                is Loadable.Failed -> ErrorState(viewModel::load, error = m.error)
+                is Loadable.Ready -> if (m.value.isEmpty) {
+                    EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Icons.Outlined.Description)
                 } else {
-                    b.value.forEach { QuoteRow(it, actions) }
+                    m.value.own.forEach { OwnTender(it, actions) }
+                    m.value.saved.forEach { SavedRow(it, actions) }
+                }
+            }
+            if (state.canBid) {
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.tenders_myQuotesTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() })
+                when (val b = state.bids) {
+                    Loadable.Loading -> CardSkeletons(count = 2)
+                    is Loadable.Failed -> ErrorState(viewModel::load, error = b.error)
+                    is Loadable.Ready -> if (b.value.isEmpty()) {
+                        EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Icons.AutoMirrored.Outlined.Send, action = {
+                            OutlinedButton(onClick = actions.browse) { Text(stringResource(R.string.tenders_browse)) }
+                        })
+                    } else {
+                        b.value.forEach { QuoteRow(it, actions) }
+                    }
                 }
             }
         }

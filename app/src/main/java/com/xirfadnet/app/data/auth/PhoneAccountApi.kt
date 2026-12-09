@@ -43,10 +43,37 @@ class PhoneAccountApi @Inject constructor(
         )
     }
 
-    private suspend fun call(body: JsonObject): JsonObject {
+    /** Owner only: creates a phone worker account. [accessToken] is the admin's session token. */
+    suspend fun adminCreate(accessToken: String, phone: String, password: String, fullName: String, lang: String) {
+        call(
+            buildJsonObject {
+                put("action", "admin_create")
+                put("phone", phone)
+                put("password", password)
+                put("full_name", fullName)
+                put("lang", lang)
+            },
+            accessToken,
+        )
+    }
+
+    /** Owner only: sets a new password for [userId]. */
+    suspend fun adminSetPassword(accessToken: String, userId: String, password: String) {
+        call(
+            buildJsonObject {
+                put("action", "admin_set_password")
+                put("user_id", userId)
+                put("password", password)
+            },
+            accessToken,
+        )
+    }
+
+    /** As supabase.functions.invoke: the session token when signed in, the anon key otherwise. */
+    private suspend fun call(body: JsonObject, accessToken: String? = null): JsonObject {
         val response = http.post("${config.url.trimEnd('/')}/functions/v1/phone-account") {
             header("apikey", config.anonKey)
-            header("Authorization", "Bearer ${config.anonKey}")
+            header("Authorization", "Bearer ${accessToken ?: config.anonKey}")
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }

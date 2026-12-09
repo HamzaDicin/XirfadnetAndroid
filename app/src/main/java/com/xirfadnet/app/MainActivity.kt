@@ -14,7 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.navigation.AppNavHost
-import com.xirfadnet.app.ui.navigation.ResetPasswordRoute
+import com.xirfadnet.app.ui.navigation.IncomingLink
 import com.xirfadnet.app.ui.setup.SetupScreen
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -23,7 +23,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
     private val appViewModel: AppViewModel by viewModels()
-    private var pendingDeepLink by mutableStateOf<Any?>(null)
+    private var pendingDeepLink by mutableStateOf<IncomingLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -52,8 +52,12 @@ class MainActivity : AppCompatActivity() {
         handleIntent(intent)
     }
 
+    /** App Links of the website (see the manifest); other hosts are ignored. */
     private fun handleIntent(intent: Intent?) {
-        val uri = intent?.data ?: return
-        if (uri.path?.trimEnd('/') == "/reset-password") pendingDeepLink = ResetPasswordRoute(uri.encodedFragment)
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        if (uri.scheme != "https" || !uri.host.equals(appViewModel.siteHost, ignoreCase = true)) return
+        val location = (uri.encodedPath ?: "/") + (uri.encodedQuery?.let { "?$it" } ?: "")
+        pendingDeepLink = IncomingLink(location, uri.encodedFragment)
     }
 }

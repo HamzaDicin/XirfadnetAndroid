@@ -57,6 +57,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
+import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.core.i18n.Txt
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.UiText
@@ -242,7 +243,7 @@ class TenderNewViewModel @Inject constructor(
 }
 
 /** lib/tenderLinks.ts manageUrl */
-fun manageUrl(siteUrl: String, token: String): String = "$siteUrl/tenders/manage/$token"
+fun manageUrl(siteUrl: String, token: String): String = SiteUrls.manageUrl(siteUrl, token)
 
 data class TenderNewActions(
     val manage: (String) -> Unit,

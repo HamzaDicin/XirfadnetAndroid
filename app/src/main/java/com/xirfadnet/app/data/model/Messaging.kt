@@ -35,6 +35,7 @@ data class Conversation(
 }
 
 /** The conversation list with the number of unread incoming messages per conversation. */
+@Serializable
 data class Inbox(val conversations: List<Conversation>, val unread: Map<String, Int>)
 
 @Serializable

@@ -52,6 +52,7 @@ import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.MyJob
 import com.xirfadnet.app.data.model.PayType
@@ -84,6 +85,7 @@ class MyJobsViewModel @Inject constructor(
     auth: AuthRepository,
     private val repository: EmployerJobsRepository,
     reference: ReferenceRepository,
+    private val cache: UserCache,
 ) : SignedInViewModel(auth) {
     private val _jobs = MutableStateFlow<Loadable<List<MyJob>>>(Loadable.Loading)
     val jobs: StateFlow<Loadable<List<MyJob>>> = _jobs.asStateFlow()
@@ -100,7 +102,8 @@ class MyJobsViewModel @Inject constructor(
     fun load(pull: Boolean = false) {
         viewModelScope.launch {
             if (pull) _refreshing.value = true else if (_jobs.value !is Loadable.Ready) _jobs.value = Loadable.Loading
-            _jobs.value = repository.mine(user().userId).toLoadable()
+            val uid = user().userId
+            _jobs.value = cache.load(cache.myJobs(uid)) { repository.mine(uid) }.toLoadable()
             _refreshing.value = false
         }
     }

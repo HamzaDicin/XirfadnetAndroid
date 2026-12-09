@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -74,6 +75,7 @@ import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.profile.ProfileRepository
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.data.reference.ReferenceRepository
+import com.xirfadnet.app.data.supabase.SupabaseConfig
 import com.xirfadnet.app.data.tenders.TenderRepository
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
@@ -88,6 +90,7 @@ import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
 import com.xirfadnet.app.ui.jobs.Detail
+import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.navigation.TenderDetailRoute
 import com.xirfadnet.app.ui.report.ReportButton
 import com.xirfadnet.app.ui.theme.LocalExtraColors
@@ -145,8 +148,12 @@ class TenderDetailViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val profiles: ProfileRepository,
     reference: ReferenceRepository,
+    config: SupabaseConfig,
 ) : ViewModel() {
     val id: String = handle.toRoute<TenderDetailRoute>().id
+
+    /** Public link of this tender for the share sheet (the website's /tenders/<id>). */
+    val shareUrl: String = SiteUrls.tenderUrl(config.siteUrl, id)
     private val _state = MutableStateFlow(TenderDetailState())
     val state: StateFlow<TenderDetailState> = _state.asStateFlow()
     val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
@@ -271,7 +278,7 @@ fun TenderDetailScreen(actions: TenderDetailActions, viewModel: TenderDetailView
                         Button(onClick = actions.backToList) { Text(stringResource(R.string.tenders_backToList)) }
                     })
                 } else {
-                    TenderContent(x, state, ref, actions)
+                    TenderContent(x, state, ref, viewModel.shareUrl, actions)
                     ContactCard(x, state.viewer.userId != null)
                     QuotePanel(x, state, viewModel, actions)
                 }
@@ -281,8 +288,10 @@ fun TenderDetailScreen(actions: TenderDetailActions, viewModel: TenderDetailView
 }
 
 @Composable
-private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: ReferenceData, actions: TenderDetailActions) {
+private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: ReferenceData, shareUrl: String, actions: TenderDetailActions) {
     val lang = currentLanguage()
+    val context = LocalContext.current
+    val shareTitle = stringResource(R.string.app_share)
     val isOwner = state.viewer.userId != null && x.createdBy == state.viewer.userId
     XnCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -312,12 +321,15 @@ private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: Refere
             modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(6.dp))
         Text(x.description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!isOwner) {
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                ReportButton(ReportTarget.Tender, x.id, state.viewer.userId != null, actions.login, actions.reported)
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { Intents.share(context, x.title, shareUrl, shareTitle) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
             }
+            Spacer(Modifier.weight(1f))
+            if (!isOwner) ReportButton(ReportTarget.Tender, x.id, state.viewer.userId != null, actions.login, actions.reported)
         }
     }
 }

@@ -20,6 +20,7 @@ detekt = "1.23.8"
 room = "2.8.5"
 paging = "3.5.3"
 coil = "3.7.0"
+vico = "3.4.0"
 exifinterface = "1.4.2"
 desugar = "2.1.5"
 junit = "4.13.2"
@@ -70,6 +71,7 @@ paging-compose = { module = "androidx.paging:paging-compose", version.ref = "pag
 paging-testing = { module = "androidx.paging:paging-testing", version.ref = "paging" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }

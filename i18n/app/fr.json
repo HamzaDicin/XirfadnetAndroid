@@ -19,6 +19,20 @@
     "filters": "Filtres",
     "apply": "Appliquer",
     "more": "Plus",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "adminOpenWith": "Ouvrir dans une autre application",
+    "adminPreviewError": "Ce fichier ne peut pas être affiché ici.",
+    "adminMenuTitle": "Administration",
+    "adminPassword": "Mot de passe",
+    "adminNamesRequired": "Renseignez le nom en français, en anglais et en arabe.",
+    "adminExportReady": "Choisissez où envoyer le fichier CSV.",
+    "adminSomaliNote": "Les noms en somali sont conservés tels quels ; modifiez-les sur le site web.",
+    "deleteTitle": "Supprimer mon compte",
+    "deleteText": "Vous pouvez demander la suppression de votre compte et de ses données (profil, photos, offres, candidatures, messages). Un administrateur traite la demande et supprime le compte ; vous ne pourrez alors plus vous connecter.",
+    "deleteReason": "Raison (facultatif)",
+    "deleteButton": "Demander la suppression du compte",
+    "deleteConfirmTitle": "Supprimer votre compte ?",
+    "deleteConfirmText": "Votre demande sera envoyée à l’équipe XirfadNet. Une fois le compte supprimé, il n’est plus possible de revenir en arrière.",
+    "deleteSent": "Votre demande a été envoyée. Un administrateur supprimera votre compte et ses données."
   }
 }

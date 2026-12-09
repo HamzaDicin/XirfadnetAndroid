@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The signed-in session is not backed up: a restored device signs in again. -->
+<!-- The signed-in session and the offline cache (the user's lists) are not backed up:
+     a restored device signs in again and downloads them. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="." />
+    <exclude domain="database" path="." />
 </full-backup-content>
