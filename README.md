@@ -141,6 +141,7 @@ Where the website's code and the original brief disagreed, the app follows the w
 
 8. Employer sign-up: the optional company registration document is picked with the system file picker (image or PDF). It is sent right after sign-up when a session comes back, as on the website. If e-mail confirmation is on, it is sent later from the Verification page. A failed upload does not block the new account.
 9. Bottom bar: workers and employers get Home · Jobs · Workers · Dashboard, and Messages is added in phase 4. Signed-out users and admins also get Tenders. Admins get the Admin tab in phase 6.
+10. Phase 3: buttons that open a chat ("Message employer", "Message" on an applicant, the unread-messages card) arrive with messaging in phase 4. Until then the unread card only shows the count. "My tenders" on the employer dashboard opens the website until phase 5.
 
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
 

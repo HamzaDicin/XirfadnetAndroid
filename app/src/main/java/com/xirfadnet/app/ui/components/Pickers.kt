@@ -105,7 +105,8 @@ fun LocationPicker(
     modifier: Modifier = Modifier,
     label: String = stringResource(R.string.filters_location),
     emptyLabel: String = stringResource(R.string.filters_allLocations),
+    error: String? = null,
 ) {
     val options = listOf(PickerOption<Int?>(null, emptyLabel)) + locations.map { PickerOption<Int?>(it.id, it.localName(lang)) }
-    Picker(label, options, selected, onSelect, modifier)
+    Picker(label, options, selected, onSelect, modifier, error)
 }

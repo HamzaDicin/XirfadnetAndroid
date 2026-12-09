@@ -22,3 +22,11 @@ import kotlinx.serialization.Serializable
 @Serializable data object ContactRoute
 @Serializable data class LegalRoute(val privacy: Boolean)
 @Serializable data object ProfileEditRoute
+@Serializable data object MyApplicationsRoute
+@Serializable data object MyJobsRoute
+
+/** [id] null = new job. */
+@Serializable data class JobFormRoute(val id: String? = null)
+@Serializable data class ApplicantsRoute(val jobId: String)
+@Serializable data object FavouritesRoute
+@Serializable data object VerificationRoute

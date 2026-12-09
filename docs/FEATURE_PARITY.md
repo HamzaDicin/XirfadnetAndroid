@@ -106,27 +106,27 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.4 Worker — P3
 
-- [ ] **Apply** from job detail with a message ≤ 1000 (only if job is open and user not suspended). Server forces `status=sent`; `job_not_open` → `errors.jobNotOpen`.
-- [ ] After applying: "already applied", status badge, "Message employer" (`get_or_create_conversation(employer, job)`), **Withdraw** (delete) unless accepted.
-- [ ] **My applications**: tabs All / Sent / Viewed / Accepted / Rejected with counts; job status badge when not open; employer (company name first), location, pay; "Message employer"; "job removed" when the job is gone.
-- [ ] **Worker dashboard**: availability switch; stats (applications sent, accepted, unread messages, reviews → public profile); 5 recent applications; 4 suggested open jobs in the main trade (or "set your trade"); profile strength % from 6 checks (photo, trade, location, bio > 20 chars, ≥ 1 portfolio photo, verified); buttons Edit profile, Get verified (if not), Browse tenders; rating card when reviews > 0.
+- [x] **Apply** from job detail with a message ≤ 1000 (only if job is open and user not suspended). Server forces `status=sent`; `job_not_open` → `errors.jobNotOpen`.
+- [x] After applying: "already applied", status badge, "Message employer" (`get_or_create_conversation(employer, job)`), **Withdraw** (delete) unless accepted. *("Message employer" arrives with messaging in P4.)*
+- [x] **My applications**: tabs All / Sent / Viewed / Accepted / Rejected with counts; job status badge when not open; employer (company name first), location, pay; "job removed" when the job is gone. *("Message employer" comes in P4.)*
+- [x] **Worker dashboard**: availability switch; stats (applications sent, accepted, unread messages *(count only until P4)*, reviews → public profile); 5 recent applications; 4 suggested open jobs in the main trade (or "set your trade"); profile strength % from 6 checks (photo, trade, location, bio > 20 chars, ≥ 1 portfolio photo, verified); buttons Edit profile, Get verified (if not), Browse tenders; rating card when reviews > 0.
 
 ### 2.5 Employer — P3
 
-- [ ] **Job form** (new / edit): title 3–120, trade (required), location (required), description 10–4000 (DB max 4000), workers 1–500, start date, duration 1–1000 + unit, pay type, amount 0–100 000 000, status. Insert sets `employer_id`; server decides `is_approved` from `require_job_approval`. Toast: published / submitted for review / updated. Pre-approval note when the setting is on. Disabled when suspended.
-- [ ] **My jobs**: status, "pending approval", "N new applicants" (status `sent`), trade · location · pay, age; menu: view, edit, change status (open / filled / closed / completed), delete with confirmation; applicants button with count.
-- [ ] **Applicants**: opening the list marks every `sent` application as `viewed` (worker gets notified). For each: avatar, name, Verified, status, trade · years, rating, message, age; Accept / Reject (hidden once job completed); Message; WhatsApp (from `profiles.whatsapp` or phone); "Mark job completed" (confirm) when ≥ 1 accepted; after completion: "Rate" per accepted worker, or "Reviewed ★N". Empty state links to Workers filtered by the job's trade.
-- [ ] **Review**: 1–5 stars + comment ≤ 1000, once per (job, worker); `review_not_allowed` → `errors.reviewNotAllowed`.
-- [ ] **Employer dashboard**: Post a job, Find workers, My tenders, Get verified / Verified chip; stats (open jobs, new applicants, unread messages, favourites); 6 latest jobs with applicant counts and total applications.
-- [ ] **Favourites**: list in saved order (`favourites` → `worker_directory`), toggle on worker detail.
-- [ ] Employers can call / WhatsApp / message workers (see 2.2).
+- [x] **Job form** (new / edit): title 3–120, trade (required), location (required), description 10–4000 (DB max 4000), workers 1–500, start date, duration 1–1000 + unit, pay type, amount 0–100 000 000, status. Insert sets `employer_id`; server decides `is_approved` from `require_job_approval`. Toast: published / submitted for review / updated. Pre-approval note when the setting is on. Disabled when suspended.
+- [x] **My jobs**: status, "pending approval", "N new applicants" (status `sent`), trade · location · pay, age; menu: view, edit, change status (open / filled / closed / completed), delete with confirmation; applicants button with count.
+- [x] **Applicants**: opening the list marks every `sent` application as `viewed` (worker gets notified). For each: avatar, name, Verified, status, trade · years, rating, message, age; Accept / Reject (hidden once job completed); Message *(P4)*; WhatsApp (from `profiles.whatsapp` or phone); "Mark job completed" (confirm) when ≥ 1 accepted; after completion: "Rate" per accepted worker, or "Reviewed ★N". Empty state links to Workers filtered by the job's trade.
+- [x] **Review**: 1–5 stars + comment ≤ 1000, once per (job, worker); `review_not_allowed` → `errors.reviewNotAllowed`.
+- [x] **Employer dashboard**: Post a job, Find workers, My tenders *(opens the website until P5)*, Get verified / Verified chip; stats (open jobs, new applicants, unread messages, favourites); 6 latest jobs with applicant counts and total applications.
+- [x] **Favourites**: list in saved order (`favourites` → `worker_directory`), toggle on worker detail.
+- [x] Employers can call / WhatsApp workers (see 2.2); in-app messaging comes in P4.
 
 ### 2.6 Verification — P3
 
-- [ ] Kinds: worker → ID, certificate; employer → company registration, ID. File = image or PDF (Photo Picker + SAF), note ≤ 200. Images → WebP ≤ 1.5 MB / 2000 px; PDFs uploaded as-is; bucket limit 5 MB.
-- [ ] Upload to `documents/<uid>/…`, insert `verification_documents`; for company registration also set `registration_doc_path`.
-- [ ] List my documents with status, date, note, rejection reason; delete while pending (row + file).
-- [ ] Verified banner once approved; Verified badge everywhere (`is_verified`).
+- [x] Kinds: worker → ID, certificate; employer → company registration, ID. File = image or PDF (Photo Picker + SAF), note ≤ 200. Images → WebP ≤ 1.5 MB / 2000 px; PDFs uploaded as-is; bucket limit 5 MB.
+- [x] Upload to `documents/<uid>/…`, insert `verification_documents`; for company registration also set `registration_doc_path`.
+- [x] List my documents with status, date, note, rejection reason; delete while pending (row + file).
+- [x] Verified banner once approved; Verified badge everywhere (`is_verified`).
 
 ### 2.7 Messaging — P4
 
