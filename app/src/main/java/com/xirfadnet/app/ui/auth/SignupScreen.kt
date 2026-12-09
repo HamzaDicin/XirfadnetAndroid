@@ -1,5 +1,8 @@
 package com.xirfadnet.app.ui.auth
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,14 +19,18 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Engineering
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +87,7 @@ fun SignupRoute(
             onEmail = viewModel::onEmail,
             onPassword = viewModel::onPassword,
             onTerms = viewModel::onTerms,
+            onDocument = viewModel::onDocument,
             onSubmit = viewModel::submit,
             onLogin = onLogin,
             onOpenTerms = onOpenTerms,
@@ -98,6 +107,7 @@ class SignupActions(
     val onEmail: (String) -> Unit,
     val onPassword: (String) -> Unit,
     val onTerms: (Boolean) -> Unit,
+    val onDocument: (Uri?) -> Unit,
     val onSubmit: () -> Unit,
     val onLogin: () -> Unit,
     val onOpenTerms: () -> Unit,
@@ -158,11 +168,7 @@ fun SignupScreen(state: SignupUiState, actions: SignupActions) {
                 }
                 if (state.isCompany) {
                     FormField(state.companyName, actions.onCompanyName, R.string.fields_companyName, error = e[SignupField.CompanyName], required = true)
-                    Text(
-                        stringResource(R.string.auth_uploadDocLater),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    DocumentPicker(state.documentName, state.document != null, actions.onDocument)
                 }
             }
         }
@@ -304,5 +310,26 @@ private fun CheckEmailScreen(email: String, onLogin: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             LoadingButton(text = stringResource(R.string.nav_login), onClick = onLogin)
         }
+    }
+}
+
+/** Image or PDF, like the file input of the website. */
+@Composable
+private fun DocumentPicker(name: String?, chosen: Boolean, onDocument: (Uri?) -> Unit) {
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onDocument(uri) }
+    Column(Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.fields_registrationDoc), style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = { launcher.launch(arrayOf("image/*", "application/pdf")) }) {
+                Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.app_chooseFile), modifier = Modifier.padding(start = 6.dp))
+            }
+            if (chosen) {
+                Text(name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                IconButton(onClick = { onDocument(null) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.app_removeFile)) }
+            }
+        }
+        Text(stringResource(R.string.fields_registrationDocHint), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

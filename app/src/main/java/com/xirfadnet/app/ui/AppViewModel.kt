@@ -8,6 +8,13 @@ import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.prefs.PreferencesRepository
 import com.xirfadnet.app.data.prefs.ThemeMode
+import com.xirfadnet.app.core.network.Connectivity
+import com.xirfadnet.app.data.model.SiteSettings
+import com.xirfadnet.app.data.reference.ReferenceRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +29,8 @@ class AppViewModel @Inject constructor(
     private val auth: AuthRepository,
     private val prefs: PreferencesRepository,
     private val languages: LanguageManager,
+    private val reference: ReferenceRepository,
+    connectivity: Connectivity,
     config: SupabaseConfig,
 ) : ViewModel() {
     val isConfigured: Boolean = config.isConfigured
@@ -29,6 +38,27 @@ class AppViewModel @Inject constructor(
     val theme: StateFlow<ThemeMode> = prefs.theme.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.System)
 
     val language: AppLanguage get() = languages.current()
+
+    val online: StateFlow<Boolean> = connectivity.online.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+    val settings: StateFlow<SiteSettings?> = reference.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val _announcementDismissed = MutableStateFlow(false)
+
+    /** Like the website, the announcement can be closed for the rest of the session. */
+    val announcementDismissed: StateFlow<Boolean> = _announcementDismissed.asStateFlow()
+
+    init {
+        if (isConfigured) {
+            // Trades, locations and site settings: refreshed at start and whenever the network comes back.
+            viewModelScope.launch {
+                connectivity.online.distinctUntilChanged().filter { it }.collect { reference.refresh() }
+            }
+        }
+    }
+
+    fun dismissAnnouncement() {
+        _announcementDismissed.value = true
+    }
 
     fun setTheme(mode: ThemeMode) {
         viewModelScope.launch { prefs.setTheme(mode) }
@@ -43,5 +73,9 @@ class AppViewModel @Inject constructor(
 
     fun signOut() {
         viewModelScope.launch { auth.signOut() }
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
     }
 }

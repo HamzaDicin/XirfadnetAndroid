@@ -6,6 +6,19 @@
     "themeLight": "Light",
     "themeDark": "Dark",
     "loading": "Loading…",
-    "offline": "You are offline. Some information may be out of date."
+    "offline": "You are offline. Some information may be out of date.",
+    "share": "Share",
+    "chooseFile": "Choose a file",
+    "removeFile": "Remove the file",
+    "call": "Call",
+    "enlargePhoto": "Enlarge photo",
+    "none": "—",
+    "favourite": "Favourite",
+    "loadMoreError": "Couldn't load more results.",
+    "menu": "Menu",
+    "filters": "Filters",
+    "apply": "Apply",
+    "more": "More",
+    "whatsapp": "WhatsApp"
   }
 }

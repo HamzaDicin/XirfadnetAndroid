@@ -1,0 +1,92 @@
+package com.xirfadnet.app.data
+
+import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.data.market.JobFilter
+import com.xirfadnet.app.data.market.JobsRepository
+import com.xirfadnet.app.data.market.WorkerFilter
+import com.xirfadnet.app.data.market.WorkerSort
+import com.xirfadnet.app.data.market.WorkersRepository
+import com.xirfadnet.app.data.market.sanitizeSearch
+import com.xirfadnet.app.data.model.EmployerType
+import com.xirfadnet.app.data.model.PayType
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.serializer.KotlinXSerializer
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Checks the PostgREST queries the repositories send, and how the replies are read. */
+class MarketRepositoriesTest {
+    private val requests = mutableListOf<HttpRequestData>()
+
+    private fun client(body: String, range: String = "0-0/1", status: HttpStatusCode = HttpStatusCode.OK): SupabaseClient =
+        createSupabaseClient("https://example.supabase.co", "anon") {
+            defaultSerializer = KotlinXSerializer(Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true })
+            httpEngine = MockEngine { request ->
+                requests += request
+                respond(body, status, headersOf(HttpHeaders.ContentType to listOf("application/json"), HttpHeaders.ContentRange to listOf(range)))
+            }
+            install(Postgrest)
+        }
+
+    private fun query(): String = requests.single().url.encodedQuery.let { java.net.URLDecoder.decode(it, "UTF-8") }
+
+    @Test fun `jobs page filters open approved jobs and reads the total`() = runTest {
+        val body = """[{"id":"j1","employer_id":"e1","title":"Mason","pay_type":"fixed","pay_amount":5000,
+            "employer":{"id":"e1","full_name":"Ali","employer_profiles":{"employer_type":"company","company_name":"ACME"}}}]"""
+        val repo = JobsRepository(client(body, "0-0/37"))
+        val r = repo.page(JobFilter(q = "wall, (50%)", tradeId = 3, pay = PayType.Fixed), offset = 12, limit = 12)
+        val page = (r as AppResult.Success).value
+        assertEquals(37, page.total)
+        assertEquals("ACME", page.rows.single().employer?.displayName)
+        assertEquals(PayType.Fixed, page.rows.single().payType)
+        val q = query()
+        assertTrue(q, q.contains("status=eq.open"))
+        assertTrue(q, q.contains("is_approved=eq.true"))
+        assertTrue(q, q.contains("trade_id=eq.3"))
+        assertTrue(q, q.contains("pay_type=eq.fixed"))
+        assertTrue(q, q.contains("title.ilike.%wall   50%"))
+        assertTrue(q, q.contains("order=created_at.desc"))
+        assertTrue(q, q.contains("offset=12") && q.contains("limit=12"))
+    }
+
+    @Test fun `workers page uses the directory view with its filters`() = runTest {
+        val repo = WorkersRepository(client("[]", "*/0"))
+        val filter = WorkerFilter(tradeId = 4, minYears = 5, availableOnly = true, verifiedOnly = true, sort = WorkerSort.Rating)
+        val page = (repo.page(filter, 0, 12) as AppResult.Success).value
+        assertEquals(0, page.total)
+        val req = requests.single()
+        assertTrue(req.url.encodedPath.endsWith("/worker_directory"))
+        val q = query()
+        assertTrue(q, q.contains("trade_ids=cs.{4}"))
+        assertTrue(q, q.contains("years_experience=gte.5"))
+        assertTrue(q, q.contains("availability=eq.available"))
+        assertTrue(q, q.contains("is_verified=eq.true"))
+        assertTrue(q, q.contains("avg_rating.desc"))
+    }
+
+    @Test fun `a permission error becomes a failure, not a crash`() = runTest {
+        val body = """{"code":"42501","message":"permission denied for table jobs"}"""
+        val r = JobsRepository(client(body, status = HttpStatusCode.Forbidden)).page(JobFilter(), 0, 12)
+        assertTrue(r is AppResult.Failure)
+    }
+
+    @Test fun `search text loses the characters PostgREST filters treat specially`() {
+        assertEquals("a  b    c", sanitizeSearch(" a,(b) % c "))
+    }
+
+    @Test fun `employer display name falls back to the person`() {
+        val e = com.xirfadnet.app.data.model.JobEmployer("1", "Ali", null, com.xirfadnet.app.data.model.EmployerSummary(EmployerType.Individual, "X"))
+        assertEquals("Ali", e.displayName)
+    }
+}

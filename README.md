@@ -136,8 +136,11 @@ Where the website's code and the original brief disagreed, the app follows the w
 3. Lists use infinite scroll instead of numbered pages (same order and page size).
 4. Worker sign-up is by phone number only, employer sign-up by e-mail, as on the website (the website has no e-mail option for workers).
 5. Password reset by e-mail works for e-mail accounts only; phone accounts are reset by an administrator, as on the website.
-6. Until the legal and contact screens arrive (phase 2), the terms, privacy and contact links open the website.
+6. Tender pages are built in phase 5; until then, tapping a tender or "Post a tender" opens the website.
 7. Account deletion: a "request deletion" form that sends a message to the administrators (phase 7).
+
+8. Employer sign-up: the optional company registration document is picked with the system file picker (image or PDF). It is sent right after sign-up when a session comes back, as on the website. If e-mail confirmation is on, it is sent later from the Verification page. A failed upload does not block the new account.
+9. Bottom bar: workers and employers get Home · Jobs · Workers · Dashboard, and Messages is added in phase 4. Signed-out users and admins also get Tenders. Admins get the Admin tab in phase 6.
 
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
 

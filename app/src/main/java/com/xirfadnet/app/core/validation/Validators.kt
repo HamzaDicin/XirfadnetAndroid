@@ -7,6 +7,7 @@ import com.xirfadnet.app.core.phone.PhoneAccount
  * Field rules shared with the website (src/lib/validation.ts and the SQL check constraints).
  * Each function returns the message resource of the first problem, or null when the value is valid.
  */
+@Suppress("TooManyFunctions") // one small function per form rule, mirroring validation.ts
 object Validators {
     const val PASSWORD_MIN = 8
     const val NAME_MIN = 2
@@ -37,6 +38,32 @@ object Validators {
         return when {
             v.isEmpty() -> R.string.validation_required
             !PHONE.matches(v) -> R.string.validation_phone
+            else -> null
+        }
+    }
+
+    /** Optional phone (WhatsApp, contact form): empty is fine, otherwise the same pattern. */
+    fun optionalPhone(value: String): Int? = if (value.isBlank()) null else phone(value)
+
+    /** Trimmed length between [min] (0 = optional) and [max]. */
+    fun text(value: String, min: Int, max: Int): Int? {
+        val v = value.trim()
+        return when {
+            min > 0 && v.isEmpty() -> R.string.validation_required
+            v.length < min -> R.string.validation_tooShort
+            v.length > max -> R.string.validation_tooLong
+            else -> null
+        }
+    }
+
+    /** Optional whole number in [min]..[max] ("" is allowed), as optionalInt() on the website. */
+    fun optionalInt(value: String, min: Long, max: Long): Int? {
+        val v = value.trim()
+        if (v.isEmpty()) return null
+        val n = v.toLongOrNull() ?: return R.string.validation_invalid
+        return when {
+            n < min -> R.string.validation_tooSmall
+            n > max -> R.string.validation_tooBig
             else -> null
         }
     }

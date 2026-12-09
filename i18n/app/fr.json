@@ -6,6 +6,19 @@
     "themeLight": "Clair",
     "themeDark": "Sombre",
     "loading": "Chargement…",
-    "offline": "Vous êtes hors ligne. Certaines informations peuvent ne pas être à jour."
+    "offline": "Vous êtes hors ligne. Certaines informations peuvent ne pas être à jour.",
+    "share": "Partager",
+    "chooseFile": "Choisir un fichier",
+    "removeFile": "Retirer le fichier",
+    "call": "Appeler",
+    "enlargePhoto": "Agrandir la photo",
+    "none": "—",
+    "favourite": "Favori",
+    "loadMoreError": "Impossible de charger la suite.",
+    "menu": "Menu",
+    "filters": "Filtres",
+    "apply": "Appliquer",
+    "more": "Plus",
+    "whatsapp": "WhatsApp"
   }
 }
