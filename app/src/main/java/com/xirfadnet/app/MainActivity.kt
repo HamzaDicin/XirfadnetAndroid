@@ -39,7 +39,6 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     AppNavHost(
                         appViewModel = appViewModel,
-                        siteUrl = BuildConfig.SITE_URL.trimEnd('/'),
                         deepLink = pendingDeepLink,
                         onDeepLinkHandled = { pendingDeepLink = null },
                     )

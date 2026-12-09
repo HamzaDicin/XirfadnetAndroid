@@ -17,20 +17,23 @@ sealed interface UiText {
     data class Plural(@param:PluralsRes val id: Int, val count: Int, val args: List<Any> = emptyList()) : UiText
     data class Raw(val value: String) : UiText
 
+    /** Arguments that are themselves [UiText] (a translated status name) are resolved first. */
     fun resolve(context: Context): String = when (this) {
-        is Res -> if (args.isEmpty()) context.getString(id) else context.getString(id, *args.toTypedArray())
-        is Plural -> context.resources.getQuantityString(id, count, *args.toTypedArray())
+        is Res -> if (args.isEmpty()) context.getString(id) else context.getString(id, *resolved(args, context))
+        is Plural -> context.resources.getQuantityString(id, count, *resolved(args, context))
         is Raw -> value
     }
 }
+
+private fun resolved(args: List<Any>, context: Context): Array<Any> = args.map { (it as? UiText)?.resolve(context) ?: it }.toTypedArray()
 
 fun uiText(@StringRes id: Int): UiText = UiText.Res(id)
 
 @Composable
 @ReadOnlyComposable
 fun UiText.asString(): String = when (this) {
-    is UiText.Res -> if (args.isEmpty()) stringResource(id) else stringResource(id, *args.toTypedArray())
-    is UiText.Plural -> pluralStringResource(id, count, *args.toTypedArray())
+    is UiText.Res -> if (args.isEmpty()) stringResource(id) else stringResource(id, *resolved(args, LocalContext.current))
+    is UiText.Plural -> pluralStringResource(id, count, *resolved(args, LocalContext.current))
     is UiText.Raw -> value
 }
 

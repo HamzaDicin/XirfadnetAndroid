@@ -20,7 +20,7 @@ Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's 
 | `/workers` | `public/Workers.tsx` | `WorkersScreen` (`Workers(...)`) | all | P2 |
 | `/workers/:id` | `public/WorkerDetail.tsx` | `WorkerDetailScreen` (`WorkerDetail(id)`) | all | P2 / P3 |
 | `/tenders` | `public/Tenders.tsx` | `TendersScreen` | all | P5 |
-| `/tenders/new` | `public/TenderNew.tsx` | `TenderNewScreen` + `TenderPostedScreen` | all (no account) | P5 |
+| `/tenders/new` | `public/TenderNew.tsx` | `TenderNewScreen` (form, then the posted view) | all (no account) | P5 |
 | `/tenders/:id` | `public/TenderDetail.tsx` | `TenderDetailScreen` | all | P5 |
 | `/tenders/manage/:token` | `public/TenderManage.tsx` | `TenderManageScreen(token)` | anyone with the token | P5 |
 | `/dashboard/tenders` | `dashboard/MyTenders.tsx` | `MyTendersScreen` | worker, employer | P5 |
@@ -148,18 +148,18 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.9 Reports — P4
 
-- [ ] Report a user, job or tender: reason (spam, fraud, inappropriate, fake_profile, other) + details ≤ 1000. Signed-out tap → Login. Hidden on own items. *P2: users and jobs done (sheet, reasons, details, sign-in redirect, hidden on own items); tenders in P5.*
+- [x] Report a user, job or tender: reason (spam, fraud, inappropriate, fake_profile, other) + details ≤ 1000. Signed-out tap → Login. Hidden on own items. *Users and jobs in P2, tenders in P5.*
 
 ### 2.10 Tenders — P5
 
-- [ ] **List**: approved only; status filter Open (default) / Awarded / Closed / All; trade; location; page 12; "how it works" box; "Post a tender".
-- [ ] **Post without an account** via `create_tender`: title 5–140, description 20–4000, trade (optional, "any trade"), location (required), budget min / max (min ≤ max), deadline, contact name 2–120, phone (required), WhatsApp, e-mail; hidden honeypot `p_website` (never filled by the app UI; kept so the RPC signature matches). Signed-in users get name / phone / WhatsApp / e-mail / location pre-filled (internal phone-login e-mail never pre-filled).
-- [ ] Errors: `tender_rate_limited` (3 / phone / 24 h, 3 / e-mail / 24 h, 10 anonymous / hour site-wide), `account_suspended`, `spam_detected` → generic.
-- [ ] **Posted screen**: live vs "waiting for approval" text; manage link `https://xirfadnet.com/tenders/manage/<token>`; copy, send to myself on WhatsApp, open manage screen. Token saved in DataStore (max 20, newest first, as the web's `localStorage`).
-- [ ] **Manage by token** (`get_tender_by_token`, refresh every 60 s): private-link notice; status, pending badge + note; actions View public (if approved), Mark awarded / Close (if open), Reopen (if not open), Delete (confirm → forget token); quotes sorted newest / cheapest; each quote: name (company first), Verified, trade or "company", rating, amount, duration, message, age, Call, WhatsApp. Opening a valid link re-saves the token.
-- [ ] **Detail**: status, quote count (`tender_bid_count`), pending note, budget text (range / up to / from / open), location, trade, deadline, description, contact name; phone, e-mail, WhatsApp **only signed in**; Report.
-- [ ] **Quote** (worker, or employer of type company, not suspended, not own tender, tender open): amount ≥ 0 (required), duration days ≥ 1, message ≤ 2000; send, edit (update), withdraw (delete). `tender_not_open`, `own_tender` mapped.
-- [ ] **My tenders**: own tenders from `my_tenders()` with status, pending, quote count, Manage; plus tenders saved on this phone that are not in the list ("saved on this device"); "My quotes" (workers and companies) with tender, amount, status.
+- [x] **List**: approved only; status filter Open (default) / Awarded / Closed / All; trade; location; page 12; "how it works" box; "Post a tender".
+- [x] **Post without an account** via `create_tender`: title 5–140, description 20–4000, trade (optional, "any trade"), location (required), budget min / max (min ≤ max), deadline, contact name 2–120, phone (required), WhatsApp, e-mail; hidden honeypot `p_website` (never filled by the app UI; kept so the RPC signature matches). Signed-in users get name / phone / WhatsApp / e-mail / location pre-filled (internal phone-login e-mail never pre-filled).
+- [x] Errors: `tender_rate_limited` (3 / phone / 24 h, 3 / e-mail / 24 h, 10 anonymous / hour site-wide), `account_suspended`, `spam_detected` → generic.
+- [x] **Posted screen**: live vs "waiting for approval" text; manage link `https://xirfadnet.com/tenders/manage/<token>`; copy, send to myself on WhatsApp, open manage screen. Token saved in DataStore (max 20, newest first, as the web's `localStorage`).
+- [x] **Manage by token** (`get_tender_by_token`, refresh every 60 s): private-link notice; status, pending badge + note; actions View public (if approved), Mark awarded / Close (if open), Reopen (if not open), Delete (confirm → forget token); quotes sorted newest / cheapest; each quote: name (company first), Verified, trade or "company", rating, amount, duration, message, age, Call, WhatsApp. Opening a valid link re-saves the token.
+- [x] **Detail**: status, quote count (`tender_bid_count`), pending note, budget text (range / up to / from / open), location, trade, deadline, description, contact name; phone, e-mail, WhatsApp **only signed in**; Report.
+- [x] **Quote** (worker, or employer of type company, not suspended, not own tender, tender open): amount ≥ 0 (required), duration days ≥ 1, message ≤ 2000; send, edit (update), withdraw (delete). `tender_not_open`, `own_tender` mapped.
+- [x] **My tenders**: own tenders from `my_tenders()` with status, pending, quote count, Manage; plus tenders saved on this phone that are not in the list ("saved on this device"); "My quotes" (workers and companies) with tender, amount, status.
 
 ### 2.11 Admin (only when `is_admin()` is true) — P6
 

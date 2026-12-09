@@ -18,6 +18,12 @@ import kotlinx.serialization.Serializable
 @Serializable data class WorkersRoute(val trade: Int? = null, val location: Int? = null)
 @Serializable data class WorkerDetailRoute(val id: String)
 @Serializable data object TendersRoute
+@Serializable data class TenderDetailRoute(val id: String)
+@Serializable data object TenderNewRoute
+
+/** [token] is the private management token of /tenders/manage/<token>. */
+@Serializable data class TenderManageRoute(val token: String)
+@Serializable data object MyTendersRoute
 @Serializable data object AboutRoute
 @Serializable data object ContactRoute
 @Serializable data class LegalRoute(val privacy: Boolean)
