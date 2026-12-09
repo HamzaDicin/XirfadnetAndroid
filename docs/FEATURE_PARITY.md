@@ -6,7 +6,7 @@ migrations applied (`init_schema` … `phone_accounts`), the 19 public tables li
 `phone-account` Edge Function deployed (v1, `verify_jwt = false`). **No backend change is needed for any item in
 this document** except the ones marked 🔒 in §7, which wait for your written approval.
 
-Legend: `[ ]` to do · `[x]` done and tested on device · **P1…P7** = phase that delivers it · 🔒 = needs your approval.
+Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's "what to test" list is the on-device check) · **P1…P7** = phase that delivers it · 🔒 = needs your approval.
 
 ---
 
@@ -74,17 +74,17 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.1 Auth and account — P1
 
-- [ ] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination.
-- [ ] **Sign-up, worker** = phone + password + full name + terms only (web has **no** e-mail option for workers). Calls Edge Function `phone-account` `{action:"signup", phone, password, full_name, lang}` and then signs in with the mapped e-mail → Profile edit.
-- [ ] **Sign-up, employer** = e-mail sign-up (`auth.signUp`) with metadata `role, full_name, phone, lang, employer_type, company_name`. Phone is required (contact, not login). Company: company name (≥ 2) + optional registration document. If a session comes back: upload the doc to `documents`, insert `verification_documents(kind=company_registration)`, set `employer_profiles.registration_doc_path`. If not: "check your e-mail" screen. Detect "e-mail already registered" when `identities` is empty.
-- [ ] Validation like the web: name 2–120, password ≥ 8 (≤ 72 server side), phone regex `^\+?[\d\s-]{6,20}$`, and for workers `normalizePhone` ≠ null.
-- [ ] **Edge Function error codes → messages**: `invalid_phone`→`validation.phone`, `weak_password`→`errors.weakPassword`, `invalid_name`→`validation.required`, `phone_taken`→`errors.phoneTaken`, `rate_limited`→`errors.rateLimited`, `forbidden`→`errors.forbidden`, `bad_request`/`method_not_allowed`/`generic`→`errors.generic`, no response → `errors.network`.
-- [ ] **Forgot password**: e-mail accounts only (`resetPasswordForEmail`, redirect `…/reset-password`). The screen shows the web hint that phone accounts must contact the platform (link to Contact).
-- [ ] **Reset password**: opened by the recovery App Link; wait for the recovery session (4 s timeout → "link invalid"), new password + confirm → Dashboard.
-- [ ] Never show the internal e-mail: Account / Admin show `phoneOfAccount(email)` (`+253 77 12 34 56`).
-- [ ] **Account**: login (phone or e-mail), role, language, theme (light / dark / **follow system**, the last is app-only), change password (+ confirm), log out.
-- [ ] Language change writes `profiles.preferred_language` and auth metadata `lang` (as `useAuth.tsx`). The app never writes `so`; a profile that has `so` is shown in French.
-- [ ] Session persisted (supabase-kt `SettingsSessionManager` on encrypted DataStore), auto refresh, profile + worker/employer sub-profile loaded after sign-in (as `useAuth.loadProfile`).
+- [x] **Login, one field**: phone *or* e-mail (`looksLikePhone`: no `@` and `normalizePhone` ≠ null) + password. Phone → `hamzamoud084+w<digits>@gmail.com`, then `signInWithPassword`. After login: admin → Admin tab, others → Dashboard, or the `next` destination. *P1: goes to Dashboard; the Admin tab arrives in P6 and `next` with deep links in P7.*
+- [x] **Sign-up, worker** = phone + password + full name + terms only (web has **no** e-mail option for workers). Calls Edge Function `phone-account` `{action:"signup", phone, password, full_name, lang}` and then signs in with the mapped e-mail → Profile edit. *P1: lands on Dashboard with the welcome message; Profile edit arrives in P2.*
+- [x] **Sign-up, employer** = e-mail sign-up (`auth.signUp`) with metadata `role, full_name, phone, lang, employer_type, company_name`. Phone is required (contact, not login). Company: company name (≥ 2) + optional registration document. If a session comes back: upload the doc to `documents`, insert `verification_documents(kind=company_registration)`, set `employer_profiles.registration_doc_path`. If not: "check your e-mail" screen. Detect "e-mail already registered" when `identities` is empty. *P1: everything except the optional document picker, which comes with the upload code in P2; until then the form shows the web's "send it later from Verification" note.*
+- [x] Validation like the web: name 2–120, password ≥ 8 (≤ 72 server side), phone regex `^\+?[\d\s-]{6,20}$`, and for workers `normalizePhone` ≠ null.
+- [x] **Edge Function error codes → messages**: `invalid_phone`→`validation.phone`, `weak_password`→`errors.weakPassword`, `invalid_name`→`validation.required`, `phone_taken`→`errors.phoneTaken`, `rate_limited`→`errors.rateLimited`, `forbidden`→`errors.forbidden`, `bad_request`/`method_not_allowed`/`generic`→`errors.generic`, no response → `errors.network`.
+- [x] **Forgot password**: e-mail accounts only (`resetPasswordForEmail`, redirect `…/reset-password`). The screen shows the web hint that phone accounts must contact the platform (link to Contact).
+- [x] **Reset password**: opened by the recovery App Link; wait for the recovery session (4 s timeout → "link invalid"), new password + confirm → Dashboard.
+- [x] Never show the internal e-mail: Account / Admin show `phoneOfAccount(email)` (`+253 77 12 34 56`). *(Account done; Admin in P6.)*
+- [x] **Account**: login (phone or e-mail), role, language, theme (light / dark / **follow system**, the last is app-only), change password (+ confirm), log out.
+- [x] Language change writes `profiles.preferred_language` and auth metadata `lang` (as `useAuth.tsx`). The app never writes `so`; a profile that has `so` is shown in French.
+- [x] Session persisted (supabase-kt's default session storage, excluded from backups), auto refresh, profile + `is_admin()` loaded after sign-in. *Worker / employer sub-profiles load with the screens that use them (P2/P3).*
 
 ### 2.2 Public — P2
 
@@ -221,11 +221,11 @@ uses the same two column lists as `lib/supabase.ts`.
 ## 5. Cross-cutting
 
 ### 5.1 i18n pipeline — P1
-- [ ] Gradle task `generateStrings` reads `fr.json`, `en.json`, `ar.json` (copied into `i18n/web/` with the web commit hash) and writes `values/`, `values-en/`, `values-ar/` `strings.xml`.
-- [ ] Key `home.hero.title` → `home_hero_title`. `{{name}}` → `%1$s` (same order in all languages, checked). i18next plurals `_zero/_one/_two/_few/_many/_other` → `<plurals>` (French uses `one/many/other`, Arabic all six).
-- [ ] App-only strings (follow-system theme, offline / retry, share, "open in another app", CSV shared, …) live in `i18n/app/{fr,en,ar}.json` and go through the same generator.
-- [ ] Build fails if a key is missing in one language, if placeholders differ, or if a Kotlin `R.string` reference has no key. Lint `HardcodedText` set to error.
-- [ ] Somali (`so.json`) is not imported.
+- [x] Gradle task `generateI18n` (buildSrc) reads `fr.json`, `en.json`, `ar.json` (copied into `i18n/web/` from web `97eb10f` by `scripts/sync-web-i18n.sh`) and writes `values/`, `values-en/`, `values-ar/` `strings.xml`.
+- [x] Key `home.hero.title` → `home_hero_title`. `{{name}}` → `%1$s` (arguments in alphabetical order of their names, checked across languages; a generated `Txt` object gives typed functions such as `Txt.notif_applicationNew(job, worker)` so the order can't be mixed up). i18next plurals `_zero/_one/_two/_few/_many/_other` → `<plurals>` (French uses `one/many/other`, Arabic all six).
+- [x] App-only strings (follow-system theme, offline / retry, share, "open in another app", CSV shared, …) live in `i18n/app/{fr,en,ar}.json` and go through the same generator.
+- [x] Build fails if a key is missing in one language, if placeholders differ, or if a Kotlin `R.string` reference has no key (compile error). Lint `HardcodedText` set to error.
+- [x] Somali (`so.json`) is not imported.
 
 ### 5.2 RTL
 - [ ] `supportsRtl`, Compose `LayoutDirection` from locale; directional icons auto-mirrored (back, send, arrow, logout — same list as the web's `rtl-flip`); phone numbers, e-mails, amounts and the manage link forced LTR (`dir="ltr"` on web).
@@ -270,17 +270,17 @@ adaptive icon + SplashScreen API from `icon-512.png` / `logo-mark.webp`. Fonts: 
 
 | # | Item | Why | When |
 |---|---|---|---|
-| B1 | Add `https://xirfadnet.com/reset-password` (or the URL you pick in Q1) to **Auth → Redirect URLs** | Password-reset e-mails from the app must come back to a URL Supabase accepts; the app passes it as `redirectTo` | P1 (settings change) |
+| B1 | Make sure `https://xirfadnet.com/reset-password` and `https://xirfadnet.com/login` are in **Auth → URL Configuration → Redirect URLs** (settings change, no SQL) | The app sends these as `redirectTo` / `emailRedirectTo`, like the web does with its own site URL. If they are not allowed, Supabase sends the user to the Site URL instead, and the reset link opens the home page rather than the reset screen. I could not check this list read-only. | P1 — waiting for your "yes" (or tell me it is already there) |
 | B2 | Additive RPC `delete_my_account()` (deletes `auth.users` row of the caller, refuses the owner) | Google Play account-deletion policy | P7, only if you choose it in Q4 |
 | B3 | `device_tokens` table + `send-push` Edge Function / webhook for FCM | Push notifications | Phase 2 push, SQL and code shown first |
 
-## 8. Questions for you
+## 8. Questions (answered 2026-12-09)
 
-- **Q1 – Domain.** The web build's site URL is `https://thegreathamza.github.io/XirfadNet`, while you asked for App Links on `https://xirfadnet.com` (and the DB default contact is `contact@xirfadnet.dj`). App Links only work if the website is served at `xirfadnet.com` and you publish `/.well-known/assetlinks.json` there. Is the site live at `https://xirfadnet.com`?
-- **Q2 – Repository.** This session is attached to `ThegreatHamza/XirfadnetAndroid` (empty). Use it instead of creating `XirfadNet-Android`?
-- **Q3 – Bottom bar.** OK with Home · Jobs · Workers · Messages · Dashboard (Tenders from Home/Dashboard/top bar) for signed-in users?
-- **Q4 – Account deletion.** Play Store requires apps that create accounts to offer deletion in-app and on the web. Options: (a) a "Request account deletion" form that writes to `contact_messages` (no backend change, admin deletes by hand); (b) the additive RPC B2. Which one?
+- **Q1 – Domain:** the site is live at `https://xirfadnet.com`; the app uses it for links (`SITE_URL`, can be changed in `local.properties`).
+- **Q2 – Repository:** use `ThegreatHamza/XirfadnetAndroid`.
+- **Q3 – Bottom bar:** approved (Home · Jobs · Workers · Messages · Dashboard for signed-in users).
+- **Q4 – Account deletion:** option (a), a "Request account deletion" form that writes to `contact_messages` (P7, no backend change). B2 is dropped.
 
 ## 9. Build environment note
 
-This cloud container has Java 21 and Gradle 8.14, and can reach `maven.google.com` and Maven Central, but **`dl.google.com` is blocked**, so the Android SDK (platforms, build-tools) cannot be downloaded here. Options from Phase 1: allow `dl.google.com` for this environment (I would request it through the environment settings, you approve it), or build every APK in GitHub Actions (which has the SDK) and download it from the workflow run. Either way the debug APK per phase will come from CI.
+The session now runs in the `android-app-builder` environment, which can reach `dl.google.com`: the Android SDK (platform 37.2, build-tools 37) is installed in the container and every phase's debug APK is built here. CI builds it again in GitHub Actions.

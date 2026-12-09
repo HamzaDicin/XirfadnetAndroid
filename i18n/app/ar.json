@@ -1,0 +1,11 @@
+{
+  "app": {
+    "setupText": "التطبيق غير متصل بقاعدة بياناته بعد. أضف SUPABASE_URL و SUPABASE_ANON_KEY إلى ملف local.properties (راجع ملف README)، ثم أعد البناء.",
+    "theme": "المظهر",
+    "themeSystem": "مثل النظام",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "loading": "جارٍ التحميل…",
+    "offline": "أنت غير متصل بالإنترنت. قد لا تكون بعض المعلومات محدّثة."
+  }
+}

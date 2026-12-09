@@ -1,0 +1,11 @@
+{
+  "app": {
+    "setupText": "L'application n'est pas encore reliée à sa base de données. Ajoutez SUPABASE_URL et SUPABASE_ANON_KEY dans local.properties (voir le README), puis recompilez.",
+    "theme": "Thème",
+    "themeSystem": "Comme le système",
+    "themeLight": "Clair",
+    "themeDark": "Sombre",
+    "loading": "Chargement…",
+    "offline": "Vous êtes hors ligne. Certaines informations peuvent ne pas être à jour."
+  }
+}

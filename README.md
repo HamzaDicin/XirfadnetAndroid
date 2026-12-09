@@ -1,0 +1,147 @@
+# XirfadNet for Android
+
+Native Android app for [XirfadNet](https://xirfadnet.com), the construction jobs platform of Djibouti.
+It uses the **same live Supabase backend** as the website, with the same rules (RLS, SQL functions,
+the `phone-account` Edge Function). The app never changes the backend.
+
+- Kotlin, Jetpack Compose, Material 3, one activity, type-safe Navigation Compose
+- MVVM with data / domain / UI layers, Hilt, coroutines + `StateFlow`, an `AppResult` type for every data call
+- supabase-kt (auth, postgrest, storage, realtime, functions) on Ktor + OkHttp
+- French (default), English and Arabic (full right-to-left); texts are generated from the website's translation files
+- minSdk 24, compile / target SDK 37, R8 on release builds
+
+The work is split in phases; [`docs/FEATURE_PARITY.md`](docs/FEATURE_PARITY.md) lists every web feature,
+the phase that brings it to the app, and what is already done.
+
+## Setup
+
+Requirements: JDK 21, Android SDK with platform 37.2 (Android Studio installs it), or only the command-line tools.
+
+1. Clone the repository.
+2. Create `local.properties` in the project root (it is git-ignored, never commit it):
+
+   ```properties
+   sdk.dir=/path/to/Android/sdk
+   SUPABASE_URL=https://qzmplrbmgfkrbwsrasji.supabase.co
+   SUPABASE_ANON_KEY=<the anon / publishable key from Supabase → Project Settings → API>
+   # Optional: base URL used in shared links and e-mail redirects (default https://xirfadnet.com)
+   SITE_URL=https://xirfadnet.com
+   ```
+
+   Only the public **anon** key goes in the app. The service-role key must never be in the app, in this
+   repository or in CI. A build without these two values still installs and shows a "not configured" screen.
+
+3. Build and install a debug version on a connected phone or emulator:
+
+   ```bash
+   ./gradlew installDebug            # or: ./gradlew assembleDebug → app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+   The debug app has its own id (`com.xirfadnet.app.debug`), so it installs next to the release app.
+
+### Checks
+
+```bash
+./gradlew lintDebug detekt testDebugUnitTest
+```
+
+Unit tests include Robolectric Compose UI tests, so no emulator is needed.
+
+### Release build and signing
+
+The release build is minified with R8 and signed with your upload key. Give the key through
+environment variables or `local.properties`:
+
+```properties
+RELEASE_STORE_FILE=/absolute/path/to/upload-key.jks
+RELEASE_STORE_PASSWORD=...
+RELEASE_KEY_ALIAS=...
+RELEASE_KEY_PASSWORD=...
+VERSION_NAME=1.0.0
+VERSION_CODE=1
+```
+
+```bash
+./gradlew assembleRelease bundleRelease   # APK in app/build/outputs/apk/release, AAB in app/build/outputs/bundle/release
+```
+
+To create a key once: `keytool -genkeypair -v -keystore upload-key.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload`.
+Keep the file and its passwords outside the repository.
+
+## Continuous integration
+
+| Workflow | When | What |
+|---|---|---|
+| `.github/workflows/ci.yml` | every pull request and push to `main` | lint, detekt, unit tests, debug APK (uploaded as an artifact) |
+| `.github/workflows/release.yml` | a tag `v*` (for example `v1.0.0`) | tests, signed APK + AAB; the APK is attached to a GitHub Release, the AAB is a workflow artifact |
+
+Repository secrets to add (Settings → Secrets and variables → Actions):
+
+| Secret | Value |
+|---|---|
+| `SUPABASE_URL` | project URL |
+| `SUPABASE_ANON_KEY` | anon / publishable key |
+| `RELEASE_KEYSTORE_BASE64` | `base64 -w0 upload-key.jks` |
+| `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD` | the key's passwords and alias |
+
+## Translations
+
+The website's `fr.json`, `en.json` and `ar.json` are copied into `i18n/web/`
+(`scripts/sync-web-i18n.sh /path/to/web-repo`). Texts that only the app needs are in `i18n/app/`.
+The Gradle task `generateI18n` turns them into Android string and plural resources and a `Txt` object with
+typed functions for texts that take values (for example `Txt.notif_applicationNew(job = …, worker = …)`).
+The build fails when a key or a placeholder is missing in one of the three languages.
+Do not edit the generated files; edit the JSON files.
+
+Database names are shown in the current language (`name_fr`, `name_en`, `name_ar`), with French then English as fallback.
+
+## Architecture
+
+```
+            ┌──────────────────────── UI (Compose) ─────────────────────────┐
+            │ screens  ←  ViewModels (StateFlow<UiState>)  ←  navigation    │
+            └───────────────────────────────┬───────────────────────────────┘
+                                            │ AppResult<T> / Flow
+            ┌───────────────────────── domain / core ───────────────────────┐
+            │ PhoneAccount · Validators · ErrorMapper · formatters · UiText │
+            └───────────────────────────────┬───────────────────────────────┘
+                                            │
+            ┌──────────────────────────── data ─────────────────────────────┐
+            │ repositories (AuthRepository, …)   DataStore   Room (later)   │
+            │ supabase-kt: Auth · Postgrest · Storage · Realtime · Functions │
+            └───────────────────────────────┬───────────────────────────────┘
+                                            │ HTTPS (anon key + user JWT, RLS)
+                                Supabase project (shared with the website)
+```
+
+Packages under `com.xirfadnet.app`: `core` (pure Kotlin rules shared with the web: phone accounts,
+validation, error mapping, languages), `data` (Supabase, preferences, repositories),
+`ui` (theme, components, navigation, one package per feature).
+
+Security rules the app follows:
+
+- Only the anon key; every read and write goes through Row Level Security. Permission errors are shown
+  as a message, never worked around.
+- Phone and WhatsApp numbers are never requested or shown for signed-out users.
+- The admin area is shown only when the database function `is_admin()` returns true; the app never
+  grants or changes admin rights.
+- Phone accounts sign in through an internal login address; the app only ever shows the phone number.
+
+## Web and app differences
+
+Where the website's code and the original brief disagreed, the app follows the website's code and SQL.
+
+1. Somali is not in the app; the `*_so` columns are left as they are.
+2. Theme: light, dark **and "same as system"** (the website has light and dark only).
+3. Lists use infinite scroll instead of numbered pages (same order and page size).
+4. Worker sign-up is by phone number only, employer sign-up by e-mail, as on the website (the website has no e-mail option for workers).
+5. Password reset by e-mail works for e-mail accounts only; phone accounts are reset by an administrator, as on the website.
+6. Until the legal and contact screens arrive (phase 2), the terms, privacy and contact links open the website.
+7. Account deletion: a "request deletion" form that sends a message to the administrators (phase 7).
+
+More differences are listed in `docs/FEATURE_PARITY.md` §6.
+
+## Fonts and assets
+
+The logos are the official artwork, unchanged. IBM Plex Sans Arabic (SIL Open Font License, see
+`third_party/`) is used for Arabic; Latin languages use the system font.
