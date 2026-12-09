@@ -424,7 +424,7 @@ private fun ApplyCard(
 private const val MESSAGE_MAX = 1000
 
 @Composable
-private fun Detail(icon: ImageVector, label: String, value: String) {
+internal fun Detail(icon: ImageVector, label: String, value: String) {
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,

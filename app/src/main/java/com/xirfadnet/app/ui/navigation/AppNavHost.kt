@@ -44,10 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -73,7 +71,6 @@ import com.xirfadnet.app.ui.auth.LoginRoute as LoginContent
 import com.xirfadnet.app.ui.auth.ResetPasswordRoute as ResetPasswordContent
 import com.xirfadnet.app.ui.auth.SignupRoute as SignupContent
 import com.xirfadnet.app.ui.components.AnnouncementBanner
-import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.OfflineBanner
 import com.xirfadnet.app.ui.components.XnLogo
 import com.xirfadnet.app.ui.dashboard.DashboardActions
@@ -93,6 +90,14 @@ import com.xirfadnet.app.ui.notifications.NotificationTarget
 import com.xirfadnet.app.ui.notifications.NotificationsScreen
 import com.xirfadnet.app.ui.profile.ProfileEditActions
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
+import com.xirfadnet.app.ui.tenders.MyTendersActions
+import com.xirfadnet.app.ui.tenders.MyTendersScreen
+import com.xirfadnet.app.ui.tenders.TenderDetailActions
+import com.xirfadnet.app.ui.tenders.TenderDetailScreen
+import com.xirfadnet.app.ui.tenders.TenderManageActions
+import com.xirfadnet.app.ui.tenders.TenderManageScreen
+import com.xirfadnet.app.ui.tenders.TenderNewActions
+import com.xirfadnet.app.ui.tenders.TenderNewScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
 import com.xirfadnet.app.ui.verification.VerificationScreen
 import com.xirfadnet.app.ui.work.ApplicantsActions
@@ -138,16 +143,10 @@ private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem
     }
 }
 
-/** Opens a page of the website, for the parts the app builds in later phases (tender pages). */
-private fun openSite(context: android.content.Context, siteUrl: String, path: String) {
-    Intents.open(context, "$siteUrl$path".toUri())
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppNavHost(
     appViewModel: AppViewModel,
-    siteUrl: String,
     deepLink: Any?,
     onDeepLinkHandled: () -> Unit,
     navController: NavHostController = rememberNavController(),
@@ -156,7 +155,6 @@ fun AppNavHost(
     val theme by appViewModel.theme.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val backStack by navController.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val passwordUpdated = stringResource(R.string.auth_passwordUpdated)
@@ -241,11 +239,11 @@ fun AppNavHost(
                         dashboard = { goTopLevel(DashboardRoute) },
                         job = { navController.navigate(JobDetailRoute(it)) },
                         worker = { navController.navigate(WorkerDetailRoute(it)) },
-                        tender = { openSite(context, siteUrl, "/tenders/$it") },
+                        tender = { navController.navigate(TenderDetailRoute(it)) },
                         allJobs = { goTopLevel(JobsRoute()) },
                         allWorkers = { goTopLevel(WorkersRoute()) },
                         allTenders = { navController.navigate(TendersRoute) },
-                        postTender = { openSite(context, siteUrl, "/tenders/new") },
+                        postTender = { navController.navigate(TenderNewRoute) },
                         postJob = {
                             when (val a = authState) {
                                 is AuthState.SignedIn ->
@@ -285,7 +283,7 @@ fun AppNavHost(
                 )
             }
             composable<TendersRoute> {
-                TendersScreen(onTender = { openSite(context, siteUrl, "/tenders/$it") }, onPost = { openSite(context, siteUrl, "/tenders/new") })
+                TendersScreen(onTender = { navController.navigate(TenderDetailRoute(it)) }, onPost = { navController.navigate(TenderNewRoute) })
             }
             composable<AboutRoute> {
                 AboutScreen(
@@ -349,7 +347,7 @@ fun AppNavHost(
                             jobs = { goTopLevel(JobsRoute()) },
                             workers = { goTopLevel(WorkersRoute()) },
                             tenders = { navController.navigate(TendersRoute) },
-                            myTenders = { openSite(context, siteUrl, "/dashboard/tenders") },
+                            myTenders = { navController.navigate(MyTendersRoute) },
                             myApplications = { navController.navigate(MyApplicationsRoute) },
                             myJobs = { navController.navigate(MyJobsRoute) },
                             postJob = { navController.navigate(JobFormRoute()) },
@@ -363,7 +361,8 @@ fun AppNavHost(
                 }
             }
             workGraph(navController, authState, showMessage, ::goTopLevel)
-            messagingGraph(navController, authState, showMessage, ::goTopLevel) { openSite(context, siteUrl, it) }
+            messagingGraph(navController, authState, showMessage, ::goTopLevel)
+            tendersGraph(navController, authState, showMessage, ::goTopLevel, reportSent)
             composable<AccountRoute> {
                 SignedInOnly(authState, onSignedOut = { goTopLevel(HomeRoute) }) { signedIn ->
                     AccountScreen(
@@ -519,7 +518,6 @@ private fun NavGraphBuilder.messagingGraph(
     authState: AuthState,
     showMessage: (String) -> Unit,
     goTopLevel: (Any) -> Unit,
-    openSitePath: (String) -> Unit,
 ) {
     val toLogin = { goTopLevel(LoginRoute) }
     composable<MessagesRoute> {
@@ -548,10 +546,64 @@ private fun NavGraphBuilder.messagingGraph(
                     NotificationTarget.ProfileEdit -> navController.navigate(ProfileEditRoute)
                     NotificationTarget.Dashboard -> goTopLevel(DashboardRoute)
                     NotificationTarget.Verification -> navController.navigate(VerificationRoute)
-                    NotificationTarget.MyTenders -> openSitePath("/dashboard/tenders")
+                    NotificationTarget.MyTenders -> navController.navigate(MyTendersRoute)
                     NotificationTarget.Notifications -> Unit
                 }
             })
+        }
+    }
+}
+
+/** Phase 5: tender detail with quotes, posting, management by private link, my tenders. */
+private fun NavGraphBuilder.tendersGraph(
+    navController: NavHostController,
+    authState: AuthState,
+    showMessage: (String) -> Unit,
+    goTopLevel: (Any) -> Unit,
+    reportSent: String,
+) {
+    composable<TenderDetailRoute> {
+        TenderDetailScreen(
+            TenderDetailActions(
+                backToList = { if (!navController.popBackStack()) goTopLevel(TendersRoute) },
+                login = { navController.navigate(LoginRoute) },
+                signupWorker = { navController.navigate(SignupRoute()) },
+                reported = { showMessage(reportSent) },
+                manageMine = { navController.navigate(MyTendersRoute) },
+                message = showMessage,
+            ),
+        )
+    }
+    composable<TenderNewRoute> {
+        TenderNewScreen(
+            TenderNewActions(
+                manage = { token -> navController.navigate(TenderManageRoute(token)) { popUpTo<TenderNewRoute> { inclusive = true } } },
+                backToList = { goTopLevel(TendersRoute) },
+                terms = { navController.navigate(LegalRoute(privacy = false)) },
+                message = showMessage,
+            ),
+        )
+    }
+    composable<TenderManageRoute> {
+        TenderManageScreen(
+            TenderManageActions(
+                viewPublic = { navController.navigate(TenderDetailRoute(it)) },
+                worker = { navController.navigate(WorkerDetailRoute(it)) },
+                backToList = { goTopLevel(TendersRoute) },
+                message = showMessage,
+            ),
+        )
+    }
+    composable<MyTendersRoute> {
+        SignedInOnly(authState, { goTopLevel(LoginRoute) }) {
+            MyTendersScreen(
+                MyTendersActions(
+                    post = { navController.navigate(TenderNewRoute) },
+                    manage = { navController.navigate(TenderManageRoute(it)) },
+                    tender = { navController.navigate(TenderDetailRoute(it)) },
+                    browse = { navController.navigate(TendersRoute) },
+                ),
+            )
         }
     }
 }

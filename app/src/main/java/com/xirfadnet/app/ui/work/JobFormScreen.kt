@@ -1,5 +1,6 @@
 package com.xirfadnet.app.ui.work
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -319,7 +320,7 @@ private fun Fields(state: JobFormState, ref: ReferenceData, viewModel: JobFormVi
         error = e["description"], hint = R.string.jobForm_descriptionHint, required = true, singleLine = false)
     FormField(f.workersNeeded, { v -> viewModel.edit { it.copy(workersNeeded = v.filter(Char::isDigit)) } }, R.string.jobForm_workersNeeded,
         error = e["workers"], required = true, keyboardType = KeyboardType.Number)
-    StartDateField(f.startDate) { v -> viewModel.edit { it.copy(startDate = v) } }
+    DateField(f.startDate, R.string.jobForm_startDate) { v -> viewModel.edit { it.copy(startDate = v) } }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FormField(f.durationValue, { v -> viewModel.edit { it.copy(durationValue = v.filter(Char::isDigit)) } }, R.string.jobForm_duration,
@@ -359,14 +360,14 @@ private fun Fields(state: JobFormState, ref: ReferenceData, viewModel: JobFormVi
     )
 }
 
-/** Optional start date with the Material date picker; stored as an ISO date like `<input type="date">`. */
+/** Optional date with the Material date picker; stored as an ISO date like `<input type="date">`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StartDateField(value: String, onChange: (String) -> Unit) {
+fun DateField(value: String, @StringRes labelRes: Int, onChange: (String) -> Unit) {
     val lang = currentLanguage()
     var open by rememberSaveable { mutableStateOf(false) }
     val shown = if (value.isBlank()) "" else Formatters.date(value, lang)
-    val label = stringResource(R.string.jobForm_startDate)
+    val label = stringResource(labelRes)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) {
             OutlinedTextField(
