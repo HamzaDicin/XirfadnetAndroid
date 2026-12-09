@@ -56,6 +56,10 @@ object Validators {
         }
     }
 
+    /** Required whole number in [min]..[max], as requiredInt() on the website. */
+    fun requiredInt(value: String, min: Long, max: Long): Int? =
+        if (value.isBlank()) R.string.validation_required else optionalInt(value, min, max)
+
     /** Optional whole number in [min]..[max] ("" is allowed), as optionalInt() on the website. */
     fun optionalInt(value: String, min: Long, max: Long): Int? {
         val v = value.trim()

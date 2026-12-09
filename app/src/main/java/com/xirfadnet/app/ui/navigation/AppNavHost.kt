@@ -42,20 +42,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import androidx.core.net.toUri
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.account.AccountScreen
@@ -81,11 +83,20 @@ import com.xirfadnet.app.ui.jobs.JobsScreen
 import com.xirfadnet.app.ui.profile.ProfileEditActions
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
+import com.xirfadnet.app.ui.verification.VerificationScreen
+import com.xirfadnet.app.ui.work.ApplicantsActions
+import com.xirfadnet.app.ui.work.ApplicantsScreen
+import com.xirfadnet.app.ui.work.FavouritesScreen
+import com.xirfadnet.app.ui.work.JobFormActions
+import com.xirfadnet.app.ui.work.JobFormScreen
+import com.xirfadnet.app.ui.work.MyApplicationsScreen
+import com.xirfadnet.app.ui.work.MyJobsActions
+import com.xirfadnet.app.ui.work.MyJobsScreen
 import com.xirfadnet.app.ui.workers.WorkerDetailActions
 import com.xirfadnet.app.ui.workers.WorkerDetailScreen
 import com.xirfadnet.app.ui.workers.WorkersScreen
-import kotlinx.coroutines.launch
 import kotlin.reflect.KClass
+import kotlinx.coroutines.launch
 
 private data class BottomItem(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector)
 
@@ -204,7 +215,11 @@ fun AppNavHost(
                         allTenders = { navController.navigate(TendersRoute) },
                         postTender = { openSite(context, siteUrl, "/tenders/new") },
                         postJob = {
-                            if (authState is AuthState.SignedIn) goTopLevel(DashboardRoute) else navController.navigate(SignupRoute(employer = true))
+                            when (val a = authState) {
+                                is AuthState.SignedIn ->
+                                    if (a.profile?.role == Role.Employer) navController.navigate(JobFormRoute()) else goTopLevel(DashboardRoute)
+                                else -> navController.navigate(SignupRoute(employer = true))
+                            }
                         },
                         about = { navController.navigate(AboutRoute) },
                     ),
@@ -218,6 +233,9 @@ fun AppNavHost(
                         login = { navController.navigate(LoginRoute) },
                         signupWorker = { navController.navigate(SignupRoute()) },
                         reported = { showMessage(reportSent) },
+                        applicants = { navController.navigate(ApplicantsRoute(it)) },
+                        edit = { navController.navigate(JobFormRoute(it)) },
+                        message = showMessage,
                     ),
                 )
             }
@@ -250,7 +268,7 @@ fun AppNavHost(
                     ProfileEditScreen(
                         ProfileEditActions(
                             viewPublic = { navController.navigate(WorkerDetailRoute(it)) },
-                            verification = { goTopLevel(DashboardRoute) },
+                            verification = { navController.navigate(VerificationRoute) },
                             message = showMessage,
                         ),
                     )
@@ -292,10 +310,24 @@ fun AppNavHost(
                             account = { navController.navigate(AccountRoute) },
                             about = { navController.navigate(AboutRoute) },
                             contact = { navController.navigate(ContactRoute) },
+                            publicProfile = { navController.navigate(WorkerDetailRoute(it)) },
+                            job = { navController.navigate(JobDetailRoute(it)) },
+                            jobs = { goTopLevel(JobsRoute()) },
+                            workers = { goTopLevel(WorkersRoute()) },
+                            tenders = { navController.navigate(TendersRoute) },
+                            myTenders = { openSite(context, siteUrl, "/dashboard/tenders") },
+                            myApplications = { navController.navigate(MyApplicationsRoute) },
+                            myJobs = { navController.navigate(MyJobsRoute) },
+                            postJob = { navController.navigate(JobFormRoute()) },
+                            applicants = { navController.navigate(ApplicantsRoute(it)) },
+                            favourites = { navController.navigate(FavouritesRoute) },
+                            verification = { navController.navigate(VerificationRoute) },
+                            message = showMessage,
                         ),
                     )
                 }
             }
+            workGraph(navController, authState, showMessage, ::goTopLevel)
             composable<AccountRoute> {
                 SignedInOnly(authState, onSignedOut = { goTopLevel(HomeRoute) }) { signedIn ->
                     AccountScreen(
@@ -355,5 +387,63 @@ private fun ThemeMenu(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** Phase 3 screens: applications, job management, applicants, favourites and verification. */
+private fun NavGraphBuilder.workGraph(
+    navController: NavHostController,
+    authState: AuthState,
+    showMessage: (String) -> Unit,
+    goTopLevel: (Any) -> Unit,
+) {
+    val toLogin = { goTopLevel(LoginRoute) }
+    composable<MyApplicationsRoute> {
+        SignedInOnly(authState, toLogin) {
+            MyApplicationsScreen(onJob = { navController.navigate(JobDetailRoute(it)) }, onBrowse = { goTopLevel(JobsRoute()) })
+        }
+    }
+    composable<MyJobsRoute> {
+        SignedInOnly(authState, toLogin) {
+            MyJobsScreen(
+                MyJobsActions(
+                    job = { navController.navigate(JobDetailRoute(it)) },
+                    edit = { navController.navigate(JobFormRoute(it)) },
+                    applicants = { navController.navigate(ApplicantsRoute(it)) },
+                    post = { navController.navigate(JobFormRoute()) },
+                    message = showMessage,
+                ),
+            )
+        }
+    }
+    composable<JobFormRoute> {
+        SignedInOnly(authState, toLogin) {
+            JobFormScreen(
+                JobFormActions(
+                    saved = { id -> navController.navigate(JobDetailRoute(id)) { popUpTo<JobFormRoute> { inclusive = true } } },
+                    cancel = { navController.popBackStack() },
+                    message = showMessage,
+                ),
+            )
+        }
+    }
+    composable<ApplicantsRoute> {
+        SignedInOnly(authState, toLogin) {
+            ApplicantsScreen(
+                ApplicantsActions(
+                    worker = { navController.navigate(WorkerDetailRoute(it)) },
+                    findWorkers = { trade -> navController.navigate(WorkersRoute(trade = trade)) },
+                    message = showMessage,
+                ),
+            )
+        }
+    }
+    composable<FavouritesRoute> {
+        SignedInOnly(authState, toLogin) {
+            FavouritesScreen(onWorker = { navController.navigate(WorkerDetailRoute(it)) }, onBrowse = { goTopLevel(WorkersRoute()) })
+        }
+    }
+    composable<VerificationRoute> {
+        SignedInOnly(authState, toLogin) { VerificationScreen(onMessage = showMessage) }
     }
 }

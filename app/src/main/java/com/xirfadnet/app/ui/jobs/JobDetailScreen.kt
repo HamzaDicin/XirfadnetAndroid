@@ -16,6 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Place
@@ -28,10 +30,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,25 +58,34 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.Loadable
+import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.market.JobsRepository
+import com.xirfadnet.app.data.model.Application
+import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.DurationUnit
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Job
+import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.PayType
 import com.xirfadnet.app.data.model.ReportTarget
+import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
+import com.xirfadnet.app.data.work.ApplicationsRepository
+import com.xirfadnet.app.ui.components.ApplicationStatusBadge
 import com.xirfadnet.app.ui.components.Avatar
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.IconTile
 import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.JobStatusBadge
+import com.xirfadnet.app.ui.components.LoadingButton
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnCard
@@ -81,37 +97,101 @@ import com.xirfadnet.app.ui.navigation.JobDetailRoute
 import com.xirfadnet.app.ui.report.ReportButton
 import com.xirfadnet.app.ui.theme.LocalExtraColors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class JobDetailViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val repository: JobsRepository,
     reference: ReferenceRepository,
-    auth: AuthRepository,
+    private val authRepository: AuthRepository,
+    private val applications: ApplicationsRepository,
     config: SupabaseConfig,
 ) : ViewModel() {
     val id: String = handle.toRoute<JobDetailRoute>().id
     val shareUrl: String = "${config.siteUrl}/jobs/$id"
     private val _job = MutableStateFlow<Loadable<Job?>>(Loadable.Loading)
     val job: StateFlow<Loadable<Job?>> = _job.asStateFlow()
-    val auth: StateFlow<AuthState> = auth.state
+    val auth: StateFlow<AuthState> = authRepository.state
+
+    private val _application = MutableStateFlow<Loadable<Application?>>(Loadable.Ready(null))
+
+    /** The signed-in worker's application to this job (always "none" for other users). */
+    val application: StateFlow<Loadable<Application?>> = _application.asStateFlow()
+    private val _busy = MutableStateFlow(false)
+    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 1)
+    val messages: SharedFlow<UiText> = _messages.asSharedFlow()
     val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
 
     init {
         load()
+        viewModelScope.launch {
+            authRepository.state.map { (it as? AuthState.SignedIn)?.takeIf { s -> s.profile?.role == Role.Worker }?.userId }
+                .distinctUntilChanged()
+                .collect { loadApplication(it) }
+        }
     }
 
     fun load() {
         viewModelScope.launch {
             _job.value = Loadable.Loading
             _job.value = repository.job(id).toLoadable()
+        }
+    }
+
+    private suspend fun loadApplication(workerId: String?) {
+        if (workerId == null) {
+            _application.value = Loadable.Ready(null)
+            return
+        }
+        _application.value = Loadable.Loading
+        _application.value = applications.forJob(id, workerId).toLoadable()
+    }
+
+    private fun workerId(): String? = (authRepository.state.value as? AuthState.SignedIn)?.userId
+
+    fun apply(message: String) {
+        val uid = workerId() ?: return
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            when (val r = applications.apply(id, uid, message)) {
+                is AppResult.Success -> {
+                    _messages.emit(UiText.Res(R.string.apply_sent))
+                    loadApplication(uid)
+                }
+                is AppResult.Failure -> _messages.emit(r.error.message)
+            }
+            _busy.value = false
+        }
+    }
+
+    fun withdraw() {
+        val uid = workerId() ?: return
+        val app = (_application.value as? Loadable.Ready)?.value ?: return
+        if (_busy.value) return
+        viewModelScope.launch {
+            _busy.value = true
+            when (val r = applications.withdraw(app.id)) {
+                is AppResult.Success -> {
+                    _messages.emit(UiText.Res(R.string.apply_withdrawn))
+                    loadApplication(uid)
+                }
+                is AppResult.Failure -> _messages.emit(r.error.message)
+            }
+            _busy.value = false
         }
     }
 
@@ -125,6 +205,9 @@ data class JobDetailActions(
     val login: () -> Unit,
     val signupWorker: () -> Unit,
     val reported: () -> Unit,
+    val applicants: (String) -> Unit,
+    val edit: (String) -> Unit,
+    val message: (String) -> Unit,
 )
 
 @Composable
@@ -132,6 +215,10 @@ fun JobDetailScreen(actions: JobDetailActions, viewModel: JobDetailViewModel = h
     val job by viewModel.job.collectAsStateWithLifecycle()
     val auth by viewModel.auth.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
+    val application by viewModel.application.collectAsStateWithLifecycle()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) { viewModel.messages.collect { actions.message(it.resolve(context)) } }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (val j = job) {
             Loadable.Loading -> {
@@ -148,6 +235,8 @@ fun JobDetailScreen(actions: JobDetailActions, viewModel: JobDetailViewModel = h
                     })
                 } else {
                     JobContent(value, ref, auth, viewModel.shareUrl, actions)
+                    SidePanel(value, auth, application, busy, viewModel, actions)
+                    EmployerCard(value)
                 }
             }
         }
@@ -218,9 +307,100 @@ private fun JobContent(job: Job, ref: ReferenceData, auth: AuthState, shareUrl: 
             if (!isOwner) ReportButton(ReportTarget.Job, job.id, signedIn != null, actions.login, actions.reported)
         }
     }
-    if (auth is AuthState.SignedOut) SignedOutApply(actions)
-    EmployerCard(job)
 }
+
+/** Owner actions, the worker's application, or the sign-up prompt (JobDetail.tsx aside). */
+@Composable
+private fun SidePanel(
+    job: Job,
+    auth: AuthState,
+    application: Loadable<Application?>,
+    busy: Boolean,
+    viewModel: JobDetailViewModel,
+    actions: JobDetailActions,
+) {
+    val signedIn = auth as? AuthState.SignedIn
+    when {
+        signedIn?.userId == job.employerId -> OwnerCard(job, actions)
+        signedIn?.profile?.role == Role.Worker -> ApplyCard(job, signedIn.profile.isSuspended, application, busy, viewModel)
+        auth is AuthState.SignedOut -> SignedOutApply(actions)
+        else -> Unit
+    }
+}
+
+@Composable
+private fun OwnerCard(job: Job, actions: JobDetailActions) {
+    XnCard(padding = 20.dp) {
+        Text(stringResource(R.string.jobs_yourJob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = { actions.applicants(job.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.jobs_viewApplicants), modifier = Modifier.padding(start = 6.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = { actions.edit(job.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.common_edit), modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun ApplyCard(job: Job, suspended: Boolean, application: Loadable<Application?>, busy: Boolean, viewModel: JobDetailViewModel) {
+    val extra = LocalExtraColors.current
+    var message by rememberSaveable { mutableStateOf("") }
+    XnCard(padding = 20.dp) {
+        Text(stringResource(R.string.apply_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(12.dp))
+        when (application) {
+            Loadable.Loading -> SkeletonBox(Modifier.fillMaxWidth().height(96.dp))
+            is Loadable.Failed -> ErrorState(null, error = application.error)
+            is Loadable.Ready -> {
+                val app = application.value
+                when {
+                    app != null -> {
+                        Row(
+                            Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(extra.success.copy(alpha = 0.1f)).padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
+                            Text(stringResource(R.string.apply_already), color = extra.success, style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(start = 8.dp))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.apply_status), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            ApplicationStatusBadge(app.status)
+                        }
+                        if (app.status != ApplicationStatus.Accepted) {
+                            TextButton(onClick = viewModel::withdraw, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                                Text(stringResource(R.string.apply_withdraw), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                    job.status != JobStatus.Open ->
+                        Text(stringResource(R.string.apply_closed), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    suspended -> Text(stringResource(R.string.errors_suspended), color = MaterialTheme.colorScheme.error)
+                    else -> {
+                        OutlinedTextField(
+                            value = message,
+                            onValueChange = { message = it.take(MESSAGE_MAX) },
+                            label = { Text(stringResource(R.string.apply_message)) },
+                            placeholder = { Text(stringResource(R.string.apply_placeholder)) },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        LoadingButton(stringResource(R.string.apply_submit), onClick = { viewModel.apply(message) }, loading = busy, accent = true)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val MESSAGE_MAX = 1000
 
 @Composable
 private fun Detail(icon: ImageVector, label: String, value: String) {

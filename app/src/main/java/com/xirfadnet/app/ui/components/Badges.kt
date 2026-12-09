@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
@@ -22,12 +24,14 @@ import androidx.compose.material.icons.outlined.Foundation
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Hardware
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,18 +41,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.CompositionLocalProvider
 import coil3.compose.SubcomposeAsyncImage
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.Availability
+import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.ui.theme.LocalExtraColors
@@ -247,3 +254,53 @@ fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, accent: Boolean =
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(size / 2))
     }
 }
+
+@Composable
+fun ApplicationStatusBadge(value: ApplicationStatus) {
+    val (label, tone) = when (value) {
+        ApplicationStatus.Sent -> R.string.appStatus_sent to Tone.Muted
+        ApplicationStatus.Viewed -> R.string.appStatus_viewed to Tone.Primary
+        ApplicationStatus.Accepted -> R.string.appStatus_accepted to Tone.Success
+        ApplicationStatus.Rejected -> R.string.appStatus_rejected to Tone.Danger
+    }
+    Pill(stringResource(label), tone)
+}
+
+@Composable
+fun DocStatusBadge(value: DocStatus) {
+    val (label, tone) = when (value) {
+        DocStatus.Pending -> R.string.docStatus_pending to Tone.Accent
+        DocStatus.Approved -> R.string.docStatus_approved to Tone.Success
+        DocStatus.Rejected -> R.string.docStatus_rejected to Tone.Danger
+    }
+    Pill(stringResource(label), tone)
+}
+
+/** 1–5 stars, one 48 dp radio button each (StarInput on the website). Always left-to-right. */
+@Composable
+fun StarInput(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val extra = LocalExtraColors.current
+    val label = stringResource(R.string.reviews_rating)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.semantics { contentDescription = label }.selectableGroup()) {
+            for (i in 1..MAX_STARS) {
+                Box(
+                    Modifier
+                        .size(48.dp)
+                        .selectable(selected = value == i, role = Role.RadioButton, onClick = { onChange(i) })
+                        .semantics { contentDescription = i.toString() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (i <= value) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = null,
+                        tint = if (i <= value) extra.accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val MAX_STARS = 5
