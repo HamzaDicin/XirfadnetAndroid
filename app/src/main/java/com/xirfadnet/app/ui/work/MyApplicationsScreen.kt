@@ -51,14 +51,18 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.messages.MessageButton
+import com.xirfadnet.app.ui.messages.StartChat
+import com.xirfadnet.app.ui.messages.messageEmployerLabel
+import com.xirfadnet.app.ui.messages.rememberStartChat
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class MyApplicationsViewModel @Inject constructor(
@@ -105,7 +109,14 @@ private fun statusLabel(status: ApplicationStatus?): String = stringResource(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MyApplicationsScreen(onJob: (String) -> Unit, onBrowse: () -> Unit, viewModel: MyApplicationsViewModel = hiltViewModel()) {
+fun MyApplicationsScreen(
+    onJob: (String) -> Unit,
+    onBrowse: () -> Unit,
+    onChat: (String) -> Unit,
+    onMessage: (String) -> Unit,
+    viewModel: MyApplicationsViewModel = hiltViewModel(),
+) {
+    val startChat = rememberStartChat(onChat, onMessage)
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
@@ -139,7 +150,7 @@ fun MyApplicationsScreen(onJob: (String) -> Unit, onBrowse: () -> Unit, viewMode
                             )
                         }
                     } else {
-                        items(shown, key = { it.id }) { ApplicationRow(it, ref, onJob) }
+                        items(shown, key = { it.id }) { ApplicationRow(it, ref, onJob, startChat) }
                     }
                 }
             }
@@ -148,7 +159,7 @@ fun MyApplicationsScreen(onJob: (String) -> Unit, onBrowse: () -> Unit, viewMode
 }
 
 @Composable
-private fun ApplicationRow(row: MyApplication, ref: ReferenceData, onJob: (String) -> Unit) {
+private fun ApplicationRow(row: MyApplication, ref: ReferenceData, onJob: (String) -> Unit, startChat: StartChat) {
     val lang = currentLanguage()
     val job = row.job
     XnCard(onClick = job?.let { { onJob(it.id) } }) {
@@ -173,6 +184,12 @@ private fun ApplicationRow(row: MyApplication, ref: ReferenceData, onJob: (Strin
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp),
+        )
+        MessageButton(
+            messageEmployerLabel(),
+            enabled = !startChat.busy,
+            onClick = { startChat.start(job.employerId, job.id) },
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }

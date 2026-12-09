@@ -140,8 +140,8 @@ Where the website's code and the original brief disagreed, the app follows the w
 7. Account deletion: a "request deletion" form that sends a message to the administrators (phase 7).
 
 8. Employer sign-up: the optional company registration document is picked with the system file picker (image or PDF). It is sent right after sign-up when a session comes back, as on the website. If e-mail confirmation is on, it is sent later from the Verification page. A failed upload does not block the new account.
-9. Bottom bar: workers and employers get Home · Jobs · Workers · Dashboard, and Messages is added in phase 4. Signed-out users and admins also get Tenders. Admins get the Admin tab in phase 6.
-10. Phase 3: buttons that open a chat ("Message employer", "Message" on an applicant, the unread-messages card) arrive with messaging in phase 4. Until then the unread card only shows the count. "My tenders" on the employer dashboard opens the website until phase 5.
+9. Bottom bar: workers and employers get Home · Jobs · Workers · Messages · Dashboard (Messages shows the unread count). Signed-out users and admins get Tenders instead of Messages. Admins get the Admin tab in phase 6. The notification bell is in the top bar for every signed-in user.
+10. Messages and notifications (phase 4): chat history loads 50 messages at a time and pages back on scroll (the website loads the last 500). The notification list pages through every notification (the website shows the last 100), and the bell opens the full list instead of a dropdown. Its count comes from the server, not from the loaded rows. Realtime runs only while the app is on screen. "My tenders" (employer dashboard and tender-quote notifications) opens the website until phase 5.
 
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
 

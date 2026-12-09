@@ -11,6 +11,8 @@ import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.core.network.Connectivity
 import com.xirfadnet.app.data.model.SiteSettings
 import com.xirfadnet.app.data.reference.ReferenceRepository
+import com.xirfadnet.app.data.messaging.LiveUpdates
+import com.xirfadnet.app.data.messaging.UnreadCounts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,6 +32,7 @@ class AppViewModel @Inject constructor(
     private val prefs: PreferencesRepository,
     private val languages: LanguageManager,
     private val reference: ReferenceRepository,
+    private val live: LiveUpdates,
     connectivity: Connectivity,
     config: SupabaseConfig,
 ) : ViewModel() {
@@ -41,6 +44,20 @@ class AppViewModel @Inject constructor(
 
     val online: StateFlow<Boolean> = connectivity.online.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
     val settings: StateFlow<SiteSettings?> = reference.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    /** Unread messages and notifications for the Messages tab and the bell. */
+    val unread: StateFlow<UnreadCounts> = live.unread
+
+    /** Realtime runs only while the app is on screen. */
+    fun foreground(visible: Boolean) {
+        if (!isConfigured) return
+        if (visible) {
+            live.start()
+            live.refresh()
+        } else {
+            live.stop()
+        }
+    }
 
     private val _announcementDismissed = MutableStateFlow(false)
 

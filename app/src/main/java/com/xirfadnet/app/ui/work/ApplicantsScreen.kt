@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,17 +91,19 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
+import com.xirfadnet.app.ui.messages.MessageButton
+import com.xirfadnet.app.ui.messages.StartChat
+import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.navigation.ApplicantsRoute
 import com.xirfadnet.app.ui.theme.LocalExtraColors
-import androidx.core.net.toUri
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class ApplicantsState(
     val job: Loadable<Job?> = Loadable.Loading,
@@ -203,6 +206,8 @@ data class ApplicantsActions(
     val worker: (String) -> Unit,
     val findWorkers: (tradeId: Int?) -> Unit,
     val message: (String) -> Unit,
+    /** Opens a conversation by id. */
+    val chat: (String) -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -214,6 +219,7 @@ fun ApplicantsScreen(actions: ApplicantsActions, viewModel: ApplicantsViewModel 
     var confirmComplete by rememberSaveable { mutableStateOf(false) }
     var reviewFor by remember { mutableStateOf<Applicant?>(null) }
     LaunchedEffect(viewModel) { viewModel.messages.collect { actions.message(it.resolve(context)) } }
+    val startChat = rememberStartChat(actions.chat, actions.message)
     PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
             when (val j = state.job) {
@@ -229,7 +235,7 @@ fun ApplicantsScreen(actions: ApplicantsActions, viewModel: ApplicantsViewModel 
                         item { EmptyState(stringResource(R.string.jobs_notFound)) }
                     } else {
                         item { JobHeader(job, ref, state.accepted.isNotEmpty()) { confirmComplete = true } }
-                        applicantItems(job, state, ref, actions, viewModel) { reviewFor = it }
+                        applicantItems(job, state, ref, actions, viewModel, startChat) { reviewFor = it }
                     }
                 }
             }
@@ -261,6 +267,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.applicantItems(
     ref: ReferenceData,
     actions: ApplicantsActions,
     viewModel: ApplicantsViewModel,
+    startChat: StartChat,
     onRate: (Applicant) -> Unit,
 ) {
     val list = state.applicants
@@ -283,7 +290,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.applicantItems(
             }
         } else {
             items(list.value, key = { it.application.id }) { a ->
-                ApplicantCard(a, job, state.ratings[a.application.workerId], ref, actions, onStatus = { viewModel.setStatus(a, it) }, onRate = { onRate(a) })
+                ApplicantCard(
+                    a,
+                    job,
+                    state.ratings[a.application.workerId],
+                    ref,
+                    actions,
+                    onStatus = { viewModel.setStatus(a, it) },
+                    onRate = { onRate(a) },
+                    onChat = if (startChat.busy) null else ({ startChat.start(a.application.workerId, job.id) }),
+                )
             }
         }
     }
@@ -338,6 +354,7 @@ private fun ApplicantCard(
     actions: ApplicantsActions,
     onStatus: (ApplicationStatus) -> Unit,
     onRate: () -> Unit,
+    onChat: (() -> Unit)?,
 ) {
     val lang = currentLanguage()
     val context = LocalContext.current
@@ -394,6 +411,7 @@ private fun ApplicantCard(
                     Text(stringResource(R.string.applicants_reject), modifier = Modifier.padding(start = 4.dp))
                 }
             }
+            MessageButton(stringResource(R.string.workers_message), enabled = onChat != null, onClick = { onChat?.invoke() })
             val wa = a.contact?.whatsapp?.takeIf(String::isNotBlank) ?: a.contact?.phone?.takeIf(String::isNotBlank)
             if (wa != null) {
                 OutlinedButton(onClick = { Intents.open(context, whatsappLink(wa).toUri()) }) { Text(stringResource(R.string.app_whatsapp)) }

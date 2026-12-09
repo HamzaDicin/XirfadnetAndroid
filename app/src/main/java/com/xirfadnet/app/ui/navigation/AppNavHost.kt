@@ -2,17 +2,22 @@ package com.xirfadnet.app.ui.navigation
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -43,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -80,6 +86,11 @@ import com.xirfadnet.app.ui.info.LegalScreen
 import com.xirfadnet.app.ui.jobs.JobDetailActions
 import com.xirfadnet.app.ui.jobs.JobDetailScreen
 import com.xirfadnet.app.ui.jobs.JobsScreen
+import com.xirfadnet.app.ui.messages.ChatActions
+import com.xirfadnet.app.ui.messages.ChatScreen
+import com.xirfadnet.app.ui.messages.ConversationsScreen
+import com.xirfadnet.app.ui.notifications.NotificationTarget
+import com.xirfadnet.app.ui.notifications.NotificationsScreen
 import com.xirfadnet.app.ui.profile.ProfileEditActions
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
@@ -98,19 +109,27 @@ import com.xirfadnet.app.ui.workers.WorkersScreen
 import kotlin.reflect.KClass
 import kotlinx.coroutines.launch
 
-private data class BottomItem(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector)
+private data class BottomItem(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector, val badge: Long = 0)
+
+/** Badge text as the website's bell: the number, or "9+". */
+fun badgeText(count: Long): String = if (count > BADGE_MAX) "$BADGE_MAX+" else count.toString()
+
+private const val BADGE_MAX = 9L
 
 /**
- * Bottom bar by role (approved plan). Messages joins it in phase 4 and Admin in phase 6;
- * the admin entry only ever shows when is_admin() is true.
+ * Bottom bar by role (approved plan): workers and employers get Messages, signed-out users and
+ * admins get Tenders. Admin joins in phase 6; the admin entry only ever shows when is_admin() is true.
  */
-private fun bottomItems(state: AuthState): List<BottomItem> = buildList {
+private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem> = buildList {
     add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home))
     add(BottomItem(JobsRoute(), JobsRoute::class, R.string.nav_jobs, Icons.Outlined.WorkOutline))
     add(BottomItem(WorkersRoute(), WorkersRoute::class, R.string.nav_workers, Icons.Outlined.Groups))
     val signedIn = state as? AuthState.SignedIn
     if (signedIn == null || signedIn.isAdmin) {
         add(BottomItem(TendersRoute, TendersRoute::class, R.string.nav_tendersShort, Icons.Outlined.Description))
+    }
+    if (signedIn != null && !signedIn.isAdmin) {
+        add(BottomItem(MessagesRoute, MessagesRoute::class, R.string.nav_messages, Icons.AutoMirrored.Outlined.Chat, unreadMessages))
     }
     if (signedIn != null) {
         add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Icons.Outlined.Dashboard))
@@ -147,6 +166,13 @@ fun AppNavHost(
     val settings by appViewModel.settings.collectAsStateWithLifecycle()
     val announcementDismissed by appViewModel.announcementDismissed.collectAsStateWithLifecycle()
     val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
+    val unread by appViewModel.unread.collectAsStateWithLifecycle()
+    val inChat = destination?.hasRoute(ChatRoute::class) == true
+
+    LifecycleResumeEffect(appViewModel) {
+        appViewModel.foreground(true)
+        onPauseOrDispose { appViewModel.foreground(false) }
+    }
 
     LaunchedEffect(deepLink) {
         if (deepLink != null) {
@@ -175,17 +201,23 @@ fun AppNavHost(
         topBar = {
             CenterAlignedTopAppBar(
                 title = { XnLogo(height = 36.dp) },
-                actions = { LanguageMenu(appViewModel.language, appViewModel::setLanguage); ThemeMenu(theme, appViewModel::setTheme) },
+                actions = {
+                    if (authState is AuthState.SignedIn) {
+                        NotificationBell(unread.notifications) { navController.navigate(NotificationsRoute) { launchSingleTop = true } }
+                    }
+                    LanguageMenu(appViewModel.language, appViewModel::setLanguage)
+                    ThemeMenu(theme, appViewModel::setTheme)
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
-            NavigationBar {
-                bottomItems(authState).forEach { item ->
+            if (!inChat) NavigationBar {
+                bottomItems(authState, unread.messages).forEach { item ->
                     NavigationBarItem(
                         selected = destination?.hierarchy?.any { it.hasRoute(item.routeClass) } == true,
                         onClick = { goTopLevel(item.route) },
-                        icon = { Icon(item.icon, contentDescription = null) },
+                        icon = { BadgedIcon(item.icon, item.badge) },
                         label = { Text(stringResource(item.label)) },
                     )
                 }
@@ -193,7 +225,7 @@ fun AppNavHost(
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-      Column(Modifier.padding(padding)) {
+      Column(Modifier.padding(padding).consumeWindowInsets(padding)) {
         if (!online) OfflineBanner()
         val announcement = settings?.announcement(appViewModel.language).orEmpty()
         if (announcement.isNotBlank() && !announcementDismissed) AnnouncementBanner(announcement, appViewModel::dismissAnnouncement)
@@ -236,6 +268,7 @@ fun AppNavHost(
                         applicants = { navController.navigate(ApplicantsRoute(it)) },
                         edit = { navController.navigate(JobFormRoute(it)) },
                         message = showMessage,
+                        chat = { navController.navigate(ChatRoute(it)) },
                     ),
                 )
             }
@@ -247,6 +280,7 @@ fun AppNavHost(
                         login = { navController.navigate(LoginRoute) },
                         editProfile = { navController.navigate(ProfileEditRoute) },
                         message = showMessage,
+                        chat = { navController.navigate(ChatRoute(it)) },
                     ),
                 )
             }
@@ -322,12 +356,14 @@ fun AppNavHost(
                             applicants = { navController.navigate(ApplicantsRoute(it)) },
                             favourites = { navController.navigate(FavouritesRoute) },
                             verification = { navController.navigate(VerificationRoute) },
+                            messages = { goTopLevel(MessagesRoute) },
                             message = showMessage,
                         ),
                     )
                 }
             }
             workGraph(navController, authState, showMessage, ::goTopLevel)
+            messagingGraph(navController, authState, showMessage, ::goTopLevel) { openSite(context, siteUrl, it) }
             composable<AccountRoute> {
                 SignedInOnly(authState, onSignedOut = { goTopLevel(HomeRoute) }) { signedIn ->
                     AccountScreen(
@@ -400,7 +436,12 @@ private fun NavGraphBuilder.workGraph(
     val toLogin = { goTopLevel(LoginRoute) }
     composable<MyApplicationsRoute> {
         SignedInOnly(authState, toLogin) {
-            MyApplicationsScreen(onJob = { navController.navigate(JobDetailRoute(it)) }, onBrowse = { goTopLevel(JobsRoute()) })
+            MyApplicationsScreen(
+                onJob = { navController.navigate(JobDetailRoute(it)) },
+                onBrowse = { goTopLevel(JobsRoute()) },
+                onChat = { navController.navigate(ChatRoute(it)) },
+                onMessage = showMessage,
+            )
         }
     }
     composable<MyJobsRoute> {
@@ -434,6 +475,7 @@ private fun NavGraphBuilder.workGraph(
                     worker = { navController.navigate(WorkerDetailRoute(it)) },
                     findWorkers = { trade -> navController.navigate(WorkersRoute(trade = trade)) },
                     message = showMessage,
+                    chat = { navController.navigate(ChatRoute(it)) },
                 ),
             )
         }
@@ -445,5 +487,71 @@ private fun NavGraphBuilder.workGraph(
     }
     composable<VerificationRoute> {
         SignedInOnly(authState, toLogin) { VerificationScreen(onMessage = showMessage) }
+    }
+}
+
+@Composable
+private fun BadgedIcon(icon: ImageVector, count: Long) {
+    if (count > 0) {
+        BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(icon, contentDescription = null) }
+    } else {
+        Icon(icon, contentDescription = null)
+    }
+}
+
+/** Bell with the unread count (NotificationBell.tsx); the app opens the full list instead of a dropdown. */
+@Composable
+private fun NotificationBell(count: Long, onClick: () -> Unit) {
+    val label = stringResource(R.string.nav_notifications)
+    val described = if (count > 0) "$label (${badgeText(count)})" else label
+    IconButton(onClick = onClick) {
+        if (count > 0) {
+            BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(Icons.Outlined.Notifications, contentDescription = described) }
+        } else {
+            Icon(Icons.Outlined.Notifications, contentDescription = described)
+        }
+    }
+}
+
+/** Phase 4: conversations, one chat, notifications. */
+private fun NavGraphBuilder.messagingGraph(
+    navController: NavHostController,
+    authState: AuthState,
+    showMessage: (String) -> Unit,
+    goTopLevel: (Any) -> Unit,
+    openSitePath: (String) -> Unit,
+) {
+    val toLogin = { goTopLevel(LoginRoute) }
+    composable<MessagesRoute> {
+        SignedInOnly(authState, toLogin) { ConversationsScreen(onChat = { navController.navigate(ChatRoute(it)) }) }
+    }
+    composable<ChatRoute> {
+        SignedInOnly(authState, toLogin) { signedIn ->
+            ChatScreen(
+                signedIn,
+                ChatActions(
+                    back = { if (!navController.popBackStack()) goTopLevel(MessagesRoute) },
+                    worker = { navController.navigate(WorkerDetailRoute(it)) },
+                    job = { navController.navigate(JobDetailRoute(it)) },
+                    message = showMessage,
+                ),
+            )
+        }
+    }
+    composable<NotificationsRoute> {
+        SignedInOnly(authState, toLogin) { signedIn ->
+            NotificationsScreen(signedIn.profile?.role, onOpen = { target ->
+                when (target) {
+                    is NotificationTarget.Applicants -> navController.navigate(ApplicantsRoute(target.jobId))
+                    NotificationTarget.MyApplications -> navController.navigate(MyApplicationsRoute)
+                    is NotificationTarget.Chat -> navController.navigate(ChatRoute(target.conversationId))
+                    NotificationTarget.ProfileEdit -> navController.navigate(ProfileEditRoute)
+                    NotificationTarget.Dashboard -> goTopLevel(DashboardRoute)
+                    NotificationTarget.Verification -> navController.navigate(VerificationRoute)
+                    NotificationTarget.MyTenders -> openSitePath("/dashboard/tenders")
+                    NotificationTarget.Notifications -> Unit
+                }
+            })
+        }
     }
 }

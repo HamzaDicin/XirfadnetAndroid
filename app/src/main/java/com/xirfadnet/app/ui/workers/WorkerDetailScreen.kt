@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Close
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -95,16 +97,19 @@ import com.xirfadnet.app.ui.components.accentText
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
+import com.xirfadnet.app.ui.messages.StartChat
+import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.report.ReportButton
 import com.xirfadnet.app.ui.theme.LocalExtraColors
 import com.xirfadnet.app.ui.theme.Navy
-import androidx.core.net.toUri
 
 data class WorkerDetailActions(
     val back: () -> Unit,
     val login: () -> Unit,
     val editProfile: () -> Unit,
     val message: (String) -> Unit,
+    /** Opens a conversation by id. */
+    val chat: (String) -> Unit,
 )
 
 @Composable
@@ -118,6 +123,7 @@ fun WorkerDetailScreen(actions: WorkerDetailActions, viewModel: WorkerDetailView
     val context = LocalContext.current
     val added = stringResource(R.string.favourites_added)
     val removed = stringResource(R.string.favourites_removed)
+    val startChat = rememberStartChat(actions.chat, actions.message)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { e ->
             val text = when (e) {
@@ -142,7 +148,7 @@ fun WorkerDetailScreen(actions: WorkerDetailActions, viewModel: WorkerDetailView
                     })
                 } else {
                     val signedIn = auth as? AuthState.SignedIn
-                    ProfileCard(value, ref, signedIn, contact, favourite, viewModel::toggleFavourite, actions)
+                    ProfileCard(value, ref, signedIn, contact, favourite, viewModel::toggleFavourite, actions, startChat)
                     Reviews(reviews, viewModel::loadReviews)
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         val shareTitle = stringResource(R.string.app_share)
@@ -173,6 +179,7 @@ private fun ProfileCard(
     favourite: Boolean?,
     onToggleFavourite: () -> Unit,
     actions: WorkerDetailActions,
+    startChat: StartChat,
 ) {
     val w = detail.summary
     val lang = currentLanguage()
@@ -201,7 +208,8 @@ private fun ProfileCard(
                     MetaItem(Icons.Outlined.WorkOutline, pluralStringResource(R.plurals.workers_yearsExp, w.yearsExperience, w.yearsExperience))
                 }
                 Spacer(Modifier.height(8.dp))
-                ContactActions(w.fullName, isMe, viewer, contact, favourite, onToggleFavourite, actions)
+                val onChat: (() -> Unit)? = if (startChat.busy) null else ({ startChat.start(w.id, null) })
+                ContactActions(w.fullName, isMe, viewer, contact, favourite, onToggleFavourite, actions, onChat)
             }
             Column(Modifier.offset(y = (-20).dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Section(stringResource(R.string.workers_about)) {
@@ -244,6 +252,7 @@ private fun ContactActions(
     favourite: Boolean?,
     onToggleFavourite: () -> Unit,
     actions: WorkerDetailActions,
+    onChat: (() -> Unit)?,
 ) {
     val context = LocalContext.current
     val extra = LocalExtraColors.current
@@ -255,6 +264,14 @@ private fun ContactActions(
         viewer?.profile?.role == Role.Employer -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val wa = contact?.whatsapp?.takeIf { it.isNotBlank() } ?: contact?.phone?.takeIf { it.isNotBlank() }
             val waText = stringResource(R.string.workers_waText, name)
+            Button(
+                onClick = { onChat?.invoke() },
+                enabled = onChat != null,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(stringResource(R.string.workers_message), modifier = Modifier.padding(start = 6.dp))
+            }
             if (wa != null) {
                 Button(
                     onClick = { Intents.open(context, whatsappLink(wa, waText).toUri()) },
