@@ -39,3 +39,16 @@ import kotlinx.serialization.Serializable
 @Serializable data object MessagesRoute
 @Serializable data class ChatRoute(val id: String)
 @Serializable data object NotificationsRoute
+
+/** Admin pages; every one is wrapped in AdminOnly, so they open only when is_admin() is true. */
+@Serializable data object AdminRoute
+@Serializable data object AdminOverviewRoute
+@Serializable data object AdminUsersRoute
+@Serializable data object AdminVerificationRoute
+@Serializable data object AdminJobsRoute
+@Serializable data object AdminTendersRoute
+@Serializable data object AdminReportsRoute
+@Serializable data object AdminReviewsRoute
+@Serializable data class AdminNamedRoute(val table: com.xirfadnet.app.data.model.NamedTable)
+@Serializable data object AdminInboxRoute
+@Serializable data object AdminSettingsRoute

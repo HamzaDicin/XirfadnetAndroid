@@ -19,6 +19,13 @@
     "filters": "Filtres",
     "apply": "Appliquer",
     "more": "Plus",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "adminOpenWith": "Ouvrir dans une autre application",
+    "adminPreviewError": "Ce fichier ne peut pas être affiché ici.",
+    "adminMenuTitle": "Administration",
+    "adminPassword": "Mot de passe",
+    "adminNamesRequired": "Renseignez le nom en français, en anglais et en arabe.",
+    "adminExportReady": "Choisissez où envoyer le fichier CSV.",
+    "adminSomaliNote": "Les noms en somali sont conservés tels quels ; modifiez-les sur le site web."
   }
 }

@@ -19,6 +19,13 @@
     "filters": "عوامل التصفية",
     "apply": "تطبيق",
     "more": "المزيد",
-    "whatsapp": "WhatsApp"
+    "whatsapp": "WhatsApp",
+    "adminOpenWith": "فتح في تطبيق آخر",
+    "adminPreviewError": "لا يمكن عرض هذا الملف هنا.",
+    "adminMenuTitle": "الإدارة",
+    "adminPassword": "كلمة المرور",
+    "adminNamesRequired": "أدخل الاسم بالفرنسية والإنجليزية والعربية.",
+    "adminExportReady": "اختر مكان إرسال ملف CSV.",
+    "adminSomaliNote": "تبقى الأسماء الصومالية كما هي؛ عدّلها على الموقع."
   }
 }

@@ -133,15 +133,16 @@ Where the website's code and the original brief disagreed, the app follows the w
 
 1. Somali is not in the app; the `*_so` columns are left as they are.
 2. Theme: light, dark **and "same as system"** (the website has light and dark only).
-3. Lists use infinite scroll instead of numbered pages (same order and page size).
+3. Public lists use infinite scroll instead of numbered pages (same order and page size). Admin lists keep the website's numbered pages (20 per page).
 4. Worker sign-up is by phone number only, employer sign-up by e-mail, as on the website (the website has no e-mail option for workers).
 5. Password reset by e-mail works for e-mail accounts only; phone accounts are reset by an administrator, as on the website.
 6. Tenders (phase 5): the posted view, the management screen and "My tenders" work as on the website. Management links are kept on the phone (newest first, at most 20) instead of in the browser, so a link saved on the website does not appear in the app until it is opened once in the app. The management screen refreshes every minute while it is on screen. A worker's name on a quote opens their profile.
 7. Account deletion: a "request deletion" form that sends a message to the administrators (phase 7).
 
 8. Employer sign-up: the optional company registration document is picked with the system file picker (image or PDF). It is sent right after sign-up when a session comes back, as on the website. If e-mail confirmation is on, it is sent later from the Verification page. A failed upload does not block the new account.
-9. Bottom bar: workers and employers get Home · Jobs · Workers · Messages · Dashboard (Messages shows the unread count). Signed-out users and admins get Tenders instead of Messages. Admins get the Admin tab in phase 6. The notification bell is in the top bar for every signed-in user.
+9. Bottom bar: workers and employers get Home · Jobs · Workers · Messages · Dashboard (Messages shows the unread count). Signed-out users and admins get Tenders instead of Messages. Admins get Home · Jobs · Workers · Tenders · Admin; the Admin tab replaces Messages and Dashboard. The notification bell is in the top bar for every signed-in user.
 10. Messages and notifications (phase 4): chat history loads 50 messages at a time and pages back on scroll (the website loads the last 500). The notification list pages through every notification (the website shows the last 100), and the bell opens the full list instead of a dropdown. Its count comes from the server, not from the loaded rows. Realtime runs only while the app is on screen.
+11. Admin (phase 6): the sign-up and activity charts use Vico; "by trade" and "by location" are drawn as native horizontal bars. Verification documents open in the app (images, and PDFs through the system PDF renderer, up to 10 pages), with "open in another app" through a 2-minute signed link. CSV exports are written to the app cache and shared through the Android share sheet. Trades and locations are edited in French, English and Arabic only; a new row copies the French name into the Somali column so the website still shows a name. Reordering is done by editing the sort order, as on the website.
 
 More differences are listed in `docs/FEATURE_PARITY.md` §6.
 

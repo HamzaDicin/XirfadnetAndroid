@@ -163,19 +163,19 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 ### 2.11 Admin (only when `is_admin()` is true) — P6
 
-- [ ] Entry points (Admin tab, menu) hidden unless `is_admin()` RPC returns true; every admin screen re-checks it. The app never writes `role='admin'`.
-- [ ] Badges in admin navigation: pending verifications, pending jobs, pending tenders (`pending_tender_count`), open reports, unread contact messages.
-- [ ] **Overview** (`admin_stats(p_days=182)`): 5 cards (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts with Vico: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Charts stay left-to-right in Arabic, as on web.
-- [ ] **Users** (`admin_list_users`, page 20, search debounced 350 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
-- [ ] **Verification queue**: tabs pending (oldest first) / approved / rejected; user, role, kind, date, note, reason; preview through a 120 s signed URL (image in-app; PDF with `PdfRenderer`, plus "open in another app"); approve; reject with reason ≥ 3 chars (≤ 300).
-- [ ] **Jobs**: search title, status filter, approval filter, page 20; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
-- [ ] **Tenders**: tabs pending / approved / all; contact details, anonymous badge, quote count; approve / un-approve, close, view, delete; CSV export.
-- [ ] **Reports**: tabs open / resolved / dismissed; reason, reporter, target (user / job / tender, "deleted" if gone), details, admin note; actions suspend user, hide job/tender (= `status closed` + `is_approved false`), resolve, dismiss (saves the note), reopen.
-- [ ] **Reviews**: tabs all / low (≤ 2★) / hidden; hide / show, delete (confirm). Ratings recalculate in the database trigger.
-- [ ] **Trades / Locations**: list (inactive badge), active switch, add / edit names FR / EN / AR (+ SO, see §6), icon (trades, 14 icons) or region (locations, 7 regions), sort order, slug auto-generated from the English name. Reorder = edit sort order (plus up/down arrows that rewrite `sort_order`).
-- [ ] **Site settings**: contact e-mail, phone, WhatsApp, address; announcement on/off + FR / EN / AR text; job pre-approval; tender pre-approval.
-- [ ] **Contact inbox**: newest first (300), new badge, mailto / tel links, mark read / unread, delete.
-- [ ] CSV files are written to the cache dir and shared through the Android share sheet (FileProvider).
+- [x] Entry points (Admin tab, menu) hidden unless `is_admin()` RPC returns true; every admin screen re-checks it. The app never writes `role='admin'`.
+- [x] Badges in admin navigation: pending verifications, pending jobs, pending tenders (`pending_tender_count`), open reports, unread contact messages.
+- [x] **Overview** (`admin_stats(p_days=182)`): 5 cards (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts with Vico: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Charts stay left-to-right in Arabic, as on web.
+- [x] **Users** (`admin_list_users`, page 20, search debounced 350 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
+- [x] **Verification queue**: tabs pending (oldest first) / approved / rejected; user, role, kind, date, note, reason; preview through a 120 s signed URL (image in-app; PDF with `PdfRenderer`, plus "open in another app"); approve; reject with reason ≥ 3 chars (≤ 300).
+- [x] **Jobs**: search title, status filter, approval filter, page 20; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
+- [x] **Tenders**: tabs pending / approved / all; contact details, anonymous badge, quote count; approve / un-approve, close, view, delete; CSV export.
+- [x] **Reports**: tabs open / resolved / dismissed; reason, reporter, target (user / job / tender, "deleted" if gone), details, admin note; actions suspend user, hide job/tender (= `status closed` + `is_approved false`), resolve, dismiss (saves the note), reopen.
+- [x] **Reviews**: tabs all / low (≤ 2★) / hidden; hide / show, delete (confirm). Ratings recalculate in the database trigger.
+- [x] **Trades / Locations**: list (inactive badge), active switch, add / edit names FR / EN / AR (+ SO, see §6), icon (trades, 14 icons) or region (locations, 7 regions), sort order, slug auto-generated from the English name. Reorder = edit the sort order field (as on web).
+- [x] **Site settings**: contact e-mail, phone, WhatsApp, address; announcement on/off + FR / EN / AR text; job pre-approval; tender pre-approval.
+- [x] **Contact inbox**: newest first (300), new badge, mailto / tel links, mark read / unread, delete.
+- [x] CSV files are written to the cache dir and shared through the Android share sheet (FileProvider).
 
 ### 2.12 Suspended users (server rules, mirrored in the UI)
 

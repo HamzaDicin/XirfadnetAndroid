@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Login
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Description
@@ -64,6 +65,23 @@ import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
+import com.xirfadnet.app.ui.admin.AdminDestination
+import com.xirfadnet.app.ui.admin.AdminHomeScreen
+import com.xirfadnet.app.ui.admin.AdminInboxScreen
+import com.xirfadnet.app.ui.admin.AdminJobsActions
+import com.xirfadnet.app.ui.admin.AdminJobsScreen
+import com.xirfadnet.app.ui.admin.AdminNamedScreen
+import com.xirfadnet.app.ui.admin.AdminOverviewScreen
+import com.xirfadnet.app.ui.admin.AdminReportsActions
+import com.xirfadnet.app.ui.admin.AdminReportsScreen
+import com.xirfadnet.app.ui.admin.AdminReviewsScreen
+import com.xirfadnet.app.ui.admin.AdminSettingsScreen
+import com.xirfadnet.app.ui.admin.AdminTendersActions
+import com.xirfadnet.app.ui.admin.AdminTendersScreen
+import com.xirfadnet.app.ui.admin.AdminUsersActions
+import com.xirfadnet.app.ui.admin.AdminUsersScreen
+import com.xirfadnet.app.ui.admin.AdminVerificationActions
+import com.xirfadnet.app.ui.admin.AdminVerificationScreen
 import com.xirfadnet.app.ui.account.AccountScreen
 import com.xirfadnet.app.ui.account.themeLabel
 import com.xirfadnet.app.ui.auth.ForgotPasswordRoute as ForgotPasswordContent
@@ -122,8 +140,9 @@ fun badgeText(count: Long): String = if (count > BADGE_MAX) "$BADGE_MAX+" else c
 private const val BADGE_MAX = 9L
 
 /**
- * Bottom bar by role (approved plan): workers and employers get Messages, signed-out users and
- * admins get Tenders. Admin joins in phase 6; the admin entry only ever shows when is_admin() is true.
+ * Bottom bar by role: workers and employers get Messages and Dashboard; signed-out users get
+ * Tenders and Log in; admins get Tenders and Admin (MobileNav.tsx). The admin entry only ever
+ * shows when is_admin() is true.
  */
 private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem> = buildList {
     add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home))
@@ -136,7 +155,9 @@ private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem
     if (signedIn != null && !signedIn.isAdmin) {
         add(BottomItem(MessagesRoute, MessagesRoute::class, R.string.nav_messages, Icons.AutoMirrored.Outlined.Chat, unreadMessages))
     }
-    if (signedIn != null) {
+    if (signedIn?.isAdmin == true) {
+        add(BottomItem(AdminRoute, AdminRoute::class, R.string.nav_admin, Icons.Outlined.AdminPanelSettings))
+    } else if (signedIn != null) {
         add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Icons.Outlined.Dashboard))
     } else {
         add(BottomItem(LoginRoute, LoginRoute::class, R.string.nav_login, Icons.AutoMirrored.Outlined.Login))
@@ -333,36 +354,11 @@ fun AppNavHost(
                     onRequestNewLink = { navController.navigate(ForgotPasswordRoute) { popUpTo<ResetPasswordRoute> { inclusive = true } } },
                 )
             }
-            composable<DashboardRoute> {
-                SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute) }) { signedIn ->
-                    DashboardScreen(
-                        signedIn,
-                        DashboardActions(
-                            editProfile = { navController.navigate(ProfileEditRoute) },
-                            account = { navController.navigate(AccountRoute) },
-                            about = { navController.navigate(AboutRoute) },
-                            contact = { navController.navigate(ContactRoute) },
-                            publicProfile = { navController.navigate(WorkerDetailRoute(it)) },
-                            job = { navController.navigate(JobDetailRoute(it)) },
-                            jobs = { goTopLevel(JobsRoute()) },
-                            workers = { goTopLevel(WorkersRoute()) },
-                            tenders = { navController.navigate(TendersRoute) },
-                            myTenders = { navController.navigate(MyTendersRoute) },
-                            myApplications = { navController.navigate(MyApplicationsRoute) },
-                            myJobs = { navController.navigate(MyJobsRoute) },
-                            postJob = { navController.navigate(JobFormRoute()) },
-                            applicants = { navController.navigate(ApplicantsRoute(it)) },
-                            favourites = { navController.navigate(FavouritesRoute) },
-                            verification = { navController.navigate(VerificationRoute) },
-                            messages = { goTopLevel(MessagesRoute) },
-                            message = showMessage,
-                        ),
-                    )
-                }
-            }
+            dashboardGraph(navController, authState, showMessage, ::goTopLevel)
             workGraph(navController, authState, showMessage, ::goTopLevel)
             messagingGraph(navController, authState, showMessage, ::goTopLevel)
             tendersGraph(navController, authState, showMessage, ::goTopLevel, reportSent)
+            adminGraph(navController, authState, showMessage, ::goTopLevel)
             composable<AccountRoute> {
                 SignedInOnly(authState, onSignedOut = { goTopLevel(HomeRoute) }) { signedIn ->
                     AccountScreen(
@@ -379,6 +375,106 @@ fun AppNavHost(
         }
       }
     }
+}
+
+/** The dashboard; administrators are sent to the admin menu instead, as the website does. */
+private fun NavGraphBuilder.dashboardGraph(
+    navController: NavHostController,
+    authState: AuthState,
+    showMessage: (String) -> Unit,
+    goTopLevel: (Any) -> Unit,
+) {
+    composable<DashboardRoute> {
+        SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute) }) { signedIn ->
+            // The website sends administrators to /admin instead of the dashboard
+            if (signedIn.isAdmin) {
+                LaunchedEffect(Unit) { goTopLevel(AdminRoute) }
+                return@SignedInOnly
+            }
+            DashboardScreen(
+                signedIn,
+                DashboardActions(
+                    editProfile = { navController.navigate(ProfileEditRoute) },
+                    account = { navController.navigate(AccountRoute) },
+                    about = { navController.navigate(AboutRoute) },
+                    contact = { navController.navigate(ContactRoute) },
+                    publicProfile = { navController.navigate(WorkerDetailRoute(it)) },
+                    job = { navController.navigate(JobDetailRoute(it)) },
+                    jobs = { goTopLevel(JobsRoute()) },
+                    workers = { goTopLevel(WorkersRoute()) },
+                    tenders = { navController.navigate(TendersRoute) },
+                    myTenders = { navController.navigate(MyTendersRoute) },
+                    myApplications = { navController.navigate(MyApplicationsRoute) },
+                    myJobs = { navController.navigate(MyJobsRoute) },
+                    postJob = { navController.navigate(JobFormRoute()) },
+                    applicants = { navController.navigate(ApplicantsRoute(it)) },
+                    favourites = { navController.navigate(FavouritesRoute) },
+                    verification = { navController.navigate(VerificationRoute) },
+                    messages = { goTopLevel(MessagesRoute) },
+                    message = showMessage,
+                ),
+            )
+        }
+    }
+}
+
+/**
+ * Admin pages: shown only to is_admin() users. Anyone else is sent home (or to log in); row-level
+ * security still decides on the server.
+ */
+@Composable
+private fun AdminOnly(state: AuthState, goTopLevel: (Any) -> Unit, content: @Composable (AuthState.SignedIn) -> Unit) {
+    when {
+        state is AuthState.SignedIn && state.isAdmin -> content(state)
+        state is AuthState.SignedIn -> LaunchedEffect(Unit) { goTopLevel(HomeRoute) }
+        state == AuthState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        else -> LaunchedEffect(Unit) { goTopLevel(LoginRoute) }
+    }
+}
+
+/** Phase 6: the admin menu and its pages (AdminApp.tsx). */
+private fun NavGraphBuilder.adminGraph(
+    navController: NavHostController,
+    authState: AuthState,
+    showMessage: (String) -> Unit,
+    goTopLevel: (Any) -> Unit,
+) {
+    val worker: (String) -> Unit = { navController.navigate(WorkerDetailRoute(it)) }
+    val job: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
+    val tender: (String) -> Unit = { navController.navigate(TenderDetailRoute(it)) }
+    composable<AdminRoute> {
+        AdminOnly(authState, goTopLevel) { signedIn ->
+            AdminHomeScreen(signedIn.profile?.fullName.orEmpty(), onOpen = { navController.navigate(adminRoute(it)) })
+        }
+    }
+    composable<AdminOverviewRoute> { AdminOnly(authState, goTopLevel) { AdminOverviewScreen() } }
+    composable<AdminUsersRoute> { AdminOnly(authState, goTopLevel) { AdminUsersScreen(AdminUsersActions(worker, showMessage)) } }
+    composable<AdminVerificationRoute> {
+        AdminOnly(authState, goTopLevel) { AdminVerificationScreen(AdminVerificationActions(worker, showMessage)) }
+    }
+    composable<AdminJobsRoute> { AdminOnly(authState, goTopLevel) { AdminJobsScreen(AdminJobsActions(job, showMessage)) } }
+    composable<AdminTendersRoute> { AdminOnly(authState, goTopLevel) { AdminTendersScreen(AdminTendersActions(tender, showMessage)) } }
+    composable<AdminReportsRoute> {
+        AdminOnly(authState, goTopLevel) { AdminReportsScreen(AdminReportsActions(worker, job, tender, showMessage)) }
+    }
+    composable<AdminReviewsRoute> { AdminOnly(authState, goTopLevel) { AdminReviewsScreen(worker, showMessage) } }
+    composable<AdminNamedRoute> { AdminOnly(authState, goTopLevel) { AdminNamedScreen(showMessage) } }
+    composable<AdminInboxRoute> { AdminOnly(authState, goTopLevel) { AdminInboxScreen(showMessage) } }
+    composable<AdminSettingsRoute> { AdminOnly(authState, goTopLevel) { AdminSettingsScreen(showMessage) } }
+}
+
+private fun adminRoute(d: AdminDestination): Any = when (d) {
+    AdminDestination.Overview -> AdminOverviewRoute
+    AdminDestination.Users -> AdminUsersRoute
+    AdminDestination.Verification -> AdminVerificationRoute
+    AdminDestination.Jobs -> AdminJobsRoute
+    AdminDestination.Tenders -> AdminTendersRoute
+    AdminDestination.Reports -> AdminReportsRoute
+    AdminDestination.Reviews -> AdminReviewsRoute
+    is AdminDestination.Named -> AdminNamedRoute(d.table)
+    AdminDestination.Inbox -> AdminInboxRoute
+    AdminDestination.Settings -> AdminSettingsRoute
+    AdminDestination.Account -> AccountRoute
 }
 
 /** Screens that need a session: waits while the session loads and leaves when signed out. */
