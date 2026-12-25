@@ -29,12 +29,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.xirfadnet.app.R
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.role
 import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.ui.AppViewModel
-import com.xirfadnet.app.ui.account.AccountLinks
+import com.xirfadnet.app.ui.account.AccountActions
 import com.xirfadnet.app.ui.account.AccountScreen
 import com.xirfadnet.app.ui.admin.AdminDestination
 import com.xirfadnet.app.ui.admin.AdminHomeScreen
@@ -53,10 +54,10 @@ import com.xirfadnet.app.ui.admin.AdminUsersActions
 import com.xirfadnet.app.ui.admin.AdminUsersScreen
 import com.xirfadnet.app.ui.admin.AdminVerificationActions
 import com.xirfadnet.app.ui.admin.AdminVerificationScreen
-import com.xirfadnet.app.ui.auth.ForgotPasswordRoute as ForgotPasswordContent
-import com.xirfadnet.app.ui.auth.LoginRoute as LoginContent
-import com.xirfadnet.app.ui.auth.ResetPasswordRoute as ResetPasswordContent
-import com.xirfadnet.app.ui.auth.SignupRoute as SignupContent
+import com.xirfadnet.app.ui.auth.ForgotPasswordPage
+import com.xirfadnet.app.ui.auth.LoginPage
+import com.xirfadnet.app.ui.auth.ResetPasswordPage
+import com.xirfadnet.app.ui.auth.SignupPage
 import com.xirfadnet.app.ui.components.AnnouncementBanner
 import com.xirfadnet.app.ui.components.OfflineBanner
 import com.xirfadnet.app.ui.components.RowSkeletons
@@ -126,6 +127,7 @@ fun AppNavHost(
     }
     AccountEffect(appViewModel.authState, navController, byItself = { !leaving }) { leaving = false }
     DeepLinkEffect(deepLink, appViewModel.authState, navController, onDeepLinkHandled)
+    ShowToasts(appViewModel.notices, say)
 
     AppFrame(messages, header = { Top(appViewModel, pages.around, signOut) }, bottomBar = { Bottom(appViewModel, navController, pages.around) }) {
         NavHost(
@@ -233,17 +235,10 @@ private fun NavGraphBuilder.publicPages(pages: Pages) {
     page<JobDetailRoute>(pages) { nav, _ -> JobDetailScreen(nav) }
     page<WorkersRoute>(pages) { nav, _ -> WorkersScreen(nav) }
     page<WorkerDetailRoute>(pages) { nav, _ -> WorkerDetailScreen(nav) }
-    page<AboutRoute>(pages) { nav, _ ->
-        AboutScreen(
-            onSignup = { nav.open(SignupRoute()) },
-            onContact = { nav.open(ContactRoute) },
-            onTerms = { nav.open(LegalRoute(privacy = false)) },
-            onPrivacy = { nav.open(LegalRoute(privacy = true)) },
-        )
-    }
+    page<AboutRoute>(pages) { nav, _ -> AboutScreen(nav) }
     page<ContactRoute>(pages) { _, _ -> ContactScreen() }
     page<LegalRoute>(pages) { _, entry -> LegalScreen(entry.toRoute<LegalRoute>().privacy) }
-    page<NotFoundRoute>(pages) { nav, _ -> NotFoundScreen(onHome = { nav.openTab(HomeRoute) }) }
+    page<NotFoundRoute>(pages) { nav, _ -> NotFoundScreen(onHome = { nav.openTab(HomeRoute) }, onJobs = { nav.openTab(JobsRoute()) }) }
 }
 
 private fun NavGraphBuilder.tenderPages(pages: Pages) {
@@ -295,35 +290,15 @@ private fun NavGraphBuilder.tenderPages(pages: Pages) {
 
 private fun NavGraphBuilder.loginPages(pages: Pages) {
     page<LoginRoute>(pages) { nav, entry ->
-        LoginContent(
-            onSignedIn = { pages.signedIn(nextRoute(entry.toRoute<LoginRoute>().next)) },
-            onSignup = { nav.open(SignupRoute()) },
-            onForgot = { nav.open(ForgotPasswordRoute) },
-        )
+        val auth by pages.app.authState.collectAsStateWithLifecycle()
+        LoginPage(auth.user != null, { pages.signedIn(nextRoute(entry.toRoute<LoginRoute>().next)) }, nav)
     }
     page<SignupRoute>(pages) { nav, _ ->
-        val welcome = stringResource(R.string.auth_welcome)
-        SignupContent(
-            onSignedIn = {
-                pages.signedIn(ProfileEditRoute)
-                pages.say(welcome)
-            },
-            onLogin = pages::login,
-            onOpenTerms = { nav.open(LegalRoute(privacy = false)) },
-            onOpenPrivacy = { nav.open(LegalRoute(privacy = true)) },
-        )
+        val auth by pages.app.authState.collectAsStateWithLifecycle()
+        SignupPage(auth.user != null, pages::signedIn, pages::login, nav)
     }
-    page<ForgotPasswordRoute>(pages) { nav, _ -> ForgotPasswordContent(onBack = nav::back, onContact = { nav.open(ContactRoute) }) }
-    page<ResetPasswordRoute>(pages) { nav, _ ->
-        val updated = stringResource(R.string.auth_passwordUpdated)
-        ResetPasswordContent(
-            onDone = {
-                pages.signedIn(DashboardRoute)
-                pages.say(updated)
-            },
-            onRequestNewLink = { nav.replace(ForgotPasswordRoute) },
-        )
-    }
+    page<ForgotPasswordRoute>(pages) { nav, _ -> ForgotPasswordPage(nav) }
+    page<ResetPasswordRoute>(pages) { nav, _ -> ResetPasswordPage({ pages.signedIn(DashboardRoute) }, nav) }
 }
 
 private fun NavGraphBuilder.dashboardPages(pages: Pages) {
@@ -368,23 +343,7 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
     }
     accountPage<AccountRoute>(pages) { nav, user ->
         val theme by pages.app.theme.collectAsStateWithLifecycle()
-        val updated = stringResource(R.string.auth_passwordUpdated)
-        AccountScreen(
-            state = user,
-            language = pages.app.language,
-            theme = theme,
-            onLanguage = pages.app::setLanguage,
-            onTheme = pages.app::setTheme,
-            onPasswordSaved = { nav.say(updated) },
-            onSignOut = pages.signOut,
-            links = AccountLinks(
-                about = { nav.open(AboutRoute) },
-                contact = { nav.open(ContactRoute) },
-                terms = { nav.open(LegalRoute(privacy = false)) },
-                privacy = { nav.open(LegalRoute(privacy = true)) },
-            ),
-            onMessage = nav::say,
-        )
+        AccountScreen(user, pages.app.language, theme, AccountActions(pages.app::setLanguage, pages.app::setTheme, pages.signOut), nav)
     }
     accountPage<MyApplicationsRoute>(pages) { nav, _ ->
         MyApplicationsScreen(

@@ -4,22 +4,25 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.LanguageManager
+import com.xirfadnet.app.core.network.Connectivity
+import com.xirfadnet.app.core.ui.Notices
+import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
-import com.xirfadnet.app.data.prefs.PreferencesRepository
-import com.xirfadnet.app.data.prefs.ThemeMode
-import com.xirfadnet.app.core.network.Connectivity
-import com.xirfadnet.app.data.model.SiteSettings
-import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.UnreadCounts
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filter
+import com.xirfadnet.app.data.model.SiteSettings
+import com.xirfadnet.app.data.prefs.PreferencesRepository
+import com.xirfadnet.app.data.prefs.ThemeMode
+import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -34,6 +37,7 @@ class AppViewModel @Inject constructor(
     private val live: LiveUpdates,
     connectivity: Connectivity,
     config: SupabaseConfig,
+    later: Notices,
 ) : ViewModel() {
     val isConfigured: Boolean = config.isConfigured
 
@@ -52,6 +56,9 @@ class AppViewModel @Inject constructor(
 
     /** Unread messages and notifications for the Messages tab and the bell. */
     val unread: StateFlow<UnreadCounts> = live.unread
+
+    /** Messages of work that went on after its page was left, such as sending a document. */
+    val notices: Flow<UiText> = later.messages
 
     /** Realtime runs only while the app is on screen. */
     fun foreground(visible: Boolean) {

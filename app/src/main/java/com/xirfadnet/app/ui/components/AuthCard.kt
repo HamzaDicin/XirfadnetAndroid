@@ -39,7 +39,7 @@ fun AuthCard(
             }
             Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
             if (footer != null) {
-                Hairline(Modifier.padding(top = 32.dp, bottom = 16.dp))
+                Hairline(Modifier.padding(top = 32.dp, bottom = 12.dp))
                 footer()
             }
         }

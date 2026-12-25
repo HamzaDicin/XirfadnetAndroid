@@ -201,13 +201,12 @@ private fun JobFacts(job: Job, ref: ReferenceData, lang: AppLanguage) {
         modifier = Modifier.padding(top = 36.dp).semantics { heading() },
     )
     Text(
-        job.description, style = MaterialTheme.typography.reading, color = siteColors.foreground.copy(alpha = BODY),
+        job.description, style = MaterialTheme.typography.reading, color = siteColors.bodyText,
         modifier = Modifier.padding(top = 12.dp),
     )
 }
 
 /** The text of a description is a little softer than titles. */
-private const val BODY = 0.85f
 
 /** What the reader of the page can do: manage their job, apply, or first log in. Employers see nothing here. */
 @Composable

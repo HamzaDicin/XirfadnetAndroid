@@ -244,6 +244,19 @@ fun XnCard(
     }
 }
 
+/** A card with a title above its content. */
+@Composable
+fun TitledCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    action: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) = XnCard(modifier) {
+    SectionHeader(title, Modifier.padding(bottom = 20.dp), subtitle, action)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+}
+
 /** Card title with an optional action at its end. */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, action: (@Composable () -> Unit)? = null) {

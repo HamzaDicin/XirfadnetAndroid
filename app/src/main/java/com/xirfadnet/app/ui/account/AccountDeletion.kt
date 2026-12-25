@@ -2,15 +2,9 @@ package com.xirfadnet.app.ui.account
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -33,8 +28,13 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.asString
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.support.SupportRepository
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ConfirmDialog
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.FormField
+import com.xirfadnet.app.ui.components.InfoBox
+import com.xirfadnet.app.ui.components.XnButton
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -129,7 +129,7 @@ class AccountDeletionViewModel @Inject constructor(
     }
 }
 
-/** Account section with the deletion request; asks for confirmation before sending. */
+/** The request to delete the account; it asks once more before it is sent. */
 @Composable
 fun DeletionSection(user: AuthState.SignedIn, onSent: (String) -> Unit, viewModel: AccountDeletionViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -137,40 +137,34 @@ fun DeletionSection(user: AuthState.SignedIn, onSent: (String) -> Unit, viewMode
     val sentText = stringResource(R.string.app_deleteSent)
     val currentOnSent by rememberUpdatedState(onSent)
     LaunchedEffect(viewModel) { viewModel.sent.collect { currentOnSent(sentText) } }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.app_deleteText), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(R.string.app_deleteText), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
         if (state.sent) {
-            Text(stringResource(R.string.app_deleteSent), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("deletion_sent"))
+            InfoBox { Text(sentText, Modifier.testTag("deletion_sent"), style = MaterialTheme.typography.bodyMedium) }
             return@Column
         }
-        FormField(state.reason, viewModel::onReason, R.string.app_deleteReason, error = state.reasonError, singleLine = false,
-            modifier = Modifier.testTag("deletion_reason"))
+        FormField(
+            state.reason, viewModel::onReason, R.string.app_deleteReason, Modifier.testTag("deletion_reason"), error = state.reasonError,
+            singleLine = false, keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
         state.error?.let { ErrorBanner(it.message.asString()) }
-        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedButton(
-            onClick = { confirm = true },
-            enabled = !state.busy,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("deletion_request"),
-            shape = MaterialTheme.shapes.medium,
-        ) { Text(stringResource(R.string.app_deleteButton)) }
+        XnButton(
+            stringResource(R.string.app_deleteButton), { confirm = true }, Modifier.testTag("deletion_request"),
+            kind = ButtonKind.Outline, contentColor = siteColors.danger, loading = state.busy,
+        )
     }
     if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.app_deleteConfirmTitle)) },
-            text = { Text(stringResource(R.string.app_deleteConfirmText)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirm = false
-                        viewModel.send(user)
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.testTag("deletion_confirm"),
-                ) { Text(stringResource(R.string.app_deleteButton)) }
+        ConfirmDialog(
+            title = stringResource(R.string.app_deleteConfirmTitle),
+            text = stringResource(R.string.app_deleteConfirmText),
+            confirmLabel = stringResource(R.string.app_deleteButton),
+            onConfirm = {
+                confirm = false
+                viewModel.send(user)
             },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.common_cancel)) } },
+            onDismiss = { confirm = false },
+            destructive = true,
+            confirmModifier = Modifier.testTag("deletion_confirm"),
         )
     }
 }

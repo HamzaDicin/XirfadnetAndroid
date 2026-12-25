@@ -41,7 +41,14 @@ data class SiteColors(
     val input: Color,
     val ring: Color,
     val deep: Color,
-)
+) {
+    /** Longer texts are a little lighter than titles. */
+    val bodyText: Color get() = foreground.copy(alpha = BODY)
+
+    private companion object {
+        const val BODY = 0.85f
+    }
+}
 
 internal val LightSite = SiteColors(
     isDark = false,

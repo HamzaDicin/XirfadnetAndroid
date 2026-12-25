@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.data.model.EmployerSummary
@@ -69,7 +70,7 @@ class Phase2UiTest {
         val support = mockk<SupportRepository>()
         coEvery { support.sendContact(any(), any(), any(), any()) } returns AppResult.Success(Unit)
         val reference = mockk<ReferenceRepository> { every { settings } returns flowOf(null) }
-        val vm = ContactViewModel(support, reference)
+        val vm = ContactViewModel(support, reference, SavedStateHandle())
         vm.send()
         assertEquals(setOf("name", "email", "message"), vm.form.value.errors.keys)
         vm.edit { ContactForm(name = "Amina", email = "amina@example.com", message = "Hello there") }

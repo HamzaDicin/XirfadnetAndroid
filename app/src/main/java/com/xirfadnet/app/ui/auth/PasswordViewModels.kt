@@ -3,8 +3,10 @@ package com.xirfadnet.app.ui.auth
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.xirfadnet.app.R
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.ui.Toasts
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.validation.Validators
 import com.xirfadnet.app.data.auth.AuthRepository
@@ -75,6 +77,9 @@ class ResetPasswordViewModel @Inject constructor(
     private val _state = MutableStateFlow(NewPasswordUiState())
     val state: StateFlow<NewPasswordUiState> = _state.asStateFlow()
 
+    /** Says that the new password is saved: each time, it can be changed more than once in the account settings. */
+    val messages = Toasts()
+
     private val fragment = savedState.get<String>(FRAGMENT)
 
     init {
@@ -114,7 +119,10 @@ class ResetPasswordViewModel @Inject constructor(
         _state.update { it.copy(loading = true, formError = null) }
         viewModelScope.launch {
             when (val r = auth.updatePassword(s.password)) {
-                is AppResult.Success -> _state.update { it.copy(loading = false, done = true, password = "", confirm = "") }
+                is AppResult.Success -> {
+                    messages.show(R.string.auth_passwordUpdated)
+                    _state.update { it.copy(loading = false, done = true, password = "", confirm = "") }
+                }
                 is AppResult.Failure -> _state.update { it.copy(loading = false, formError = r.error.message) }
             }
         }

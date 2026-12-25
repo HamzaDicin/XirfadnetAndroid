@@ -253,7 +253,6 @@ private fun EmployerActions(worker: WorkerSummary, contact: ContactInfo?, favour
     }
 }
 
-private const val BODY = 0.85f
 
 @Composable
 private fun About(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) {
@@ -263,7 +262,7 @@ private fun About(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) 
         Text(
             worker.bio.ifBlank { stringResource(R.string.workers_noBio) },
             style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp),
-            color = siteColors.foreground.copy(alpha = BODY),
+            color = siteColors.bodyText,
             modifier = Modifier.padding(top = 12.dp),
         )
         if (others.isNotEmpty()) {

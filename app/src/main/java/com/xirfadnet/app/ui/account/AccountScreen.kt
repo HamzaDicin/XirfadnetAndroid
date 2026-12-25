@@ -1,151 +1,170 @@
 package com.xirfadnet.app.ui.account
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.prefs.ThemeMode
-import com.xirfadnet.app.ui.auth.NewPasswordForm
+import com.xirfadnet.app.ui.auth.NewPasswordFields
 import com.xirfadnet.app.ui.auth.ResetPasswordViewModel
-import com.xirfadnet.app.ui.components.ErrorBanner
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ButtonSize
+import com.xirfadnet.app.ui.components.PageHeader
+import com.xirfadnet.app.ui.components.PagePadding
+import com.xirfadnet.app.ui.components.TitledCard
+import com.xirfadnet.app.ui.components.XnButton
+import com.xirfadnet.app.ui.components.XnMenu
+import com.xirfadnet.app.ui.components.XnMenuItem
+import com.xirfadnet.app.ui.components.gutter
 import com.xirfadnet.app.ui.dashboard.roleLabel
+import com.xirfadnet.app.ui.navigation.AboutRoute
+import com.xirfadnet.app.ui.navigation.ContactRoute
+import com.xirfadnet.app.ui.navigation.LegalRoute
+import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
-/** The website footer's links, shown at the bottom of Account. */
-data class AccountLinks(
-    val about: () -> Unit,
-    val contact: () -> Unit,
-    val terms: () -> Unit,
-    val privacy: () -> Unit,
-)
+/** What the account page can change in the whole app. */
+class AccountActions(val language: (AppLanguage) -> Unit, val theme: (ThemeMode) -> Unit, val signOut: () -> Unit)
 
 /**
- * Account settings: login, role, preferences (language, theme), password, sign out, the
- * request to delete the account (not for administrators) and the information links.
+ * Account.tsx: how one logs in, language and theme, the password, logging out. Only in the app: the request to delete
+ * the account (not for administrators) and the links that the website has at the bottom of every page.
  */
 @Composable
 fun AccountScreen(
-    state: AuthState.SignedIn,
+    user: AuthState.SignedIn,
     language: AppLanguage,
     theme: ThemeMode,
-    onLanguage: (AppLanguage) -> Unit,
-    onTheme: (ThemeMode) -> Unit,
-    onPasswordSaved: () -> Unit,
-    onSignOut: () -> Unit,
-    links: AccountLinks,
-    onMessage: (String) -> Unit,
-    passwordViewModel: ResetPasswordViewModel = hiltViewModel(),
+    actions: AccountActions,
+    nav: Navigator,
+    password: ResetPasswordViewModel = hiltViewModel(),
 ) {
-    val pw by passwordViewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(pw.done) { if (pw.done) onPasswordSaved() }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(R.string.account_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        if (state.profile?.isSuspended == true) ErrorBanner(stringResource(R.string.account_suspendedBanner))
-        Section(R.string.account_info) {
-            // Phone numbers and e-mails stay left-to-right in Arabic, as the website's dir="ltr"
-            Labeled(if (state.isPhoneAccount) R.string.fields_loginPhone else R.string.fields_email, state.login, ltr = true)
-            state.profile?.let { Labeled(R.string.account_role, stringResource(roleLabel(it.role))) }
+    ShowToasts(password.messages, nav::say)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PagePadding).gutter()) {
+        PageHeader(stringResource(R.string.account_title))
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            TitledCard(stringResource(R.string.account_info)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Fact(stringResource(if (user.isPhoneAccount) R.string.fields_loginPhone else R.string.fields_email), user.login, ltr = true)
+                    user.profile?.let { Fact(stringResource(R.string.account_role), stringResource(roleLabel(it.role))) }
+                }
+            }
+            TitledCard(stringResource(R.string.account_preferences)) {
+                Preference(stringResource(R.string.nav_language)) {
+                    Choice(AppLanguage.entries, language, Lucide.Languages, { it.label }, actions.language)
+                }
+                Preference(stringResource(R.string.app_theme)) {
+                    Choice(ThemeMode.entries, theme, themeIcon(theme), { stringResource(themeLabel(it)) }, actions.theme)
+                }
+            }
+            PasswordCard(password)
+            XnButton(
+                stringResource(R.string.nav_logout), actions.signOut, Modifier.fillMaxWidth(), kind = ButtonKind.Outline, icon = Lucide.LogOut,
+            )
+            if (!user.isAdmin) TitledCard(stringResource(R.string.app_deleteTitle)) { DeletionSection(user, nav::say) }
+            About(nav)
         }
-        Section(R.string.account_preferences) {
-            Text(stringResource(R.string.nav_language), style = MaterialTheme.typography.titleSmall)
-            ChoiceGroup(AppLanguage.entries, language, { it.label }, onLanguage)
-            Text(stringResource(R.string.app_theme), style = MaterialTheme.typography.titleSmall)
-            ChoiceGroup(ThemeMode.entries, theme, { stringResource(themeLabel(it)) }, onTheme)
-        }
-        Section(R.string.account_changePassword) {
-            NewPasswordForm(pw, passwordViewModel::onPassword, passwordViewModel::onConfirm, passwordViewModel::submit)
-        }
-        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
-            Icon(Lucide.LogOut, contentDescription = null)
-            Text("  " + stringResource(R.string.nav_logout))
-        }
-        if (!state.isAdmin) {
-            Section(R.string.app_deleteTitle) { DeletionSection(state, onMessage) }
-        }
-        LinksRow(links)
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LinksRow(links: AccountLinks) {
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        TextButton(onClick = links.about, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_about)) }
-        TextButton(onClick = links.contact, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_contact)) }
-        TextButton(onClick = links.terms, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_terms)) }
-        TextButton(onClick = links.privacy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_privacy)) }
+private fun Fact(label: String, value: String, ltr: Boolean = false) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("$label:", style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
+        // Phone numbers and e-mails stay left-to-right in Arabic
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content))
     }
 }
 
-fun themeLabel(mode: ThemeMode): Int = when (mode) {
+@Composable
+private fun Preference(label: String, control: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+        control()
+    }
+}
+
+/** A small button with the current choice that opens a menu with the others. */
+@Composable
+private fun <T> Choice(options: List<T>, selected: T, icon: ImageVector, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        XnButton(label(selected), { open = true }, kind = ButtonKind.Outline, size = ButtonSize.Small, icon = icon, trailingIcon = Lucide.ChevronDown)
+        XnMenu(open, { open = false }) {
+            options.forEach { option ->
+                XnMenuItem(
+                    label(option),
+                    {
+                        open = false
+                        onSelect(option)
+                    },
+                    selected = option == selected,
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun themeLabel(mode: ThemeMode): Int = when (mode) {
     ThemeMode.System -> R.string.app_themeSystem
     ThemeMode.Light -> R.string.app_themeLight
     ThemeMode.Dark -> R.string.app_themeDark
 }
 
+private fun themeIcon(mode: ThemeMode): ImageVector = when (mode) {
+    ThemeMode.System -> Lucide.SunMoon
+    ThemeMode.Light -> Lucide.Sun
+    ThemeMode.Dark -> Lucide.Moon
+}
+
 @Composable
-private fun Section(title: Int, content: @Composable () -> Unit) {
-    Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            content()
-        }
+private fun PasswordCard(viewModel: ResetPasswordViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    TitledCard(stringResource(R.string.account_changePassword), subtitle = stringResource(R.string.fields_passwordHint)) {
+        NewPasswordFields(state, viewModel)
+        XnButton(stringResource(R.string.auth_savePassword), viewModel::submit, loading = state.loading)
     }
 }
 
 @Composable
-private fun Labeled(label: Int, value: String, ltr: Boolean = false) {
-    Column {
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val style = MaterialTheme.typography.bodyLarge
-        Text(value, style = if (ltr) style.copy(textDirection = TextDirection.Ltr) else style)
+private fun About(nav: Navigator) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        InfoLink(R.string.nav_about) { nav.open(AboutRoute) }
+        InfoLink(R.string.nav_contact) { nav.open(ContactRoute) }
+        InfoLink(R.string.nav_terms) { nav.open(LegalRoute(privacy = false)) }
+        InfoLink(R.string.nav_privacy) { nav.open(LegalRoute(privacy = true)) }
     }
 }
 
 @Composable
-fun <T> ChoiceGroup(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    Column(Modifier.selectableGroup()) {
-        options.forEach { option ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .selectable(selected = option == selected, role = Role.RadioButton, onClick = { onSelect(option) }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = option == selected, onClick = null)
-                Text("  " + label(option))
-            }
-        }
-    }
-}
+private fun InfoLink(@StringRes text: Int, onClick: () -> Unit) =
+    XnButton(stringResource(text), onClick, kind = ButtonKind.Ghost, size = ButtonSize.Small, contentColor = siteColors.mutedText)

@@ -64,7 +64,8 @@ import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
 
 internal val FieldHeight = 48.dp
-private val TextAreaHeight = 112.dp
+private val TextLine = 24.dp
+private const val TEXT_ROWS = 4
 private const val HALO_ALPHA = 0.4f
 private const val DISABLED_FIELD = 0.5f
 
@@ -141,7 +142,8 @@ private fun FieldFrame(
             Modifier.fillMaxWidth().fieldBox(focused, error != null).heightIn(min = minHeight),
             verticalAlignment = if (minHeight > FieldHeight) Alignment.Top else Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 11.dp)) {
+            // The full width for both: numbers stay on the left in Arabic, before and after typing
+            Box(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 11.dp), propagateMinConstraints = true) {
                 if (placeholder != null) {
                     Text(placeholder, style = textStyle, color = siteColors.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -156,7 +158,8 @@ private fun FieldFrame(
 /**
  * A labelled text field. [error] and [hint] are string resources; [ltr] keeps phone numbers,
  * e-mails and passwords left-to-right inside Arabic screens, as the website does. [autofill]
- * lets the phone's password manager fill the field.
+ * lets the phone's password manager fill the field. A longer text ([singleLine] = false) starts
+ * [rows] lines high and grows with what is typed.
  */
 @Composable
 fun FormField(
@@ -176,6 +179,7 @@ fun FormField(
     password: Boolean = false,
     enabled: Boolean = true,
     autofill: ContentType? = null,
+    rows: Int = TEXT_ROWS,
 ) {
     val style = MaterialTheme.typography.bodyLarge.copy(
         color = siteColors.foreground, textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
@@ -214,7 +218,7 @@ fun FormField(
         cursorBrush = SolidColor(siteColors.primary),
         decorationBox = { input ->
             FieldFrame(
-                labelText, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextAreaHeight,
+                labelText, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextLine * rows + 22.dp,
                 placeholder.takeIf { value.isEmpty() }, style, enabled, input = input,
             )
         },

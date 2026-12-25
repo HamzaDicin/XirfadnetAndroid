@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -110,9 +111,8 @@ fun CheckRow(
             .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
             .errorTarget(invalid)
             .heightIn(min = 48.dp)
-            .padding(vertical = 8.dp)
+            .wrapContentHeight() // in the middle when it is one line; the box stays at the first line of a longer sentence
             .alpha(if (enabled) 1f else OFF_ALPHA),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
@@ -131,9 +131,8 @@ fun CheckRow(
 fun RadioMark(selected: Boolean, modifier: Modifier = Modifier) {
     val c = siteColors
     Box(
-        modifier.size(20.dp).background(c.card, CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.input, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { if (selected) Box(Modifier.size(10.dp).background(c.primary, CircleShape)) }
+        modifier.size(16.dp).background(c.card, CircleShape).border(if (selected) 5.dp else 1.dp, if (selected) c.primary else c.input, CircleShape),
+    )
 }
 
 /** A menu in the website's look: a bordered panel with a soft shadow. */
