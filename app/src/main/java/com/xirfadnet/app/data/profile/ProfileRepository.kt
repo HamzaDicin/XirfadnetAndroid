@@ -17,6 +17,8 @@ import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -35,6 +37,7 @@ private data class TradeLink(@SerialName("worker_id") val workerId: String, @Ser
 @Serializable
 private data class DocumentRow(@SerialName("user_id") val userId: String, val kind: String, @SerialName("file_path") val filePath: String)
 
+@Serializable
 data class WorkerProfileData(val profile: WorkerProfile, val secondaryTradeIds: List<Int>)
 
 /** The signed-in user's own profile: reads and writes exactly what ProfileEdit.tsx does. */
@@ -47,11 +50,13 @@ class ProfileRepository @Inject constructor(
     private fun mapError(e: Throwable): AppError = e.toAppError()
 
     suspend fun worker(userId: String): AppResult<WorkerProfileData> = runCatchingApp(::mapError) {
-        val profile = supabase.from("worker_profiles").select { filter { eq("id", userId) } }.decodeSingle<WorkerProfile>()
-        val trades = supabase.from("worker_trades").select(Columns.list("trade_id")) { filter { eq("worker_id", userId) } }
-            .decodeList<JsonObject>()
-            .mapNotNull { (it["trade_id"] as? JsonPrimitive)?.content?.toIntOrNull() }
-        WorkerProfileData(profile, trades)
+        coroutineScope {
+            val profile = async { supabase.from("worker_profiles").select { filter { eq("id", userId) } }.decodeSingle<WorkerProfile>() }
+            val trades = supabase.from("worker_trades").select(Columns.list("trade_id")) { filter { eq("worker_id", userId) } }
+                .decodeList<JsonObject>()
+                .mapNotNull { (it["trade_id"] as? JsonPrimitive)?.content?.toIntOrNull() }
+            WorkerProfileData(profile.await(), trades)
+        }
     }
 
     suspend fun employer(userId: String): AppResult<EmployerProfile> = runCatchingApp(::mapError) {

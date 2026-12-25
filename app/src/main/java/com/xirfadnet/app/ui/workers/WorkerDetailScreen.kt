@@ -105,7 +105,7 @@ fun WorkerDetailScreen(nav: Navigator, viewModel: WorkerDetailViewModel = hiltVi
     val ref by viewModel.reference.collectAsStateWithLifecycle()
     ShowToasts(viewModel.messages, nav::say)
     ScrollPage(worker.loading, viewModel::refresh) {
-        BackButton(nav::back, Modifier.gutter().padding(bottom = 8.dp))
+        BackButton(nav::back, Modifier.gutter().padding(bottom = 24.dp))
         val value = worker.value
         Column(Modifier.gutter()) {
             when {

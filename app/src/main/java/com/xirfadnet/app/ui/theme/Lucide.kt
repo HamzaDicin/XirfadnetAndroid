@@ -33,6 +33,7 @@ object Lucide {
     val ChevronDown: ImageVector by icon("m6 9 6 6 6-6")
     val ChevronLeft: ImageVector by icon("m15 18-6-6 6-6", mirror = true)
     val ChevronRight: ImageVector by icon("m9 18 6-6-6-6", mirror = true)
+    val Circle: ImageVector by icon("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z")
     val ClipboardCheck: ImageVector by icon("M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "m9 14 2 2 4-4")
     val ClipboardList: ImageVector by icon("M9 2h6a1 1 0 0 1 1 1v2a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1v-2a1 1 0 0 1 1 -1Z", "M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2", "M12 11h4", "M12 16h4", "M8 11h.01", "M8 16h.01")
     val Clock: ImageVector by icon("M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z", "M12 6v6l4 2")

@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
@@ -328,6 +330,24 @@ fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
 }
 
 private const val TINT = 0.1f
+
+/** What should be known before filling in a form: grey, with an orange edge. */
+@Composable
+fun NoteBox(text: String, modifier: Modifier = Modifier) {
+    val edge = siteColors.accent
+    Text(
+        text, style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(siteColors.muted)
+            .drawBehind {
+                val w = 3.dp.toPx()
+                drawRect(edge, Offset(if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - w, 0f), Size(w, size.height))
+            }
+            .padding(start = 17.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
+    )
+}
 
 /** A quiet information box (the website's muted panels). */
 @Composable

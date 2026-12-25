@@ -33,10 +33,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.xirfadnet.app.core.load.Changes
-import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.core.load.Changes
+import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
@@ -54,13 +54,13 @@ import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 data class ConversationsState(val userId: String? = null, val inbox: Loadable<Inbox> = Loadable.Loading, val refreshing: Boolean = false)
 
@@ -84,7 +84,7 @@ class ConversationsViewModel @Inject constructor(
         viewModelScope.launch {
             val uid = user().userId
             if (pull) _state.update { it.copy(refreshing = true) }
-            val r = cache.load(cache.inbox(uid)) { messaging.inbox(uid) }.toLoadable()
+            val r = cache.load(cache.of(uid).inbox) { messaging.inbox(uid) }.toLoadable()
             // A failed background refresh keeps the list already shown.
             _state.update { s ->
                 val keep = r is Loadable.Failed && s.inbox is Loadable.Ready && !pull

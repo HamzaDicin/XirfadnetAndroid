@@ -94,7 +94,7 @@ fun JobDetailScreen(nav: Navigator, viewModel: JobDetailViewModel = hiltViewMode
     ShowToasts(viewModel.messages, nav::say)
     val applyBox = remember { BringIntoViewRequester() }
     ScrollPage(job.loading, viewModel::refresh) {
-        BackButton(nav::back, Modifier.gutter().padding(bottom = 8.dp))
+        BackButton(nav::back, Modifier.gutter().padding(bottom = 24.dp))
         val value = job.value
         Column(Modifier.gutter()) {
             when {
@@ -206,7 +206,6 @@ private fun JobFacts(job: Job, ref: ReferenceData, lang: AppLanguage) {
     )
 }
 
-/** The text of a description is a little softer than titles. */
 
 /** What the reader of the page can do: manage their job, apply, or first log in. Employers see nothing here. */
 @Composable

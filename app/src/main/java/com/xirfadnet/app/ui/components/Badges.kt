@@ -1,15 +1,16 @@
 package com.xirfadnet.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -18,36 +19,27 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.xirfadnet.app.R
-import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.Availability
 import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.JobStatus
+import com.xirfadnet.app.data.model.Role as UserRole
 import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.ui.theme.Lucide
-import com.xirfadnet.app.ui.theme.TabularFigures
 import com.xirfadnet.app.ui.theme.siteColors
-import kotlin.math.roundToInt
 
 /** Icon names stored in trades.icon; unknown names fall back to the hammer, as on the website. */
 val TRADE_ICONS: Map<String, ImageVector> by lazy {
@@ -113,6 +105,13 @@ fun Pill(text: String, tone: Tone = Tone.None, modifier: Modifier = Modifier, ic
     }
 }
 
+/** Badges and a name next to each other, on as many lines as they need. */
+@Composable
+fun BadgeRow(modifier: Modifier = Modifier, content: @Composable FlowRowScope.() -> Unit) = FlowRow(
+    modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+    itemVerticalAlignment = Alignment.CenterVertically, content = content,
+)
+
 @Composable
 private fun Dot(tone: Tone, size: Dp = 6.dp) {
     val c = siteColors
@@ -156,16 +155,33 @@ fun AvailabilityBadge(value: Availability, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun JobStatusBadge(value: JobStatus) {
-    val (label, tone) = when (value) {
-        JobStatus.Open -> R.string.jobStatus_open to Tone.Success
-        JobStatus.Filled -> R.string.jobStatus_filled to Tone.Accent
-        JobStatus.Closed -> R.string.jobStatus_closed to Tone.Muted
-        JobStatus.Completed -> R.string.jobStatus_completed to Tone.Primary
+@get:StringRes
+val UserRole.label: Int
+    get() = when (this) {
+        UserRole.Worker -> R.string.roles_worker
+        UserRole.Employer -> R.string.roles_employer
+        UserRole.Admin -> R.string.roles_admin
     }
-    Pill(stringResource(label), tone)
-}
+
+@get:StringRes
+val JobStatus.label: Int
+    get() = when (this) {
+        JobStatus.Open -> R.string.jobStatus_open
+        JobStatus.Filled -> R.string.jobStatus_filled
+        JobStatus.Closed -> R.string.jobStatus_closed
+        JobStatus.Completed -> R.string.jobStatus_completed
+    }
+
+@Composable
+fun JobStatusBadge(value: JobStatus) = Pill(
+    stringResource(value.label),
+    when (value) {
+        JobStatus.Open -> Tone.Success
+        JobStatus.Filled -> Tone.Accent
+        JobStatus.Closed -> Tone.Muted
+        JobStatus.Completed -> Tone.Primary
+    },
+)
 
 @Composable
 fun TenderStatusBadge(value: TenderStatus) {
@@ -177,16 +193,25 @@ fun TenderStatusBadge(value: TenderStatus) {
     Pill(stringResource(label), tone)
 }
 
-@Composable
-fun ApplicationStatusBadge(value: ApplicationStatus) {
-    val (label, tone) = when (value) {
-        ApplicationStatus.Sent -> R.string.appStatus_sent to Tone.Muted
-        ApplicationStatus.Viewed -> R.string.appStatus_viewed to Tone.Primary
-        ApplicationStatus.Accepted -> R.string.appStatus_accepted to Tone.Success
-        ApplicationStatus.Rejected -> R.string.appStatus_rejected to Tone.Danger
+@get:StringRes
+val ApplicationStatus.label: Int
+    get() = when (this) {
+        ApplicationStatus.Sent -> R.string.appStatus_sent
+        ApplicationStatus.Viewed -> R.string.appStatus_viewed
+        ApplicationStatus.Accepted -> R.string.appStatus_accepted
+        ApplicationStatus.Rejected -> R.string.appStatus_rejected
     }
-    Pill(stringResource(label), tone)
-}
+
+@Composable
+fun ApplicationStatusBadge(value: ApplicationStatus) = Pill(
+    stringResource(value.label),
+    when (value) {
+        ApplicationStatus.Sent -> Tone.Muted
+        ApplicationStatus.Viewed -> Tone.Primary
+        ApplicationStatus.Accepted -> Tone.Success
+        ApplicationStatus.Rejected -> Tone.Danger
+    },
+)
 
 @Composable
 fun DocStatusBadge(value: DocStatus) {
@@ -198,128 +223,6 @@ fun DocStatusBadge(value: DocStatus) {
     Pill(stringResource(label), tone)
 }
 
-/** Compact rating for lists: "★ 4.9 (12 avis)"; nothing before the first review. */
-@Composable
-fun RatingScore(value: Double, count: Int, lang: AppLanguage, modifier: Modifier = Modifier) {
-    if (count <= 0) return
-    val c = siteColors
-    val score = Formatters.decimal1(value, lang)
-    val reviews = pluralStringResource(R.plurals.common_reviewsCount, count, count)
-    val aria = stringResource(R.string.common_ratingAria, score)
-    Row(
-        modifier.clearAndSetSemantics { contentDescription = "$aria, $reviews" },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Icon(Lucide.StarFilled, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
-        Text(
-            buildAnnotatedString {
-                withStyle(MaterialTheme.typography.labelLarge.toSpanStyle()) { append(score) }
-                withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().copy(color = c.mutedText)) { append(" ($reviews)") }
-            },
-            style = MaterialTheme.typography.bodyMedium.merge(TabularFigures),
-        )
-    }
-}
-
-/** Five stars and, when [count] is given, "4.5 · 12 avis" or "Pas encore d'avis" (one TalkBack label). */
-@Composable
-fun RatingStars(value: Double, lang: AppLanguage, modifier: Modifier = Modifier, count: Int? = null, starSize: Dp = 14.dp) {
-    val c = siteColors
-    val aria = stringResource(R.string.common_ratingAria, Formatters.decimal1(value, lang))
-    val countText = count?.let {
-        if (it > 0) {
-            Formatters.decimal1(value, lang) + " · " + pluralStringResource(R.plurals.common_reviewsCount, it, it)
-        } else {
-            stringResource(R.string.common_noReviews)
-        }
-    }
-    Row(
-        modifier.clearAndSetSemantics { contentDescription = listOfNotNull(aria, countText).joinToString(", ") },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Ltr {
-            Row {
-                val filled = value.roundToInt()
-                for (i in 1..MAX_STARS) {
-                    Icon(
-                        if (i <= filled) Lucide.StarFilled else Lucide.Star,
-                        contentDescription = null,
-                        tint = if (i <= filled) c.accent else c.mutedText.copy(alpha = EMPTY_STAR_ALPHA),
-                        modifier = Modifier.size(starSize),
-                    )
-                }
-            }
-        }
-        countText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = c.mutedText) }
-    }
-}
-
-/** Up to two initials, the website's initials(). */
-fun initials(name: String): String =
-    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
-
-/** Profile photo in a small-cornered square over the person's initials, which show until (or unless) a photo arrives. */
-@Composable
-fun Avatar(url: String?, name: String, size: Dp, modifier: Modifier = Modifier) {
-    val c = siteColors
-    Box(
-        modifier.size(size).clip(MaterialTheme.shapes.extraSmall).background(c.secondary).clearAndSetSemantics { },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            initials(name),
-            color = c.onSecondary,
-            style = when {
-                size >= 80.dp -> MaterialTheme.typography.headlineLarge
-                size >= 52.dp -> MaterialTheme.typography.titleLarge
-                size >= 40.dp -> MaterialTheme.typography.titleSmall
-                else -> MaterialTheme.typography.labelLarge
-            },
-            maxLines = 1,
-        )
-        if (!url.isNullOrBlank()) {
-            AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        }
-    }
-}
-
-/** A square tile with an icon (menus and admin lists). */
-@Composable
-fun IconTile(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    Box(modifier.size(size).background(siteColors.secondary, MaterialTheme.shapes.extraSmall), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = siteColors.primary, modifier = Modifier.size(size / 2))
-    }
-}
-
-/** 1–5 stars, one 48 dp radio button each (StarInput on the website). Always left-to-right. */
-@Composable
-fun StarInput(value: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val c = siteColors
-    val label = stringResource(R.string.reviews_rating)
-    Ltr {
-        Row(modifier.semantics { contentDescription = label }.selectableGroup()) {
-            for (i in 1..MAX_STARS) {
-                Box(
-                    Modifier
-                        .size(48.dp)
-                        .selectable(selected = value == i, role = Role.RadioButton, onClick = { onChange(i) })
-                        .semantics { contentDescription = i.toString() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        if (i <= value) Lucide.StarFilled else Lucide.Star,
-                        contentDescription = null,
-                        tint = if (i <= value) c.accent else c.mutedText.copy(alpha = EMPTY_STAR_ALPHA),
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
 /** A number in a filled orange circle (unread messages, new applicants). */
 @Composable
 fun CountBadge(text: String, modifier: Modifier = Modifier, background: Color = siteColors.accent, color: Color = siteColors.onAccent) {
@@ -328,9 +231,7 @@ fun CountBadge(text: String, modifier: Modifier = Modifier, background: Color = 
         color = color,
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
         maxLines = 1,
-        modifier = modifier.background(background, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp),
+        textAlign = TextAlign.Center,
+        modifier = modifier.background(background, CircleShape).defaultMinSize(minWidth = 18.dp).padding(horizontal = 4.dp, vertical = 1.dp),
     )
 }
-
-private const val MAX_STARS = 5
-private const val EMPTY_STAR_ALPHA = 0.4f

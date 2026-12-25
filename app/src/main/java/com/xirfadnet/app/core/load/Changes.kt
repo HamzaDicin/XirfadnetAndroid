@@ -9,7 +9,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Things several pages show. */
-enum class Topic { Profile, Jobs, Applications, Favourites, Documents, Tenders, Inbox, Notifications }
+enum class Topic { Profile, Jobs, Applications, Applicants, Favourites, Documents, Tenders, Inbox, Notifications }
 
 /**
  * Says that something was changed (a job closed, an application sent, a message received), so that every page
@@ -19,7 +19,9 @@ enum class Topic { Profile, Jobs, Applications, Favourites, Documents, Tenders, 
 class Changes @Inject constructor() {
     private val versions = Topic.entries.associateWith { MutableStateFlow(0) }
 
-    fun announce(vararg topics: Topic) = topics.forEach { topic -> versions.getValue(topic).update { it + 1 } }
+    fun announce(vararg topics: Topic) = announce(topics.toSet())
+
+    fun announce(topics: Set<Topic>) = topics.forEach { topic -> versions.getValue(topic).update { it + 1 } }
 
     internal fun version(topics: Set<Topic>): Int = topics.sumOf { versions.getValue(it).value }
 

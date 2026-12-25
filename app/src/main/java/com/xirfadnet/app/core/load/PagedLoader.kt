@@ -9,8 +9,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.time.TimeSource
 
@@ -31,7 +32,8 @@ data class Pages<out T>(
 
 /**
  * A list with a filter, loaded in pages as the user scrolls. Like [Loader] it shows a [saved] copy first, refreshes
- * by itself and keeps its items after an error. The lists of the last filters are kept, so going back is immediate.
+ * by itself, keeps its items after an error and shows at once what the user changes. The lists of the last filters are
+ * kept, so going back is immediate.
  */
 @Suppress("LongParameterList")
 class PagedLoader<F : Any, T : Any>(
@@ -63,6 +65,14 @@ class PagedLoader<F : Any, T : Any>(
     private var beginningVersion = 0
     private var next: Job? = null
 
+    /** What the server has told; [state] is this with the changes that are still on their way. */
+    private var known = Pages<T>()
+    private val onTheirWay = mutableListOf<(List<T>) -> List<T>>()
+    private val oneByOne = Mutex()
+
+    /** Changes confirmed while the beginning is being loaded: the answer may be from before them. */
+    private val confirmedMeanwhile = mutableListOf<(List<T>) -> List<T>>()
+
     init {
         scope.launch { times.watch(_state.subscriptionCount, ::reload) }
     }
@@ -70,13 +80,13 @@ class PagedLoader<F : Any, T : Any>(
     /** Changes the filter; its list is shown at once when it was loaded before. */
     fun show(filter: F) {
         if (filter == this.filter) return
-        if (times.answer != null) kept[this.filter] = Kept(_state.value.copy(loading = false, loadingMore = false), rows, times.answer)
+        if (times.answer != null) kept[this.filter] = Kept(known.copy(loading = false, loadingMore = false), rows, times.answer)
         beginning?.cancel()
         next?.cancel()
         this.filter = filter
         val before = kept.remove(filter)
-        _state.value = before?.pages ?: Pages()
         rows = before?.rows ?: 0
+        show(before?.pages ?: Pages())
         times.restore(before?.answer)
         if (before == null || times.version() != before.answer?.version) reload()
     }
@@ -97,23 +107,25 @@ class PagedLoader<F : Any, T : Any>(
         beginningVersion = version
         beginning = scope.launch {
             val filter = filter
-            _state.update { it.copy(loading = true, loadingMore = false) }
+            confirmedMeanwhile.clear()
+            show(known.copy(loading = true, loadingMore = false))
             val copy = saved(filter)
-            if (_state.value.items.isEmpty() && copy != null) {
+            if (known.items.isEmpty() && copy != null) {
                 val items = withContext(worker) { copy.read() }.orEmpty().distinctBy(key)
-                _state.update { it.copy(items = items) }
+                show(known.copy(items = items))
             }
             when (val result = withContext(worker) { fetch(filter, 0, limit) }) {
                 is AppResult.Success -> {
                     val page = result.value
                     times.loaded(version)
                     rows = page.rows.size
-                    _state.value = Pages(page.rows.distinctBy(key), page.total, loading = false, end = isEnd(page))
-                    withContext(worker) { copy?.write(page.rows.take(pageSize)) }
+                    known = Pages(page.rows.distinctBy(key), page.total, loading = false, end = isEnd(page))
+                    apply(confirmedMeanwhile::appliedTo)
+                    withContext(worker) { copy?.write(known.items.take(pageSize)) }
                 }
                 is AppResult.Failure -> {
                     times.missing()
-                    _state.update { it.copy(loading = false, error = result.error) }
+                    show(known.copy(loading = false, error = result.error))
                 }
             }
         }
@@ -121,26 +133,59 @@ class PagedLoader<F : Any, T : Any>(
 
     /** Loads the next page; does nothing while something is loading, after the end, or without a beginning. */
     fun more() {
-        if (!_state.value.hasMore || next?.isActive == true) return
+        if (!known.hasMore || next?.isActive == true) return
         next = scope.launch {
-            _state.update { it.copy(loadingMore = true, moreError = null) }
+            show(known.copy(loadingMore = true, moreError = null))
             when (val result = withContext(worker) { fetch(filter, rows, pageSize) }) {
                 is AppResult.Success -> {
                     val page = result.value
                     rows += page.rows.size
-                    _state.update {
-                        it.copy(items = (it.items + page.rows).distinctBy(key), total = page.total, loadingMore = false, end = isEnd(page))
-                    }
+                    show(known.copy(items = (known.items + page.rows).distinctBy(key), total = page.total, loadingMore = false, end = isEnd(page)))
                 }
-                is AppResult.Failure -> _state.update { it.copy(loadingMore = false, moreError = result.error) }
+                is AppResult.Failure -> show(known.copy(loadingMore = false, moreError = result.error))
             }
         }
     }
 
     private fun isEnd(page: Page<T>) = page.rows.isEmpty() || rows >= page.total
 
-    /** Shows a [change] of the user at once, before the server has confirmed it. */
-    fun update(change: (List<T>) -> List<T>) = _state.update { it.copy(items = change(it.items)) }
+    private fun show(known: Pages<T>) {
+        this.known = known
+        _state.value = known.copy(items = onTheirWay.appliedTo(known.items))
+    }
+
+    /** Shows a [change] of the user at once, while [send] tells the server; see [Loader.change]. */
+    suspend fun <A> change(change: (List<T>) -> List<T>, send: suspend () -> AppResult<A>): AppResult<A> {
+        onTheirWay += change
+        show(known)
+        var result: AppResult<A>? = null
+        try {
+            return oneByOne.withLock { send() }.also { result = it }
+        } finally {
+            onTheirWay -= change
+            if (result is AppResult.Success) confirm(change) else show(known)
+            withContext(worker) { saved(filter)?.write(known.items.take(pageSize)) }
+        }
+    }
+
+    private fun confirm(change: (List<T>) -> List<T>) {
+        if (beginning?.isActive == true) confirmedMeanwhile += change
+        val rowsBefore = rows
+        apply(change)
+        if (next?.isActive == true && rows != rowsBefore) {
+            // The next page was asked for with the old number of rows
+            next?.cancel()
+            next = null
+            more()
+        }
+    }
+
+    private fun apply(change: (List<T>) -> List<T>) {
+        val items = change(known.items)
+        val added = items.size - known.items.size
+        rows += added
+        show(known.copy(items = items, total = known.total?.plus(added)))
+    }
 
     private companion object {
         const val KEPT_FILTERS = 10

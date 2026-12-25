@@ -5,7 +5,9 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.result.orNotFound
 import com.xirfadnet.app.core.ui.UiText
+import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -178,5 +180,68 @@ class LoaderTest {
         assertEquals("a!", loader.state.value.value)
         assertEquals("a!", copy.value)
         assertNull(loader.state.value.error)
+    }
+
+    @Test fun `what the user changes shows at once, and an answer from before does not undo it`() = runTest {
+        val copy = Copy("off")
+        val loader = loader(copy) {
+            delay(8.seconds)
+            AppResult.Success("off")
+        }
+        look(loader)
+        val change = async {
+            loader.change({ "on" }) {
+                delay(20.seconds)
+                AppResult.Success(Unit)
+            }
+        }
+        runCurrent()
+        assertEquals("on", loader.state.value.value)
+        advanceTimeBy(9.seconds)
+        assertEquals(Loaded("on", loading = false), loader.state.value)
+        assertEquals("only what the server has confirmed is saved", "off", copy.value)
+        advanceTimeBy(12.seconds)
+        assertEquals(AppResult.Success(Unit), change.await())
+        assertEquals("on" to "on", loader.state.value.value to copy.value)
+    }
+
+    @Test fun `a refused change is taken back, and nothing that came meanwhile`() = runTest {
+        val loader = loader { AppResult.Success("$it") }
+        look(loader)
+        val change = async {
+            loader.change({ "$it!" }) {
+                delay(5.seconds)
+                refused
+            }
+        }
+        runCurrent()
+        assertEquals("1!", loader.state.value.value)
+        loader.refresh()
+        runCurrent()
+        assertEquals("2!", loader.state.value.value)
+        advanceTimeBy(6.seconds)
+        assertEquals("2", loader.state.value.value)
+        assertEquals(refused, change.await())
+    }
+
+    @Test fun `of two changes only the refused one is taken back`() = runTest {
+        val loader = loader { AppResult.Success("") }
+        look(loader)
+        launch {
+            loader.change({ "$it first" }) {
+                delay(5.seconds)
+                offline
+            }
+        }
+        launch {
+            loader.change({ "$it second" }) {
+                delay(3.seconds)
+                AppResult.Success(Unit)
+            }
+        }
+        advanceTimeBy(1.seconds)
+        assertEquals(" first second", loader.state.value.value)
+        advanceTimeBy(5.seconds)
+        assertEquals(" second", loader.state.value.value)
     }
 }

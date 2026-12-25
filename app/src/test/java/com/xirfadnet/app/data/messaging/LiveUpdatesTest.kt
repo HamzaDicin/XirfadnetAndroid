@@ -47,7 +47,7 @@ class LiveUpdatesTest {
         }
         live.start()
         advanceTimeBy(1.seconds)
-        assertEquals(UnreadCounts(messages = 0, notifications = 5), live.unread.value)
+        assertEquals("not known yet is not the same as none", UnreadCounts(messages = null, notifications = 5), live.unread.value)
     }
 
     @Test fun `several changes in a row are counted once more, not once each`() = runTest(timeout = 5.seconds) {

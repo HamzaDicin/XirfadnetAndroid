@@ -33,6 +33,9 @@ class FakeAuthRepository : AuthRepository {
     val fragments = mutableListOf<String>()
     val languages = mutableListOf<AppLanguage>()
 
+    /** How often the profile was asked for. */
+    var refreshes = 0
+
     /** Somebody is signed in. */
     fun user(id: String = "u1", role: Role = Role.Worker, admin: Boolean = false) {
         state.value = AuthState.SignedIn(id, "77 12 34 56", isPhoneAccount = true, profile = Profile(id, role, "Ali Hassan"), isAdmin = admin)
@@ -69,7 +72,9 @@ class FakeAuthRepository : AuthRepository {
         return recoveryResult
     }
 
-    override suspend fun refreshProfile() = Unit
+    override suspend fun refreshProfile() {
+        refreshes++
+    }
 
     override suspend fun saveLanguage(language: AppLanguage) {
         languages += language

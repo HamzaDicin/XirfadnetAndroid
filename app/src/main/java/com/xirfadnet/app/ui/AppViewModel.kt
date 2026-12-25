@@ -9,6 +9,7 @@ import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.UnreadCounts
 import com.xirfadnet.app.data.model.SiteSettings
@@ -22,7 +23,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -60,14 +63,21 @@ class AppViewModel @Inject constructor(
     /** Messages of work that went on after its page was left, such as sending a document. */
     val notices: Flow<UiText> = later.messages
 
+    private var away = false
+
+    /** How often the user came back to the app. */
+    private val returns = MutableStateFlow(0)
+
     /** Realtime runs only while the app is on screen. */
     fun foreground(visible: Boolean) {
         if (!isConfigured) return
         if (visible) {
             live.start()
+            if (away) returns.value++
         } else {
             live.stop()
         }
+        away = !visible
     }
 
     private val _announcementDismissed = MutableStateFlow(false)
@@ -77,12 +87,20 @@ class AppViewModel @Inject constructor(
 
     init {
         if (isConfigured) {
-            // Trades, locations and site settings: refreshed at start and whenever the network comes back.
-            viewModelScope.launch {
-                connectivity.online.filter { it }.collect { reference.keepCurrent() }
-            }
+            // When the network or the user comes back, what is missing or old is asked for at once
+            val chances = combine(connectivity.online, returns) { online, _ -> online }
+            viewModelScope.launch { chances.collectLatest { online -> if (online) reference.keepCurrent() } }
+            viewModelScope.launch { chances.drop(1).collectLatest { online -> if (online) completeUser() } }
         }
     }
+
+    private suspend fun completeUser() {
+        val user = auth.state.value.user ?: return
+        if (user.profile == null || !user.adminChecked) auth.refreshProfile()
+    }
+
+    /** Asks for the profile of whoever is logged in. */
+    suspend fun loadProfile() = auth.refreshProfile()
 
     fun dismissAnnouncement() {
         _announcementDismissed.value = true

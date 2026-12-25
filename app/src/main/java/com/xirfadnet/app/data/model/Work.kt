@@ -2,6 +2,7 @@ package com.xirfadnet.app.data.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 @Serializable
 enum class ApplicationStatus {
@@ -53,8 +54,9 @@ data class MyJob(
     val newApplicants: Int get() = applications.count { it.status == ApplicationStatus.Sent }
 }
 
-/** One applicant: the application, the worker's directory row and phone numbers (employer only). */
-data class Applicant(val application: Application, val worker: WorkerSummary?, val contact: ContactInfo?)
+/** One applicant: the application, the worker's directory row and phone numbers (employer only; never saved on the phone). */
+@Serializable
+data class Applicant(val application: Application, val worker: WorkerSummary?, @Transient val contact: ContactInfo? = null)
 
 /** What the job form writes (JobForm.tsx `row`). */
 data class JobInput(

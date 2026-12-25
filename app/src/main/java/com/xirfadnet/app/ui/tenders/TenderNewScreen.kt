@@ -64,7 +64,7 @@ import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import com.xirfadnet.app.data.tenders.SavedTendersStore
 import com.xirfadnet.app.data.tenders.TenderRepository
-import com.xirfadnet.app.ui.components.ErrorBanner
+import com.xirfadnet.app.ui.components.DateField
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.Intents
@@ -78,10 +78,7 @@ import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
-import com.xirfadnet.app.ui.work.DateField
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -93,6 +90,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import javax.inject.Inject
 
 /** Limits of TenderNew.tsx (zod). */
 object TenderRules {

@@ -42,18 +42,19 @@ import com.xirfadnet.app.core.ui.asString
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
 
-/** Nothing to show: an icon, what is missing and, when there is one, the way out. */
+/** Nothing to show: an icon, what is missing and, when there is one, the way out. [compact] is for inside a card. */
 @Composable
 fun EmptyState(
     title: String,
     modifier: Modifier = Modifier,
     icon: ImageVector = Lucide.Inbox,
     description: String? = null,
+    compact: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     val c = siteColors
     Column(
-        modifier.fillMaxWidth().background(c.muted, MaterialTheme.shapes.medium).padding(horizontal = 24.dp, vertical = 56.dp),
+        modifier.fillMaxWidth().background(c.muted, MaterialTheme.shapes.medium).padding(horizontal = 24.dp, vertical = if (compact) 32.dp else 56.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(icon, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(28.dp))

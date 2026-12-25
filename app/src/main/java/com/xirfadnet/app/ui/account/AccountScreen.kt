@@ -43,7 +43,7 @@ import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnMenu
 import com.xirfadnet.app.ui.components.XnMenuItem
 import com.xirfadnet.app.ui.components.gutter
-import com.xirfadnet.app.ui.dashboard.roleLabel
+import com.xirfadnet.app.ui.components.label
 import com.xirfadnet.app.ui.navigation.AboutRoute
 import com.xirfadnet.app.ui.navigation.ContactRoute
 import com.xirfadnet.app.ui.navigation.LegalRoute
@@ -74,7 +74,7 @@ fun AccountScreen(
             TitledCard(stringResource(R.string.account_info)) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Fact(stringResource(if (user.isPhoneAccount) R.string.fields_loginPhone else R.string.fields_email), user.login, ltr = true)
-                    user.profile?.let { Fact(stringResource(R.string.account_role), stringResource(roleLabel(it.role))) }
+                    user.profile?.let { Fact(stringResource(R.string.account_role), stringResource(it.role.label)) }
                 }
             }
             TitledCard(stringResource(R.string.account_preferences)) {

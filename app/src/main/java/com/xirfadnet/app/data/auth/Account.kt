@@ -56,7 +56,7 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
             userId = user.id,
             login = PhoneAccount.displayLogin(user.email).orEmpty(),
             isPhoneAccount = PhoneAccount.isPhoneAccountEmail(user.email),
-            profile = saved.profile(user.id).read(),
+            profile = saved.of(user.id).profile.read(),
             isAdmin = false,
             adminChecked = false,
         )
@@ -95,7 +95,7 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
 
     suspend fun keep(profile: Profile) {
         updateUser(profile.id) { it.copy(profile = profile) }
-        if ((state.value as? AuthState.SignedIn)?.userId == profile.id) saved.profile(profile.id).write(profile)
+        if ((state.value as? AuthState.SignedIn)?.userId == profile.id) saved.of(profile.id).profile.write(profile)
     }
 
     private fun updateUser(userId: String, change: (AuthState.SignedIn) -> AuthState.SignedIn) =

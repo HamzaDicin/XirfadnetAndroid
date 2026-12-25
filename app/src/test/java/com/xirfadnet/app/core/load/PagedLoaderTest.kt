@@ -6,6 +6,7 @@ import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.model.Page
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -173,5 +174,45 @@ class PagedLoaderTest {
         assertTrue(loader.state.value.loadingMore)
         advanceTimeBy(6.seconds)
         assertEquals(2, requests.size)
+    }
+
+    @Test fun `an item the user removes is gone at once, stays away, and none of the next page is skipped`() = runTest {
+        val loader = loader()
+        look(loader)
+        pause = { delay(8.seconds) }
+        loader.refresh()
+        val removal = async {
+            loader.change({ items -> items - "job2" }) {
+                delay(10.seconds)
+                rows[""] = rows.getValue("") - "job2"
+                AppResult.Success(Unit)
+            }
+        }
+        runCurrent()
+        assertFalse("job2" in loader.state.value.items)
+        advanceTimeBy(9.seconds)
+        assertFalse("the answer still had it", "job2" in loader.state.value.items)
+        advanceTimeBy(2.seconds)
+        removal.await()
+        assertEquals(19 to 44L, loader.state.value.items.size to loader.state.value.total)
+        assertFalse("job2" in copies.getValue(""))
+        loader.more()
+        advanceTimeBy(9.seconds)
+        assertEquals(rows.getValue("").take(39), loader.state.value.items)
+    }
+
+    @Test fun `an item that could not be removed comes back to its place`() = runTest {
+        val loader = loader()
+        look(loader)
+        val removal = async {
+            loader.change({ items -> items - "job2" }) {
+                delay(5.seconds)
+                offline
+            }
+        }
+        runCurrent()
+        assertFalse("job2" in loader.state.value.items)
+        assertEquals(offline, removal.await())
+        assertEquals(rows.getValue("").take(20), loader.state.value.items)
     }
 }

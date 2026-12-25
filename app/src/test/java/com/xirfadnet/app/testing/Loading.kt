@@ -2,13 +2,17 @@ package com.xirfadnet.app.testing
 
 import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Loaders
+import com.xirfadnet.app.core.ui.Notices
+import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.db.PublicCache
+import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.db.UserCacheDao
 import com.xirfadnet.app.data.model.Location
 import com.xirfadnet.app.data.model.Trade
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseModule
+import com.xirfadnet.app.ui.PageTools
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +34,10 @@ fun TestScope.look(vararg states: Flow<*>) {
     states.forEach { state -> backgroundScope.launch { state.collect {} } }
     runCurrent()
 }
+
+/** What the pages are made with. */
+fun TestScope.pageTools(auth: AuthRepository, cache: UserCache = userCache(), changes: Changes = Changes(), notices: Notices = Notices()) =
+    PageTools(auth, reference(), loaders(changes = changes), cache, changes, notices)
 
 fun publicCache(dao: UserCacheDao = FakeUserCacheDao()) = PublicCache(dao, SupabaseModule.json())
 

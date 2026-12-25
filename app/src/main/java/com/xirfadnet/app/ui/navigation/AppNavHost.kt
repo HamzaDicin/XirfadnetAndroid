@@ -5,17 +5,20 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -59,10 +62,11 @@ import com.xirfadnet.app.ui.auth.LoginPage
 import com.xirfadnet.app.ui.auth.ResetPasswordPage
 import com.xirfadnet.app.ui.auth.SignupPage
 import com.xirfadnet.app.ui.components.AnnouncementBanner
+import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.OfflineBanner
 import com.xirfadnet.app.ui.components.RowSkeletons
 import com.xirfadnet.app.ui.components.SuspendedBanner
-import com.xirfadnet.app.ui.dashboard.DashboardActions
+import com.xirfadnet.app.ui.components.gutter
 import com.xirfadnet.app.ui.dashboard.DashboardScreen
 import com.xirfadnet.app.ui.home.HomeScreen
 import com.xirfadnet.app.ui.info.AboutScreen
@@ -89,13 +93,10 @@ import com.xirfadnet.app.ui.tenders.TenderNewScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
 import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.verification.VerificationScreen
-import com.xirfadnet.app.ui.work.ApplicantsActions
 import com.xirfadnet.app.ui.work.ApplicantsScreen
 import com.xirfadnet.app.ui.work.FavouritesScreen
-import com.xirfadnet.app.ui.work.JobFormActions
 import com.xirfadnet.app.ui.work.JobFormScreen
 import com.xirfadnet.app.ui.work.MyApplicationsScreen
-import com.xirfadnet.app.ui.work.MyJobsActions
 import com.xirfadnet.app.ui.work.MyJobsScreen
 import com.xirfadnet.app.ui.workers.WorkerDetailScreen
 import com.xirfadnet.app.ui.workers.WorkersScreen
@@ -157,7 +158,7 @@ private fun Top(app: AppViewModel, nav: Navigator, onSignOut: () -> Unit) {
     Column(Modifier.background(siteColors.background).statusBarsPadding()) {
         val announcement = settings?.announcement(app.language).orEmpty()
         if (announcement.isNotBlank() && !dismissed) AnnouncementBanner(announcement, app::dismissAnnouncement)
-        SiteHeader(auth, unread.notifications, app.language, app::setLanguage, app::setTheme, onSignOut, nav)
+        SiteHeader(auth, unread.notifications ?: 0, app.language, app::setLanguage, app::setTheme, onSignOut, nav)
         if (auth.user?.profile?.isSuspended == true) SuspendedBanner()
         if (!online) OfflineBanner()
     }
@@ -170,7 +171,7 @@ private fun Bottom(app: AppViewModel, navController: NavController, nav: Navigat
     val entry by navController.currentBackStackEntryAsState()
     // A conversation needs the room for the messages and the keyboard
     if (entry?.destination?.hasRoute(ChatRoute::class) == true) return
-    BottomBar(tabs(auth), tabOf(entry?.destination), unread.messages > 0) { nav.openTab(it.route) }
+    BottomBar(tabs(auth), tabOf(entry?.destination), (unread.messages ?: 0) > 0) { nav.openTab(it.route) }
 }
 
 /** What the pages are built with. The same object as long as the app is open: the pages are only described once. */
@@ -198,19 +199,34 @@ private class Pages(
 private inline fun <reified R : Any> NavGraphBuilder.page(pages: Pages, crossinline content: @Composable (Navigator, NavBackStackEntry) -> Unit) =
     composable<R> { entry -> content(remember(entry, pages) { pages.navigator(entry) }, entry) }
 
-/** A page of the user's account: a visitor is asked to log in. */
+/** A page of the user's account, once their profile is known: a visitor is asked to log in. */
 private inline fun <reified R : Any> NavGraphBuilder.accountPage(
     pages: Pages,
     crossinline content: @Composable (Navigator, AuthState.SignedIn) -> Unit,
 ) = page<R>(pages) { nav, _ ->
     val auth by pages.app.authState.collectAsStateWithLifecycle()
-    when (val user = auth.user) {
-        null -> {
+    val user = auth.user
+    when {
+        user == null -> {
             RowSkeletons()
             if (auth == AuthState.SignedOut) LaunchedEffect(Unit) { nav.replace(LoginRoute()) }
         }
+        user.profile == null -> ProfilePending(pages.app::loadProfile)
         else -> content(nav, user)
     }
+}
+
+/** While the profile of whoever is logged in is on its way, and the way to ask for it again when it did not arrive. */
+@Composable
+internal fun ProfilePending(load: suspend () -> Unit) {
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    var missing by remember { mutableStateOf(false) }
+    LaunchedEffect(attempt) {
+        missing = false
+        load() // with a profile, the page itself takes this place
+        missing = true
+    }
+    if (missing) ErrorState({ attempt++ }, Modifier.gutter().padding(top = 32.dp)) else RowSkeletons(Modifier.padding(top = 32.dp))
 }
 
 /** A page of the administration: only when is_admin() said so. Row-level security still decides on the server. */
@@ -303,33 +319,11 @@ private fun NavGraphBuilder.loginPages(pages: Pages) {
 
 private fun NavGraphBuilder.dashboardPages(pages: Pages) {
     accountPage<DashboardRoute>(pages) { nav, user ->
-        // Administrators have their own pages instead, as on the website
-        if (user.isAdmin) {
-            LaunchedEffect(Unit) { nav.openTab(AdminRoute) }
-        } else {
-            DashboardScreen(
-                user,
-                DashboardActions(
-                    editProfile = { nav.open(ProfileEditRoute) },
-                    account = { nav.open(AccountRoute) },
-                    about = { nav.open(AboutRoute) },
-                    contact = { nav.open(ContactRoute) },
-                    publicProfile = { nav.open(WorkerDetailRoute(it)) },
-                    job = { nav.open(JobDetailRoute(it)) },
-                    jobs = { nav.openTab(JobsRoute()) },
-                    workers = { nav.openTab(WorkersRoute()) },
-                    tenders = { nav.openTab(TendersRoute) },
-                    myTenders = { nav.open(MyTendersRoute) },
-                    myApplications = { nav.open(MyApplicationsRoute) },
-                    myJobs = { nav.open(MyJobsRoute) },
-                    postJob = { nav.open(JobFormRoute()) },
-                    applicants = { nav.open(ApplicantsRoute(it)) },
-                    favourites = { nav.open(FavouritesRoute) },
-                    verification = { nav.open(VerificationRoute) },
-                    messages = { nav.openTab(MessagesRoute) },
-                    message = nav::say,
-                ),
-            )
+        when {
+            // Administrators have their own pages instead, as on the website
+            user.isAdmin -> LaunchedEffect(Unit) { nav.openTab(AdminRoute) }
+            user.profile?.role == Role.Admin && !user.adminChecked -> RowSkeletons()
+            else -> DashboardScreen(user, nav)
         }
     }
     accountPage<ProfileEditRoute>(pages) { nav, _ ->
@@ -345,41 +339,11 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
         val theme by pages.app.theme.collectAsStateWithLifecycle()
         AccountScreen(user, pages.app.language, theme, AccountActions(pages.app::setLanguage, pages.app::setTheme, pages.signOut), nav)
     }
-    accountPage<MyApplicationsRoute>(pages) { nav, _ ->
-        MyApplicationsScreen(
-            onJob = { nav.open(JobDetailRoute(it)) },
-            onBrowse = { nav.openTab(JobsRoute()) },
-            onChat = { nav.open(ChatRoute(it)) },
-            onMessage = nav::say,
-        )
-    }
-    accountPage<MyJobsRoute>(pages) { nav, _ ->
-        MyJobsScreen(
-            MyJobsActions(
-                job = { nav.open(JobDetailRoute(it)) },
-                edit = { nav.open(JobFormRoute(it)) },
-                applicants = { nav.open(ApplicantsRoute(it)) },
-                post = { nav.open(JobFormRoute()) },
-                message = nav::say,
-            ),
-        )
-    }
-    accountPage<JobFormRoute>(pages) { nav, _ ->
-        JobFormScreen(JobFormActions(saved = { nav.replace(JobDetailRoute(it)) }, cancel = nav::back, message = nav::say))
-    }
-    accountPage<ApplicantsRoute>(pages) { nav, _ ->
-        ApplicantsScreen(
-            ApplicantsActions(
-                worker = { nav.open(WorkerDetailRoute(it)) },
-                findWorkers = { nav.open(WorkersRoute(trade = it)) },
-                message = nav::say,
-                chat = { nav.open(ChatRoute(it)) },
-            ),
-        )
-    }
-    accountPage<FavouritesRoute>(pages) { nav, _ ->
-        FavouritesScreen(onWorker = { nav.open(WorkerDetailRoute(it)) }, onBrowse = { nav.openTab(WorkersRoute()) })
-    }
+    accountPage<MyApplicationsRoute>(pages) { nav, _ -> MyApplicationsScreen(nav) }
+    accountPage<MyJobsRoute>(pages) { nav, _ -> MyJobsScreen(nav) }
+    accountPage<JobFormRoute>(pages) { nav, user -> JobFormScreen(user.profile?.isSuspended == true, nav) }
+    accountPage<ApplicantsRoute>(pages) { nav, _ -> ApplicantsScreen(nav) }
+    accountPage<FavouritesRoute>(pages) { nav, _ -> FavouritesScreen(nav) }
     accountPage<VerificationRoute>(pages) { nav, _ -> VerificationScreen(onMessage = nav::say) }
 }
 

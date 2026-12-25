@@ -75,6 +75,7 @@ fun SwitchRow(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
+    strong: Boolean = false,
     enabled: Boolean = true,
 ) {
     Row(
@@ -87,7 +88,7 @@ fun SwitchRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(text, style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = if (strong) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge)
             description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText) }
         }
         SwitchMark(checked)

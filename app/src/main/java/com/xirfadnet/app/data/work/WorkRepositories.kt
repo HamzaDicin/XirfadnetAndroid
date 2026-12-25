@@ -3,10 +3,11 @@ package com.xirfadnet.app.data.work
 import android.net.Uri
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.runCatchingApp
+import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.market.Selects
+import com.xirfadnet.app.data.model.Applicant
 import com.xirfadnet.app.data.model.Application
 import com.xirfadnet.app.data.model.ApplicationStatus
-import com.xirfadnet.app.data.model.Applicant
 import com.xirfadnet.app.data.model.Availability
 import com.xirfadnet.app.data.model.ContactInfo
 import com.xirfadnet.app.data.model.DocKind
@@ -22,7 +23,6 @@ import com.xirfadnet.app.data.storage.UploadRepository
 import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
@@ -114,12 +114,14 @@ class ApplicationsRepository @Inject constructor(private val supabase: SupabaseC
 
 /** An employer's jobs, applicants and reviews (MyJobs.tsx, JobForm.tsx, Applicants.tsx). */
 @Singleton
-class EmployerJobsRepository @Inject constructor(private val supabase: SupabaseClient) {
+class EmployerJobsRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen) {
     suspend fun mine(employerId: String): AppResult<List<MyJob>> = runCatchingApp(::mapError) {
-        supabase.from("jobs").select(Columns.raw("*, applications(status)")) {
+        val rows = supabase.from("jobs").select(Columns.raw("*, applications(status)")) {
             filter { eq("employer_id", employerId) }
             order("created_at", Order.DESCENDING)
-        }.decodeList<MyJob>()
+        }
+        seen.jobs.add(rows.decodeList<Job>())
+        rows.decodeList<MyJob>()
     }
 
     /** Only the owner's job: another employer's id gives null, like the website. */
@@ -179,7 +181,7 @@ class EmployerJobsRepository @Inject constructor(private val supabase: SupabaseC
             val phones = async {
                 supabase.from("profiles").select(Columns.list("id", "phone", "whatsapp")) { filter { isIn("id", ids) } }.decodeList<PhoneRow>()
             }
-            val wm = workers.await().associateBy { it.id }
+            val wm = workers.await().also(seen.workers::add).associateBy { it.id }
             val pm = phones.await().associateBy { it.id }
             list.map { a -> Applicant(a, wm[a.workerId], pm[a.workerId]?.let { ContactInfo(it.phone, it.whatsapp) }) }
         }
@@ -189,7 +191,10 @@ class EmployerJobsRepository @Inject constructor(private val supabase: SupabaseC
     suspend fun markViewed(applicationIds: List<String>): AppResult<Unit> = runCatchingApp(::mapError) {
         if (applicationIds.isEmpty()) return@runCatchingApp
         supabase.from("applications").update(buildJsonObject { put("status", ApplicationStatus.Viewed.serialName()) }) {
-            filter { isIn("id", applicationIds) }
+            filter {
+                isIn("id", applicationIds)
+                eq("status", ApplicationStatus.Sent.serialName()) // not one that was answered meanwhile
+            }
         }
     }
 
@@ -224,14 +229,15 @@ class EmployerJobsRepository @Inject constructor(private val supabase: SupabaseC
             order("created_at", Order.DESCENDING)
         }.decodeList<FavouriteId>().map { it.workerId }
         if (ids.isEmpty()) return@runCatchingApp emptyList()
-        val byId = supabase.from("worker_directory").select { filter { isIn("id", ids) } }.decodeList<WorkerSummary>().associateBy { it.id }
+        val byId = supabase.from("worker_directory").select { filter { isIn("id", ids) } }.decodeList<WorkerSummary>()
+            .also(seen.workers::add).associateBy { it.id }
         ids.mapNotNull { byId[it] }
     }
 }
 
 /** Worker dashboard calls (Dashboard.tsx). */
 @Singleton
-class DashboardRepository @Inject constructor(private val supabase: SupabaseClient) {
+class DashboardRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen) {
     suspend fun suggestedJobs(tradeId: Int): AppResult<List<Job>> = runCatchingApp(::mapError) {
         supabase.from("jobs").select(Columns.raw(Selects.JOB)) {
             filter {
@@ -241,25 +247,13 @@ class DashboardRepository @Inject constructor(private val supabase: SupabaseClie
             }
             order("created_at", Order.DESCENDING)
             limit(SUGGESTED_LIMIT)
-        }.decodeList<Job>()
-    }
-
-    /** Latest applications with their job title, ordered by last change. */
-    suspend fun recentApplications(workerId: String): AppResult<List<MyApplication>> = runCatchingApp(::mapError) {
-        supabase.from("applications").select(Columns.raw("id, status, created_at, updated_at, job:jobs(id, employer_id, title)")) {
-            filter { eq("worker_id", workerId) }
-            order("updated_at", Order.DESCENDING)
-        }.decodeList<MyApplication>()
+        }.decodeList<Job>().also(seen.jobs::add)
     }
 
     suspend fun setAvailability(workerId: String, availability: Availability): AppResult<Unit> = runCatchingApp(::mapError) {
         supabase.from("worker_profiles").update(buildJsonObject { put("availability", availability.serialName()) }) {
             filter { eq("id", workerId) }
         }
-    }
-
-    suspend fun unreadMessages(): AppResult<Long> = runCatchingApp(::mapError) {
-        supabase.postgrest.rpc("unread_message_count").decodeAs<Long>()
     }
 
     private companion object {

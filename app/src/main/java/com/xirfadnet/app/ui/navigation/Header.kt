@@ -46,6 +46,7 @@ import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.XnLogo
 import com.xirfadnet.app.ui.components.XnMenu
 import com.xirfadnet.app.ui.components.XnMenuItem
+import com.xirfadnet.app.ui.components.label
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
 
@@ -136,7 +137,7 @@ private fun Bell(unread: Long, onClick: () -> Unit) {
     val label = stringResource(R.string.nav_notifications)
     Box {
         XnIconButton(Lucide.Bell, if (unread > 0) "$label (${badgeText(unread)})" else label, onClick, iconSize = 18.dp)
-        if (unread > 0) CountBadge(badgeText(unread), Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 1.dp))
+        if (unread > 0) CountBadge(badgeText(unread), Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp))
     }
 }
 
@@ -161,7 +162,7 @@ private fun AccountMenu(profile: Profile?, onSignOut: () -> Unit, nav: Navigator
                     profile?.fullName.orEmpty().ifBlank { stringResource(R.string.common_myAccount) },
                     style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                profile?.let { Text(stringResource(roleLabel(it.role)), style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText) }
+                profile?.let { Text(stringResource(it.role.label), style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText) }
             }
             Hairline(Modifier.padding(vertical = 4.dp))
             entries(profile).forEach { e ->
@@ -185,12 +186,6 @@ private fun AccountMenu(profile: Profile?, onSignOut: () -> Unit, nav: Navigator
             )
         }
     }
-}
-
-private fun roleLabel(role: Role): Int = when (role) {
-    Role.Worker -> R.string.roles_worker
-    Role.Employer -> R.string.roles_employer
-    Role.Admin -> R.string.roles_admin
 }
 
 private fun entries(profile: Profile?): List<Entry> = buildList {

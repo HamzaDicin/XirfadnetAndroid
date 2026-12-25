@@ -1,40 +1,24 @@
 package com.xirfadnet.app.ui.work
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,415 +28,287 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.UiText
-import com.xirfadnet.app.core.ui.toLoadable
-import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.ui.ShowToasts
+import com.xirfadnet.app.core.ui.asString
 import com.xirfadnet.app.data.model.Applicant
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.JobStatus
-import com.xirfadnet.app.data.model.PayType
 import com.xirfadnet.app.data.reference.ReferenceData
-import com.xirfadnet.app.data.reference.ReferenceRepository
-import com.xirfadnet.app.data.work.EmployerJobsRepository
 import com.xirfadnet.app.ui.components.ApplicationStatusBadge
 import com.xirfadnet.app.ui.components.Avatar
-import com.xirfadnet.app.ui.components.CardSkeletons
+import com.xirfadnet.app.ui.components.BackButton
+import com.xirfadnet.app.ui.components.BadgeRow
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.ConfirmDialog
+import com.xirfadnet.app.ui.components.DialogButtons
 import com.xirfadnet.app.ui.components.EmptyState
-import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.ErrorBanner
+import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.JobStatusBadge
-import com.xirfadnet.app.ui.components.LoadingButton
+import com.xirfadnet.app.ui.components.LoadedRows
+import com.xirfadnet.app.ui.components.PageGutter
+import com.xirfadnet.app.ui.components.Part
 import com.xirfadnet.app.ui.components.RatingStars
+import com.xirfadnet.app.ui.components.ScrollPage
+import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.StarInput
+import com.xirfadnet.app.ui.components.TimeText
 import com.xirfadnet.app.ui.components.VerifiedIcon
-import com.xirfadnet.app.ui.components.XnCard
+import com.xirfadnet.app.ui.components.XnButton
+import com.xirfadnet.app.ui.components.XnSheet
 import com.xirfadnet.app.ui.components.currentLanguage
-import com.xirfadnet.app.ui.components.money
+import com.xirfadnet.app.ui.components.dotted
+import com.xirfadnet.app.ui.components.gutter
+import com.xirfadnet.app.ui.components.payInLine
 import com.xirfadnet.app.ui.components.whatsappLink
-import com.xirfadnet.app.ui.messages.MessageButton
 import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.rememberStartChat
-import com.xirfadnet.app.ui.navigation.ApplicantsRoute
+import com.xirfadnet.app.ui.navigation.Navigator
+import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
+import com.xirfadnet.app.ui.navigation.WorkersRoute
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
-data class ApplicantsState(
-    val job: Loadable<Job?> = Loadable.Loading,
-    val applicants: Loadable<List<Applicant>> = Loadable.Loading,
-    /** worker id → rating already given for this job. */
-    val ratings: Map<String, Int> = emptyMap(),
-    val busy: Boolean = false,
-    val refreshing: Boolean = false,
-) {
-    val accepted: List<Applicant>
-        get() = (applicants as? Loadable.Ready)?.value.orEmpty().filter { it.application.status == ApplicationStatus.Accepted }
-}
+private const val BEST = 5
+private const val COMMENT_MAX = 1000
 
-@HiltViewModel
-class ApplicantsViewModel @Inject constructor(
-    handle: SavedStateHandle,
-    auth: AuthRepository,
-    private val repository: EmployerJobsRepository,
-    reference: ReferenceRepository,
-) : SignedInViewModel(auth) {
-    val jobId: String = handle.toRoute<ApplicantsRoute>().jobId
-    private val _state = MutableStateFlow(ApplicantsState())
-    val state: StateFlow<ApplicantsState> = _state.asStateFlow()
-    val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
-
-    init {
-        load()
-    }
-
-    fun load(pull: Boolean = false) {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(refreshing = pull, job = if (pull) _state.value.job else Loadable.Loading)
-            val job = repository.own(jobId, user().userId).toLoadable()
-            _state.value = _state.value.copy(job = job)
-            if (job is Loadable.Ready && job.value != null) loadApplicants(markViewed = true)
-            _state.value = _state.value.copy(refreshing = false)
-        }
-    }
-
-    private suspend fun loadApplicants(markViewed: Boolean = false) {
-        val list = repository.applicants(jobId).toLoadable()
-        val ratings = (repository.ratings(jobId) as? AppResult.Success)?.value ?: _state.value.ratings
-        _state.value = _state.value.copy(applicants = list, ratings = ratings)
-        // Opening the list marks new applications as "viewed" (the worker is notified), as Applicants.tsx.
-        val fresh = (list as? Loadable.Ready)?.value.orEmpty().filter { it.application.status == ApplicationStatus.Sent }.map { it.application.id }
-        if (markViewed && fresh.isNotEmpty() && repository.markViewed(fresh) is AppResult.Success) loadApplicants()
-    }
-
-    fun setStatus(applicant: Applicant, status: ApplicationStatus) {
-        viewModelScope.launch {
-            when (val r = repository.setApplicationStatus(applicant.application.id, status)) {
-                is AppResult.Success -> {
-                    show(UiText.Res(if (status == ApplicationStatus.Accepted) R.string.applicants_accepted else R.string.applicants_rejected))
-                    loadApplicants()
-                }
-                is AppResult.Failure -> show(r.error.message)
-            }
-        }
-    }
-
-    fun complete(onDone: () -> Unit) {
-        viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true)
-            val r = repository.setStatus(jobId, JobStatus.Completed)
-            _state.value = _state.value.copy(busy = false)
-            onDone()
-            when (r) {
-                is AppResult.Success -> {
-                    show(UiText.Res(R.string.applicants_completedToast))
-                    _state.value = _state.value.copy(job = repository.own(jobId, user().userId).toLoadable())
-                }
-                is AppResult.Failure -> show(r.error.message)
-            }
-        }
-    }
-
-    fun review(workerId: String, rating: Int, comment: String, onDone: () -> Unit) {
-        if (_state.value.busy) return
-        viewModelScope.launch {
-            _state.value = _state.value.copy(busy = true)
-            val r = repository.review(jobId, workerId, user().userId, rating, comment)
-            _state.value = _state.value.copy(busy = false)
-            when (r) {
-                is AppResult.Success -> {
-                    show(UiText.Res(R.string.reviews_thanks))
-                    onDone()
-                    loadApplicants()
-                }
-                is AppResult.Failure -> show(r.error.message)
-            }
-        }
-    }
-
-    private companion object {
-        const val STOP_MS = 5_000L
-    }
-}
-
-data class ApplicantsActions(
-    val worker: (String) -> Unit,
-    val findWorkers: (tradeId: Int?) -> Unit,
-    val message: (String) -> Unit,
-    /** Opens a conversation by id. */
-    val chat: (String) -> Unit,
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** Who has applied for a job: accept or reject, write to them, and rate them when the work is done (Applicants.tsx). */
 @Composable
-fun ApplicantsScreen(actions: ApplicantsActions, viewModel: ApplicantsViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+fun ApplicantsScreen(nav: Navigator, viewModel: ApplicantsViewModel = hiltViewModel()) {
+    val job by viewModel.job.collectAsStateWithLifecycle()
+    val applicants by viewModel.applicants.collectAsStateWithLifecycle()
+    val ratings by viewModel.ratings.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    var confirmComplete by rememberSaveable { mutableStateOf(false) }
-    var reviewFor by remember { mutableStateOf<Applicant?>(null) }
-    LaunchedEffect(viewModel) { viewModel.messages.collect { actions.message(it.resolve(context)) } }
-    val startChat = rememberStartChat(actions.chat, actions.message)
-    PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-            when (val j = state.job) {
-                Loadable.Loading -> item {
-                    SkeletonBox(Modifier.fillMaxWidth().height(96.dp))
-                    Spacer(Modifier.height(12.dp))
-                    CardSkeletons()
-                }
-                is Loadable.Failed -> item { ErrorState({ viewModel.load() }, error = j.error) }
-                is Loadable.Ready -> {
-                    val job = j.value
-                    if (job == null) {
-                        item { EmptyState(stringResource(R.string.jobs_notFound)) }
-                    } else {
-                        item { JobHeader(job, ref, state.accepted.isNotEmpty()) { confirmComplete = true } }
-                        applicantItems(job, state, ref, actions, viewModel, startChat) { reviewFor = it }
-                    }
-                }
-            }
+    val chat = rememberStartChat(nav)
+    ShowToasts(viewModel.messages, nav::say)
+    if (job.error?.kind == ErrorKind.NotFound) {
+        ScrollPage(job.loading, viewModel::refresh) {
+            BackButton(nav::back, Modifier.gutter().padding(bottom = 20.dp))
+            EmptyState(stringResource(R.string.jobs_notFound), Modifier.gutter())
         }
+        return
     }
-    if (confirmComplete) {
-        ConfirmDialog(
-            title = stringResource(R.string.applicants_completeTitle),
-            text = stringResource(R.string.applicants_completeText),
-            confirmLabel = stringResource(R.string.common_confirm),
-            onConfirm = { viewModel.complete { confirmComplete = false } },
-            onDismiss = { confirmComplete = false },
-            busy = state.busy,
-        )
-    }
-    reviewFor?.let { a ->
-        ReviewDialog(
-            name = a.worker?.fullName.orEmpty(),
-            busy = state.busy,
-            onSubmit = { rating, comment -> viewModel.review(a.application.workerId, rating, comment) { reviewFor = null } },
-            onDismiss = { reviewFor = null },
-        )
-    }
-}
-
-private fun androidx.compose.foundation.lazy.LazyListScope.applicantItems(
-    job: Job,
-    state: ApplicantsState,
-    ref: ReferenceData,
-    actions: ApplicantsActions,
-    viewModel: ApplicantsViewModel,
-    startChat: StartChat,
-    onRate: (Applicant) -> Unit,
-) {
-    val list = state.applicants
-    item {
-        val n = (list as? Loadable.Ready)?.value?.size ?: 0
-        Text(pluralStringResource(R.plurals.applicants_title, n, n), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() })
-    }
-    when (list) {
-        Loadable.Loading -> item { CardSkeletons() }
-        is Loadable.Failed -> item { ErrorState({ viewModel.load() }, error = list.error) }
-        is Loadable.Ready -> if (list.value.isEmpty()) {
-            item {
-                EmptyState(
-                    stringResource(R.string.applicants_empty),
-                    icon = Lucide.Users,
-                    description = stringResource(R.string.applicants_emptyText),
-                    action = { OutlinedButton(onClick = { actions.findWorkers(job.tradeId) }) { Text(stringResource(R.string.applicants_findWorkers)) } },
-                )
-            }
-        } else {
-            items(list.value, key = { it.application.id }) { a ->
-                ApplicantCard(
-                    a,
-                    job,
-                    state.ratings[a.application.workerId],
-                    ref,
-                    actions,
-                    onStatus = { viewModel.setStatus(a, it) },
-                    onRate = { onRate(a) },
-                    onChat = if (startChat.busy) null else ({ startChat.start(a.application.workerId, job.id) }),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun JobHeader(job: Job, ref: ReferenceData, canComplete: Boolean, onComplete: () -> Unit) {
-    val lang = currentLanguage()
-    val extra = siteColors
-    XnCard(padding = 20.dp) {
-        JobStatusBadge(job.status)
-        Text(
-            job.title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(top = 8.dp).semantics { heading() },
-        )
-        Text(
-            listOf(
-                ref.locationName(job.locationId, lang),
-                money(job.payAmount, lang, perDay = job.payType == PayType.Daily),
-                pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded, job.workersNeeded),
-            ).filter { it.isNotBlank() }.joinToString(" · "),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (job.status != JobStatus.Completed && canComplete) {
-            Button(
-                onClick = onComplete,
-                colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.padding(top = 12.dp).height(48.dp),
-            ) {
-                Icon(Lucide.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.applicants_markCompleted), modifier = Modifier.padding(start = 6.dp))
-            }
-        }
-        if (job.status == JobStatus.Completed) {
-            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(top = 12.dp)) {
-                Text(stringResource(R.string.applicants_reviewPrompt), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ApplicantCard(
-    a: Applicant,
-    job: Job,
-    rating: Int?,
-    ref: ReferenceData,
-    actions: ApplicantsActions,
-    onStatus: (ApplicationStatus) -> Unit,
-    onRate: () -> Unit,
-    onChat: (() -> Unit)?,
-) {
-    val lang = currentLanguage()
-    val context = LocalContext.current
-    val extra = siteColors
-    val w = a.worker
-    val status = a.application.status
-    val completed = job.status == JobStatus.Completed
-    val name = w?.fullName ?: stringResource(R.string.common_someone)
-    XnCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Avatar(w?.avatarUrl, name, 48.dp, Modifier.clickable { actions.worker(a.application.workerId) })
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.clickable { actions.worker(a.application.workerId) })
-                    if (w?.isVerified == true) VerifiedIcon(Modifier.align(Alignment.CenterVertically))
-                    ApplicationStatusBadge(status)
-                }
-                if (w != null) {
-                    Text(
-                        ref.tradeName(w.mainTradeId, lang) + " · " + pluralStringResource(R.plurals.workers_yearsExp, w.yearsExperience, w.yearsExperience),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    RatingStars(w.avgRating, lang, count = w.reviewCount)
-                }
-                if (a.application.message.isNotBlank()) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        Text(a.application.message, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(12.dp))
-                    }
-                }
-                Text(Formatters.timeAgo(a.application.createdAt, lang), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            }
-        }
-        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (status != ApplicationStatus.Accepted && !completed) {
-                Button(
-                    onClick = { onStatus(ApplicationStatus.Accepted) },
-                    colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Icon(Lucide.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.applicants_accept), modifier = Modifier.padding(start = 4.dp))
-                }
-            }
-            if (status != ApplicationStatus.Rejected && !completed) {
-                OutlinedButton(onClick = { onStatus(ApplicationStatus.Rejected) }) {
-                    Icon(Lucide.Close, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text(stringResource(R.string.applicants_reject), modifier = Modifier.padding(start = 4.dp))
-                }
-            }
-            MessageButton(stringResource(R.string.workers_message), enabled = onChat != null, onClick = { onChat?.invoke() })
-            val wa = a.contact?.whatsapp?.takeIf(String::isNotBlank) ?: a.contact?.phone?.takeIf(String::isNotBlank)
-            if (wa != null) {
-                OutlinedButton(onClick = { Intents.open(context, whatsappLink(wa).toUri()) }) { Text(stringResource(R.string.app_whatsapp)) }
-            }
-            if (completed && status == ApplicationStatus.Accepted) {
-                if (rating != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(48.dp)) {
-                        Icon(Lucide.StarFilled, contentDescription = null, tint = extra.accent, modifier = Modifier.size(16.dp))
-                        Text(stringResource(R.string.applicants_reviewed, rating), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-                    }
-                } else {
-                    Button(onClick = onRate, colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent)) {
-                        Icon(Lucide.Star, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Text(stringResource(R.string.applicants_rate), modifier = Modifier.padding(start = 4.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReviewDialog(name: String, busy: Boolean, onSubmit: (Int, String) -> Unit, onDismiss: () -> Unit) {
-    var rating by rememberSaveable { mutableIntStateOf(DEFAULT_RATING) }
-    var comment by rememberSaveable { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.reviews_leaveTitle, name)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.reviews_leaveDesc), style = MaterialTheme.typography.bodyMedium)
-                StarInput(rating, { rating = it })
-                OutlinedTextField(
-                    value = comment,
-                    onValueChange = { comment = it.take(COMMENT_MAX) },
-                    label = { Text(stringResource(R.string.reviews_comment)) },
-                    placeholder = { Text(stringResource(R.string.reviews_placeholder)) },
-                    minLines = 3,
-                    modifier = Modifier.fillMaxWidth(),
+    var rated by rememberSaveable { mutableStateOf<String?>(null) }
+    LoadedRows(
+        applicants, { it.application.id }, viewModel::refresh,
+        loading = job.loading || applicants.loading,
+        empty = {
+            EmptyState(stringResource(R.string.applicants_empty), icon = Lucide.Users, description = stringResource(R.string.applicants_emptyText)) {
+                XnButton(
+                    stringResource(R.string.applicants_findWorkers), { nav.open(WorkersRoute(trade = job.value?.tradeId)) }, kind = ButtonKind.Outline,
                 )
             }
         },
-        confirmButton = { LoadingButton(stringResource(R.string.reviews_submit), onClick = { onSubmit(rating, comment) }, loading = busy, accent = true) },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.common_cancel)) } },
-    )
+        header = {
+            item("job") {
+                Column(Modifier.gutter().padding(bottom = 40.dp)) {
+                    BackButton(nav::back, Modifier.padding(bottom = 20.dp), stringResource(R.string.myJobs_title))
+                    Part(job, viewModel::refresh, { JobSkeleton() }) { value ->
+                        val someoneAccepted = applicants.value.orEmpty().any { it.application.status == ApplicationStatus.Accepted }
+                        JobHead(value, ref, someoneAccepted, viewModel::complete)
+                    }
+                }
+            }
+            item("applicants") {
+                val count = applicants.value.orEmpty().size
+                SectionTitle(
+                    pluralStringResource(R.plurals.applicants_title, count, count), Modifier.gutter().padding(bottom = 12.dp),
+                    MaterialTheme.typography.titleLarge,
+                )
+            }
+        },
+    ) { applicant ->
+        ApplicantRow(applicant, ref, nav) {
+            Answers(applicant, job.value?.status, viewModel::setStatus)
+            Contact(applicant, chat, viewModel.jobId)
+            if (job.value?.status == JobStatus.Completed && applicant.application.status == ApplicationStatus.Accepted) {
+                Rating(ratings, { rated = applicant.application.workerId }, applicant.application.workerId)
+            }
+        }
+    }
+    rated?.let { workerId ->
+        if (ratings.value?.containsKey(workerId) == true) {
+            LaunchedEffect(workerId) { rated = null } // it has arrived
+        } else {
+            val name = applicants.value.orEmpty().firstOrNull { it.application.workerId == workerId }?.worker?.fullName.orEmpty()
+            ReviewSheet(name, viewModel, workerId) { rated = null }
+        }
+    }
 }
 
-private const val DEFAULT_RATING = 5
-private const val COMMENT_MAX = 1000
+@Composable
+private fun JobSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SkeletonBox(Modifier.size(width = 72.dp, height = 24.dp))
+        SkeletonBox(Modifier.fillMaxWidth(fraction = 0.66f).height(36.dp))
+        SkeletonBox(Modifier.fillMaxWidth(fraction = 0.5f).height(20.dp))
+    }
+}
+
+@Composable
+private fun JobHead(job: Job, ref: ReferenceData, someoneAccepted: Boolean, onComplete: () -> Unit) {
+    val lang = currentLanguage()
+    var asking by rememberSaveable { mutableStateOf(false) }
+    JobStatusBadge(job.status)
+    Text(job.title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+    Text(
+        dotted(
+            ref.locationName(job.locationId, lang), payInLine(job.payAmount, job.payType, lang),
+            pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded, job.workersNeeded),
+        ),
+        style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText, modifier = Modifier.padding(top = 8.dp),
+    )
+    if (job.status == JobStatus.Completed) {
+        Text(
+            stringResource(R.string.applicants_reviewPrompt), style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 16.dp).fillMaxWidth().background(siteColors.secondary, MaterialTheme.shapes.medium).padding(12.dp),
+        )
+    } else if (someoneAccepted) {
+        XnButton(stringResource(R.string.applicants_markCompleted), { asking = true }, Modifier.padding(top = 16.dp).fillMaxWidth(), icon = Lucide.CheckCircle)
+    }
+    if (asking) {
+        ConfirmDialog(
+            stringResource(R.string.applicants_completeTitle), stringResource(R.string.applicants_completeText), stringResource(R.string.common_confirm),
+            onConfirm = {
+                asking = false
+                onComplete()
+            },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+@Composable
+private fun ApplicantRow(applicant: Applicant, ref: ReferenceData, nav: Navigator, actions: @Composable FlowRowScope.() -> Unit) {
+    val lang = currentLanguage()
+    val worker = applicant.worker
+    val application = applicant.application
+    val name = worker?.fullName ?: stringResource(R.string.common_someone)
+    Column(
+        Modifier.fillMaxWidth().clickable { nav.open(WorkerDetailRoute(application.workerId)) }.padding(horizontal = PageGutter, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Avatar(worker?.avatarUrl, name, 48.dp)
+            Column(Modifier.weight(1f)) {
+                BadgeRow {
+                    Text(name, style = MaterialTheme.typography.titleSmall)
+                    if (worker?.isVerified == true) VerifiedIcon()
+                    ApplicationStatusBadge(application.status)
+                }
+                if (worker != null) {
+                    Text(
+                        dotted(
+                            ref.tradeName(worker.mainTradeId, lang),
+                            pluralStringResource(R.plurals.workers_yearsExp, worker.yearsExperience, worker.yearsExperience),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
+                    )
+                    RatingStars(worker.avgRating, lang, count = worker.reviewCount)
+                }
+                if (application.message.isNotBlank()) {
+                    Text(
+                        application.message, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
+                            .background(siteColors.muted.copy(alpha = MESSAGE_ALPHA), MaterialTheme.shapes.large).padding(12.dp),
+                    )
+                }
+                TimeText(Formatters.timeAgo(application.createdAt, lang), Modifier.padding(top = 4.dp))
+            }
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically, content = actions,
+        )
+    }
+}
+
+private const val MESSAGE_ALPHA = 0.6f
+
+/** Accept and reject, as long as the work is not done. The answer can be changed. */
+@Composable
+private fun Answers(applicant: Applicant, job: JobStatus?, onAnswer: (Applicant, ApplicationStatus) -> Unit) {
+    if (job == null || job == JobStatus.Completed) return
+    if (applicant.application.status != ApplicationStatus.Accepted) {
+        XnButton(
+            stringResource(R.string.applicants_accept), { onAnswer(applicant, ApplicationStatus.Accepted) }, size = ButtonSize.Small, icon = Lucide.Check,
+        )
+    }
+    if (applicant.application.status != ApplicationStatus.Rejected) {
+        XnButton(
+            stringResource(R.string.applicants_reject), { onAnswer(applicant, ApplicationStatus.Rejected) },
+            kind = ButtonKind.Outline, size = ButtonSize.Small, icon = Lucide.Close,
+        )
+    }
+}
+
+@Composable
+private fun Contact(applicant: Applicant, chat: StartChat, jobId: String) {
+    val context = LocalContext.current
+    val workerId = applicant.application.workerId
+    XnButton(
+        stringResource(R.string.workers_message), { chat.start(workerId, jobId) }, kind = ButtonKind.Outline, size = ButtonSize.Small,
+        icon = Lucide.MessageCircle, loading = chat.opens(workerId, jobId), enabled = !chat.busy,
+    )
+    listOf(applicant.contact?.whatsapp, applicant.contact?.phone).firstOrNull { !it.isNullOrBlank() }?.let { number ->
+        XnButton(
+            stringResource(R.string.app_whatsapp), { Intents.open(context, whatsappLink(number).toUri()) }, kind = ButtonKind.Outline, size = ButtonSize.Small,
+        )
+    }
+}
+
+/** The rating that was given, or the button to give one. Nothing as long as that is not known. */
+@Composable
+private fun Rating(ratings: Loaded<Map<String, Int>>, onRate: () -> Unit, workerId: String) {
+    val known = ratings.value ?: return
+    val given = known[workerId]
+    if (given == null) {
+        XnButton(stringResource(R.string.applicants_rate), onRate, kind = ButtonKind.Accent, size = ButtonSize.Small, icon = Lucide.Star)
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(Lucide.StarFilled, contentDescription = null, tint = siteColors.accent, modifier = Modifier.size(16.dp))
+        Text(
+            stringResource(R.string.applicants_reviewed, Formatters.number(given, currentLanguage())),
+            style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
+        )
+    }
+}
+
+/** Stars and a few words about a worker. It stays open until the server has them, so that nothing written is lost. */
+@Composable
+private fun ReviewSheet(name: String, viewModel: ApplicantsViewModel, workerId: String, onDismiss: () -> Unit) {
+    val sending by viewModel.reviewing.collectAsStateWithLifecycle()
+    var rating by rememberSaveable(workerId) { mutableIntStateOf(BEST) }
+    var comment by rememberSaveable(workerId) { mutableStateOf("") }
+    XnSheet(
+        stringResource(R.string.reviews_leaveTitle, name), onDismiss, description = stringResource(R.string.reviews_leaveDesc), busy = sending.busy,
+        footer = { close ->
+            DialogButtons(
+                stringResource(R.string.reviews_submit), { viewModel.review(workerId, rating, comment) }, close,
+                kind = ButtonKind.Accent, busy = sending.busy,
+            )
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            StarInput(rating, { rating = it })
+            FormField(
+                comment, { comment = it.take(COMMENT_MAX) }, R.string.reviews_comment,
+                placeholder = stringResource(R.string.reviews_placeholder), singleLine = false,
+            )
+            sending.error?.let { ErrorBanner(it.message.asString()) }
+        }
+    }
+}

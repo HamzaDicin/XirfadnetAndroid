@@ -1,19 +1,10 @@
 package com.xirfadnet.app.ui.messages
 
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,9 +14,7 @@ import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.messaging.MessagingRepository
 import com.xirfadnet.app.ui.navigation.ChatRoute
 import com.xirfadnet.app.ui.navigation.Navigator
-import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -33,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /** What starting a chat gives: the conversation to open, or the reason it was refused. */
 sealed interface StartChatResult {
@@ -43,57 +33,51 @@ sealed interface StartChatResult {
 /** get_or_create_conversation(p_other, p_job), shared by job detail, worker detail, my applications and applicants. */
 @HiltViewModel
 class StartChatViewModel @Inject constructor(private val messaging: MessagingRepository) : ViewModel() {
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    private val _opening = MutableStateFlow<ChatWith?>(null)
+
+    /** The conversation that is being opened. */
+    val opening: StateFlow<ChatWith?> = _opening.asStateFlow()
     private val _results = MutableSharedFlow<StartChatResult>(extraBufferCapacity = 1)
     val results: SharedFlow<StartChatResult> = _results.asSharedFlow()
 
     fun start(otherUserId: String, jobId: String?) {
-        if (_busy.value) return
-        _busy.value = true
+        if (_opening.value != null) return
+        _opening.value = ChatWith(otherUserId, jobId)
         viewModelScope.launch {
             val result = when (val r = messaging.open(otherUserId, jobId)) {
                 is AppResult.Success -> StartChatResult.Opened(r.value)
                 is AppResult.Failure -> StartChatResult.Refused(r.error.message)
             }
-            _busy.value = false
+            _opening.value = null
             _results.emit(result)
         }
     }
 }
 
+/** Somebody to write to, about a job or not. */
+data class ChatWith(val userId: String, val jobId: String?)
+
 /** Handle given to screens: [start] opens the chat through the navigation callbacks. */
 @Stable
-class StartChat(val busy: Boolean, val start: (otherUserId: String, jobId: String?) -> Unit)
+class StartChat(private val opening: ChatWith?, val start: (otherUserId: String, jobId: String?) -> Unit) {
+    val busy: Boolean get() = opening != null
+
+    /** Whether it is this conversation that is being opened: in a list only its button turns. */
+    fun opens(otherUserId: String, jobId: String?) = opening == ChatWith(otherUserId, jobId)
+}
 
 @Composable
-fun rememberStartChat(onOpen: (String) -> Unit, onMessage: (String) -> Unit): StartChat {
+fun rememberStartChat(nav: Navigator): StartChat {
     val viewModel: StartChatViewModel = hiltViewModel(key = "start-chat")
-    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val opening by viewModel.opening.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(viewModel) {
         viewModel.results.collect {
             when (it) {
-                is StartChatResult.Opened -> onOpen(it.conversationId)
-                is StartChatResult.Refused -> onMessage(it.text.resolve(context))
+                is StartChatResult.Opened -> nav.open(ChatRoute(it.conversationId))
+                is StartChatResult.Refused -> nav.say(it.text.resolve(context))
             }
         }
     }
-    return StartChat(busy, viewModel::start)
+    return StartChat(opening, viewModel::start)
 }
-
-@Composable
-fun rememberStartChat(nav: Navigator): StartChat = rememberStartChat({ nav.open(ChatRoute(it)) }, nav::say)
-
-/** Outlined "Message" button with the chat icon. */
-@Composable
-fun MessageButton(label: String, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.heightIn(min = 48.dp)) {
-        Icon(Lucide.MessageCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(label, modifier = Modifier.padding(start = 6.dp))
-    }
-}
-
-/** Label for the employer contact buttons. */
-@Composable
-fun messageEmployerLabel(): String = stringResource(com.xirfadnet.app.R.string.jobs_messageEmployer)

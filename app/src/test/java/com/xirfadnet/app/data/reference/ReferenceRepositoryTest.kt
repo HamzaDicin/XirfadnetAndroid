@@ -19,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Trades, places and site settings: every page needs them, so they must arrive soon and stay on the phone. */
@@ -59,6 +60,20 @@ class ReferenceRepositoryTest {
         assertEquals("Balbala", reference.locations.first { it.isNotEmpty() }.single().nameFr)
         broken = false
         assertEquals("Maçon", reference.trades.first { it.isNotEmpty() }.single().nameFr)
+    }
+
+    @Test fun `lists that have just been loaded are not asked for again`() = runTest(timeout = 10.seconds) {
+        var asked = 0
+        val reference = repository { name ->
+            asked++
+            table(name)
+        }
+        reference.keepCurrent()
+        reference.keepCurrent()
+        assertEquals(3, asked)
+        reference.now = { System.currentTimeMillis() + 11.minutes.inWholeMilliseconds }
+        reference.keepCurrent()
+        assertEquals("after ten minutes they are", 6, asked)
     }
 
     @Test fun `without a network the last lists stay`() = runTest(timeout = 10.seconds) {

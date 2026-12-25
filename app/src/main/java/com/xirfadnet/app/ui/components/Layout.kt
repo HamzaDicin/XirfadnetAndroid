@@ -41,15 +41,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import androidx.compose.ui.unit.sp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.TabularFigures
@@ -84,11 +89,18 @@ fun PageHeader(title: String, modifier: Modifier = Modifier, description: String
     }
 }
 
+/** Lets a button without an edge reach [by] past the [side] of its place, so that its text is in line with what is around it. */
+fun Modifier.outdent(side: Alignment.Horizontal, by: Dp = 12.dp): Modifier = layout { measurable, constraints ->
+    val more = by.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = more))
+    layout((placeable.width - more).coerceAtLeast(0), placeable.height) { placeable.placeRelative(if (side == Alignment.Start) -more else 0, 0) }
+}
+
 /** The quiet "back" link above a detail page. */
 @Composable
 fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, text: String = stringResource(R.string.common_back)) {
     XnButton(
-        text, onClick, modifier.offset(x = (-12).dp),
+        text, onClick, modifier.outdent(Alignment.Start),
         kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = Lucide.ArrowLeft, contentColor = siteColors.mutedText,
     )
 }
@@ -122,6 +134,17 @@ fun <T> RowList(items: List<T>, modifier: Modifier = Modifier, lineInset: Dp = P
     }
 }
 
+/** Rows inside a card, with hairlines only between them. */
+@Composable
+fun <T> DividedRows(items: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        items.forEachIndexed { i, item ->
+            if (i > 0) Hairline()
+            row(item)
+        }
+    }
+}
+
 /** Label over value, two by two with hairlines between them: the facts about a job or a tender. */
 @Composable
 fun FactList(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) {
@@ -147,9 +170,9 @@ fun FactList(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) {
 /** One figure of a [StatPanel]. */
 data class Stat(val label: String, val value: String?, val icon: ImageVector? = null, val sub: String? = null, val onClick: (() -> Unit)? = null)
 
-/** Figures two by two in one ruled panel (dashboards); a missing [Stat.value] shows a placeholder. */
+/** Figures two by two in one ruled panel; a missing [Stat.value] shows a placeholder. [compact] is for the dashboards. */
 @Composable
-fun StatPanel(stats: List<Stat>, modifier: Modifier = Modifier) {
+fun StatPanel(stats: List<Stat>, modifier: Modifier = Modifier, compact: Boolean = false) {
     val c = siteColors
     val shape = MaterialTheme.shapes.large
     Column(
@@ -158,17 +181,17 @@ fun StatPanel(stats: List<Stat>, modifier: Modifier = Modifier) {
     ) {
         stats.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                pair.forEach { StatCell(it, Modifier.weight(1f).fillMaxHeight()) }
+                pair.forEach { StatCell(it, compact, Modifier.weight(1f).fillMaxHeight()) }
             }
         }
     }
 }
 
 @Composable
-private fun StatCell(stat: Stat, modifier: Modifier) {
+private fun StatCell(stat: Stat, compact: Boolean, modifier: Modifier) {
     val c = siteColors
     val click = stat.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(20.dp)) {
+    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(if (compact) 16.dp else 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             stat.icon?.let { Icon(it, contentDescription = null, tint = c.mutedText, modifier = Modifier.height(16.dp)) }
             Text(stat.label, style = MaterialTheme.typography.bodyMedium, color = c.mutedText)
@@ -178,7 +201,9 @@ private fun StatCell(stat: Stat, modifier: Modifier) {
         } else {
             Text(
                 stat.value,
-                style = MaterialTheme.typography.headlineLarge.merge(TabularFigures).copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.headlineLarge.merge(TabularFigures)
+                    .copy(fontWeight = FontWeight.SemiBold)
+                    .let { if (compact) it.copy(fontSize = COMPACT_FIGURE, lineHeight = COMPACT_FIGURE) else it },
                 modifier = Modifier.padding(top = 6.dp),
             )
         }
@@ -187,6 +212,7 @@ private fun StatCell(stat: Stat, modifier: Modifier) {
 }
 
 private const val SKELETON_FIGURE = 0.4f
+private val COMPACT_FIGURE = 28.sp
 
 /** One tab of [UnderlineTabs]; [count] is shown in small muted figures after the name. */
 data class TabItem(val label: String, val count: Int? = null)
@@ -244,25 +270,41 @@ fun XnCard(
     }
 }
 
-/** A card with a title above its content. */
+/** A card with a title above its content; see [SectionHeader]. */
 @Composable
 fun TitledCard(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    note: String? = null,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = XnCard(modifier) {
-    SectionHeader(title, Modifier.padding(bottom = 20.dp), subtitle, action)
+    SectionHeader(title, Modifier.padding(bottom = 20.dp), subtitle, note, action)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
 }
 
-/** Card title with an optional action at its end. */
+/** Card title with a quiet [note] after it, a [subtitle] under it and an [action] at its end. */
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null, action: (@Composable () -> Unit)? = null) {
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    note: String? = null,
+    action: (@Composable () -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            val quiet = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(
+                color = siteColors.mutedText, letterSpacing = MaterialTheme.typography.titleMedium.letterSpacing,
+            )
+            Text(
+                buildAnnotatedString {
+                    append(title)
+                    if (note != null) withStyle(quiet) { append(" $note") }
+                },
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() },
+            )
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = Modifier.padding(top = 4.dp)) }
         }
         action?.invoke()

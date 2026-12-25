@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
+import com.xirfadnet.app.core.load.Loaded
 import com.xirfadnet.app.core.load.Pages
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.ui.asString
@@ -104,7 +105,7 @@ fun ScrollPage(
 }
 
 /** Padding of a page that starts with a [BackButton]. */
-val DetailPadding = PaddingValues(top = 16.dp, bottom = 40.dp)
+val DetailPadding = PaddingValues(top = 24.dp, bottom = 40.dp)
 
 /** Above content that is still shown although it could not be refreshed. */
 @Composable
@@ -161,19 +162,8 @@ fun <T : Any> PagedRows(
     PullToReload(pages.loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PagePadding) {
             header()
-            if (pages.items.isNotEmpty()) {
-                pages.error?.let { item("refresh failed") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
-                ruledItems(pages.items, key) { row(it) }
-                if (pages.loadingMore || pages.moreError != null) item("more") { NextRows(pages.moreError, onMore) }
-            } else {
-                item("nothing") {
-                    when {
-                        pages.loading -> RowSkeletons(count = 6)
-                        pages.error != null -> ErrorState(onRefresh, Modifier.gutter(), pages.error)
-                        else -> Box(Modifier.gutter()) { empty() }
-                    }
-                }
-            }
+            loadedItems(Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, row)
+            if (pages.items.isNotEmpty() && (pages.loadingMore || pages.moreError != null)) item("more") { NextRows(pages.moreError, onMore) }
             footer()
         }
     }
@@ -183,6 +173,64 @@ fun <T : Any> PagedRows(
             .distinctUntilChanged()
             .filter { it }
             .collect { if (pages.items.isNotEmpty() && pages.moreError == null) more() }
+    }
+}
+
+/**
+ * A list that comes in one piece. As long as it is not there, there are grey placeholders; rows that were loaded stay
+ * on the screen while they are refreshed and when that fails.
+ */
+@Composable
+fun <T : Any> LoadedRows(
+    rows: Loaded<List<T>>,
+    key: (T) -> Any,
+    onRefresh: () -> Unit,
+    empty: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    loading: Boolean = rows.loading,
+    padding: PaddingValues = PagePadding,
+    header: LazyListScope.() -> Unit = {},
+    row: @Composable (T) -> Unit,
+) {
+    PullToReload(loading, onRefresh, modifier) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            header()
+            loadedItems(rows, key, onRefresh, empty, row)
+        }
+    }
+}
+
+/** The rows of a list, or what is known instead of them. */
+private fun <T : Any> LazyListScope.loadedItems(
+    rows: Loaded<List<T>>,
+    key: (T) -> Any,
+    onRefresh: () -> Unit,
+    empty: @Composable () -> Unit,
+    row: @Composable (T) -> Unit,
+) {
+    val items = rows.value.orEmpty()
+    if (items.isEmpty()) {
+        item("nothing") {
+            when {
+                rows.loading && (rows.value == null || rows.error != null) -> RowSkeletons(count = 6)
+                rows.error != null -> ErrorState(onRefresh, Modifier.gutter(), rows.error)
+                else -> Box(Modifier.gutter()) { empty() }
+            }
+        }
+    } else {
+        rows.error?.let { item("refresh failed") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
+        ruledItems(items, key) { row(it) }
+    }
+}
+
+/** A part of a page that loads by itself: a [placeholder] until it is there, or a line that says what is wrong. */
+@Composable
+fun <T : Any> Part(part: Loaded<T>, onRetry: () -> Unit, placeholder: @Composable () -> Unit, content: @Composable (T) -> Unit) {
+    val value = part.value
+    when {
+        value != null -> content(value)
+        part.loading || part.error == null -> placeholder()
+        else -> RefreshFailed(part.error, onRetry)
     }
 }
 

@@ -3,6 +3,7 @@ package com.xirfadnet.app.data.supabase
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.data.market.JobsRepository
+import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.market.StatsRepository
 import com.xirfadnet.app.data.work.EmployerJobsRepository
 import com.xirfadnet.app.testing.FakeServer
@@ -120,7 +121,7 @@ class SessionKeeperTest {
             }
         }
         // The phone's clock is wrong: the token still looks valid here
-        val jobs = EmployerJobsRepository(server.client(stored = session("old", expiresIn = 50.minutes)))
+        val jobs = EmployerJobsRepository(server.client(stored = session("old", expiresIn = 50.minutes)), Seen())
         assertTrue(jobs.delete("j1") is AppResult.Success)
         assertEquals(1, server.requests.count { it.isRenewal })
         assertEquals("Bearer new", server.requests.last().bearer)
@@ -197,7 +198,7 @@ class SessionKeeperTest {
 
     @Test fun `a change is never sent twice after a lost connection`() = runTest(timeout = 5.seconds) {
         val server = FakeServer(this) { throw IOException("connection reset") }
-        val jobs = EmployerJobsRepository(server.client(stored = session("t", expiresIn = 50.minutes)))
+        val jobs = EmployerJobsRepository(server.client(stored = session("t", expiresIn = 50.minutes)), Seen())
         assertEquals(ErrorKind.Network, (jobs.delete("j1") as AppResult.Failure).error.kind)
         assertEquals(1, server.requests.count { it.method == HttpMethod.Delete })
     }

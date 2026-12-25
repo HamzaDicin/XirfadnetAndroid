@@ -1,8 +1,10 @@
 package com.xirfadnet.app.data
 
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.work.ApplicationsRepository
+import com.xirfadnet.app.data.work.DashboardRepository
 import com.xirfadnet.app.data.work.EmployerJobsRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
@@ -49,8 +51,8 @@ class WorkRepositoriesTest {
     private fun HttpRequestData.text(): String = (body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
 
     @Test fun `my jobs embed the application statuses and count the new ones`() = runTest {
-        val body = """[{"id":"j1","title":"Mason","status":"open","applications":[{"status":"sent"},{"status":"viewed"},{"status":"sent"}]}]"""
-        val jobs = (EmployerJobsRepository(client(body)).mine("e1") as AppResult.Success).value
+        val body = """[{"id":"j1","employer_id":"e1","title":"Mason","applications":[{"status":"sent"},{"status":"viewed"},{"status":"sent"}]}]"""
+        val jobs = (EmployerJobsRepository(client(body), Seen()).mine("e1") as AppResult.Success).value
         assertEquals(2, jobs.single().newApplicants)
         val q = requests.single().query()
         assertTrue(q, q.contains("select=*,applications(status)"))
@@ -58,8 +60,16 @@ class WorkRepositoriesTest {
         assertTrue(q, q.contains("order=created_at.desc"))
     }
 
+    @Test fun `the pages of my jobs and of suggested jobs open with what the list has loaded`() = runTest {
+        val seen = Seen()
+        val row = """[{"id":"%s","employer_id":"e1","title":"Mason","workers_needed":3,"applications":[]}]"""
+        EmployerJobsRepository(tables("jobs" to row.format("j1")), seen).mine("e1")
+        DashboardRepository(tables("jobs" to row.format("j2")), seen).suggestedJobs(1)
+        assertEquals(listOf(3, 3), listOf("j1", "j2").map { seen.jobs[it]?.workersNeeded })
+    }
+
     @Test fun `marking applications viewed patches only those ids`() = runTest {
-        EmployerJobsRepository(client("[]")).markViewed(listOf("a1", "a2"))
+        EmployerJobsRepository(client("[]"), Seen()).markViewed(listOf("a1", "a2"))
         val req = requests.single()
         assertEquals(HttpMethod.Patch, req.method)
         assertTrue(req.url.encodedPath.endsWith("/applications"))
@@ -68,7 +78,7 @@ class WorkRepositoriesTest {
     }
 
     @Test fun `marking nothing sends nothing`() = runTest {
-        EmployerJobsRepository(client()).markViewed(emptyList())
+        EmployerJobsRepository(client(), Seen()).markViewed(emptyList())
         assertTrue(requests.isEmpty())
     }
 
@@ -76,7 +86,7 @@ class WorkRepositoriesTest {
         val apps = """[{"id":"a1","job_id":"j1","worker_id":"w1","message":"Hi","status":"sent","created_at":"2026-12-01T10:00:00Z"}]"""
         val workers = """[{"id":"w1","full_name":"Omar"}]"""
         val phones = """[{"id":"w1","phone":"77000000","whatsapp":"77000001"}]"""
-        val repo = EmployerJobsRepository(tables("applications" to apps, "worker_directory" to workers, "profiles" to phones))
+        val repo = EmployerJobsRepository(tables("applications" to apps, "worker_directory" to workers, "profiles" to phones), Seen())
         val list = (repo.applicants("j1") as AppResult.Success).value
         val a = list.single()
         assertEquals(ApplicationStatus.Sent, a.application.status)

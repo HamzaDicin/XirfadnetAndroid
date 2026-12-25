@@ -53,8 +53,8 @@ sealed interface LiveEvent {
     data object Reconnected : LiveEvent
 }
 
-/** Unread counts shown on the bell and the Messages tab. */
-data class UnreadCounts(val messages: Long = 0, val notifications: Long = 0)
+/** Unread counts shown on the bell, the Messages tab and the dashboard; null as long as they are not known. */
+data class UnreadCounts(val messages: Long? = null, val notifications: Long? = null)
 
 /**
  * One realtime channel per signed-in user while the app is in the foreground, as useRealtimeSync on

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Trades and locations with name look-ups (the website's useNames()). */
@@ -54,8 +55,15 @@ class ReferenceRepository @Inject constructor(
         row?.let { runCatching { json.decodeFromString(SiteSettings.serializer(), it.json) }.getOrNull() }
     }
 
-    /** Loads the three lists until each of them has arrived; what cannot be loaded stays as it was. */
+    internal var now: () -> Long = System::currentTimeMillis
+    private var loadedAt: Long? = null
+
+    /**
+     * Loads the three lists until each of them has arrived, unless that was only a few minutes ago; what cannot be
+     * loaded stays as it was.
+     */
     suspend fun keepCurrent() {
+        if (loadedAt?.let { now() - it in 0..FRESH_FOR.inWholeMilliseconds } == true) return
         for (pause in RETRY_PAUSES) {
             if (refresh()) return
             delay(pause)
@@ -67,6 +75,7 @@ class ReferenceRepository @Inject constructor(
         listOf<suspend () -> Unit>(::loadTrades, ::loadLocations, ::loadSettings)
             .map { load -> async { runCatchingApp({ it.toAppError() }) { load() } is AppResult.Success } }
             .awaitAll().all { it }
+            .also { if (it) loadedAt = now() }
     }
 
     private suspend fun loadTrades() = dao.replaceTrades(
@@ -92,6 +101,7 @@ class ReferenceRepository @Inject constructor(
 
     private companion object {
         val RETRY_PAUSES = listOf(5, 10, 20, 40, 60, 120).map { it.seconds }
+        val FRESH_FOR = 10.minutes
         const val SETTINGS_KEY = "site_settings"
     }
 }

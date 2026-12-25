@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
@@ -53,8 +55,33 @@ fun MetaItem(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** When something happened, in small grey letters. */
+@Composable
+fun TimeText(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, siteColors.mutedText, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal))
+
 /** Joins the parts that are there with the website's middle dot. */
 fun dotted(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
+
+/** The same with a [payInLine] among the parts. */
+fun dotted(vararg parts: CharSequence?): AnnotatedString = buildAnnotatedString {
+    parts.filterNotNull().filter { it.isNotBlank() }.forEachIndexed { i, part ->
+        if (i > 0) append(" · ")
+        append(part)
+    }
+}
+
+/** The pay inside a line of text, its unit a little smaller (the website's <Money>). */
+@Composable
+fun payInLine(amount: Long, type: PayType, lang: AppLanguage): AnnotatedString {
+    val unit = SpanStyle(fontSize = UNIT.em, fontWeight = FontWeight.Normal)
+    return buildAnnotatedString {
+        append(money(amount, lang))
+        if (type == PayType.Daily) withStyle(unit) { append(stringResource(R.string.common_perDay)) }
+    }
+}
+
+private const val UNIT = 0.85f
 
 /** "7 000 FDJ / jour" or "65 000 FDJ · Prix forfaitaire": the unit grey, in the size of [unitStyle]. */
 @Composable
@@ -166,7 +193,7 @@ fun WorkerCard(
             if (showBio && worker.bio.isNotBlank()) {
                 Text(
                     worker.bio,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
                     color = c.foreground.copy(alpha = SOFT),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

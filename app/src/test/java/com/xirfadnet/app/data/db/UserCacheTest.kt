@@ -11,6 +11,7 @@ import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.MyJob
 import com.xirfadnet.app.data.supabase.SupabaseModule
+import com.xirfadnet.app.testing.userCache
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -39,23 +40,23 @@ class UserCacheTest {
     @After fun tearDown() = db.close()
 
     @Test fun `a loaded list is saved and shown again when the network is down`() = runBlocking {
-        assertEquals(AppResult.Success(jobs), cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) })
-        assertEquals(AppResult.Success(jobs), cache.load(cache.myJobs("u1")) { offline })
+        assertEquals(AppResult.Success(jobs), cache.load(cache.of("u1").myJobs) { AppResult.Success(jobs) })
+        assertEquals(AppResult.Success(jobs), cache.load(cache.of("u1").myJobs) { offline })
     }
 
     @Test fun `without a saved copy the network error is kept`() = runBlocking {
-        assertEquals(offline, cache.load(cache.myJobs("u1")) { offline })
+        assertEquals(offline, cache.load(cache.of("u1").myJobs) { offline })
     }
 
     @Test fun `server refusals are never hidden by the cache`() = runBlocking {
-        cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) }
-        assertEquals(refused, cache.load(cache.myJobs("u1")) { refused })
+        cache.load(cache.of("u1").myJobs) { AppResult.Success(jobs) }
+        assertEquals(refused, cache.load(cache.of("u1").myJobs) { refused })
     }
 
     @Test fun `each user has their own copy`() = runBlocking {
-        cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) }
-        assertNull(cache.myJobs("u2").read())
-        assertEquals(offline, cache.load(cache.myJobs("u2")) { offline })
+        cache.load(cache.of("u1").myJobs) { AppResult.Success(jobs) }
+        assertNull(cache.of("u2").myJobs.read())
+        assertEquals(offline, cache.load(cache.of("u2").myJobs) { offline })
     }
 
     @Test fun `sign-out removes the user's lists but not what anyone may see`() = runBlocking {
@@ -63,19 +64,19 @@ class UserCacheTest {
         dao.putJson(CachedJson("site_settings", "{}", 0))
         val public = PublicCache(db.userCache(), SupabaseModule.json())
         public.latestJobs.write(listOf(Job(id = "j1", employerId = "e1", title = "Mason")))
-        cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) }
-        cache.load(cache.inbox("u1")) { AppResult.Success(Inbox(emptyList(), mapOf("c1" to 2))) }
-        assertEquals(mapOf("c1" to 2), cache.inbox("u1").read()?.unread)
+        cache.load(cache.of("u1").myJobs) { AppResult.Success(jobs) }
+        cache.load(cache.of("u1").inbox) { AppResult.Success(Inbox(emptyList(), mapOf("c1" to 2))) }
+        assertEquals(mapOf("c1" to 2), cache.of("u1").inbox.read()?.unread)
         cache.clear()
-        assertNull(cache.myJobs("u1").read())
-        assertNull(cache.inbox("u1").read())
+        assertNull(cache.of("u1").myJobs.read())
+        assertNull(cache.of("u1").inbox.read())
         assertTrue(db.userCache().get("site_settings") != null)
         assertEquals("Mason", public.latestJobs.read()?.single()?.title)
     }
 
     @Test fun `an unreadable copy counts as no copy`() = runBlocking {
         db.userCache().put(CachedJson("user:u1:myJobs", "not json", 0))
-        assertNull(cache.myJobs("u1").read())
-        assertEquals(offline, cache.load(cache.myJobs("u1")) { offline })
+        assertNull(cache.of("u1").myJobs.read())
+        assertEquals(offline, cache.load(cache.of("u1").myJobs) { offline })
     }
 }

@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,7 +53,10 @@ private fun buttonColors(kind: ButtonKind): Pair<Color, Color> {
     }
 }
 
-/** The website's button: 6 dp corners, semibold text, an optional icon, and a spinner (and no more taps) while [loading]. */
+/**
+ * The website's button: 6 dp corners, semibold text, an optional icon, and a spinner (and no more taps) while [loading].
+ * It takes the room of its [size]; a finger may miss a small one by a little all the same.
+ */
 @Composable
 fun XnButton(
     text: String,
@@ -68,32 +73,34 @@ fun XnButton(
 ) {
     val (container, defaultContent) = buttonColors(kind)
     val active = enabled && !loading
-    Surface(
-        onClick = onClick,
-        enabled = active,
-        modifier = modifier.alpha(if (active) 1f else DISABLED_ALPHA).semantics { role = Role.Button },
-        shape = MaterialTheme.shapes.medium,
-        color = container,
-        contentColor = if (contentColor == Color.Unspecified) defaultContent else contentColor,
-        border = if (kind == ButtonKind.Outline) BorderStroke(1.dp, siteColors.input) else null,
-    ) {
-        Row(
-            Modifier.defaultMinSize(minHeight = size.height).padding(horizontal = if (kind == ButtonKind.Link) 0.dp else size.padding, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size.height) {
+        Surface(
+            onClick = onClick,
+            enabled = active,
+            modifier = modifier.alpha(if (active) 1f else DISABLED_ALPHA).semantics { role = Role.Button },
+            shape = MaterialTheme.shapes.medium,
+            color = container,
+            contentColor = if (contentColor == Color.Unspecified) defaultContent else contentColor,
+            border = if (kind == ButtonKind.Outline) BorderStroke(1.dp, siteColors.input) else null,
         ) {
-            val iconSize = if (size == ButtonSize.Large) 18.dp else 16.dp
-            when {
-                loading -> Spinner(iconSize)
-                icon != null -> Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = if (iconTint == Color.Unspecified) LocalContentColor.current else iconTint,
-                    modifier = Modifier.size(iconSize),
-                )
+            Row(
+                Modifier.defaultMinSize(minHeight = size.height).padding(horizontal = if (kind == ButtonKind.Link) 0.dp else size.padding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val iconSize = if (size == ButtonSize.Large) 18.dp else 16.dp
+                when {
+                    loading -> Spinner(iconSize)
+                    icon != null -> Icon(
+                        icon,
+                        contentDescription = null,
+                        tint = if (iconTint == Color.Unspecified) LocalContentColor.current else iconTint,
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+                Text(text, style = size.textStyle(), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
+                if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(iconSize))
             }
-            Text(text, style = size.textStyle(), textAlign = TextAlign.Center, modifier = Modifier.weight(1f, fill = false))
-            if (trailingIcon != null) Icon(trailingIcon, contentDescription = null, modifier = Modifier.size(iconSize))
         }
     }
 }

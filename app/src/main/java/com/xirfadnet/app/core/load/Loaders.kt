@@ -28,7 +28,10 @@ class Loaders internal constructor(
         saved: Saved<T>? = null,
         seen: T? = null,
         fetch: suspend () -> AppResult<T>,
-    ): Loader<T> = Loader(scope, online, changes, topics.toSet(), saved, seen, clock, worker, fetch)
+    ): Loader<T> = one(scope, topics.toSet(), saved, seen, fetch)
+
+    fun <T : Any> one(scope: CoroutineScope, topics: Set<Topic>, saved: Saved<T>?, seen: T?, fetch: suspend () -> AppResult<T>): Loader<T> =
+        Loader(scope, online, changes, topics, saved, seen, clock, worker, fetch)
 
     /** A long list. [saved] gives the copy on the phone for the filters that have one. */
     @Suppress("LongParameterList")
