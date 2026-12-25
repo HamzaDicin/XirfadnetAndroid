@@ -24,8 +24,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -75,6 +78,12 @@ fun money(amount: Long, lang: AppLanguage, perDay: Boolean = false): String {
 @Composable
 fun Ltr(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { content() }
+}
+
+/** The words of a user, read in the direction of their own language: French keeps its full stop at the end in the Arabic app. */
+@Composable
+fun UserText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxLines: Int = Int.MAX_VALUE) {
+    Text(text, modifier, color, style = style.copy(textDirection = TextDirection.Content), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable

@@ -16,8 +16,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import java.io.IOException
@@ -66,21 +68,30 @@ class SessionKeeper @Inject constructor(@ApplicationScope appScope: CoroutineSco
     /** Waits until the saved session has been read (a few milliseconds after the start). */
     suspend fun awaitRestored() = restored.await()
 
+    /** How many are running [keepFresh]: one while the app is on screen, none in the background. */
+    private val keeping = MutableStateFlow(0)
+
     /** Renews the token ahead of time while the app is on screen, so requests rarely have to wait for it. */
     suspend fun keepFresh() {
         awaitRestored()
-        auth.sessionStatus.collectLatest { status ->
-            val session = (status as? SessionStatus.Authenticated)?.session ?: return@collectLatest
-            delay(session.timeLeft() - RENEW_AHEAD)
-            while (true) {
-                try {
-                    renew(session)
-                    return@collectLatest
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
-                    delay(RETRY_DELAY) // no network yet
-                }
+        keeping.update { it + 1 }
+        try {
+            auth.sessionStatus.collectLatest { status -> (status as? SessionStatus.Authenticated)?.let { renewInTime(it.session) } }
+        } finally {
+            keeping.update { it - 1 }
+        }
+    }
+
+    private suspend fun renewInTime(session: UserSession) {
+        delay(session.timeLeft() - RENEW_AHEAD)
+        while (true) {
+            try {
+                renew(session)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception) {
+                delay(RETRY_DELAY) // no network yet
             }
         }
     }
@@ -88,6 +99,15 @@ class SessionKeeper @Inject constructor(@ApplicationScope appScope: CoroutineSco
     /** Waits until the token can be used; [keepFresh] renews it meanwhile. */
     suspend fun awaitFresh() {
         auth.sessionStatus.first { it is SessionStatus.Authenticated && it.session.timeLeft() > SPARE }
+    }
+
+    /**
+     * Waits until the live connection can be of use. The library tries to open a lost one again every few seconds and
+     * cannot be stopped: in the background, where nobody listens, it would go on until the app is closed.
+     */
+    internal suspend fun awaitLive() {
+        keeping.first { it > 0 }
+        awaitFresh()
     }
 
     /**

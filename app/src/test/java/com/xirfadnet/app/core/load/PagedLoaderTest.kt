@@ -129,6 +129,22 @@ class PagedLoaderTest {
         assertEquals("loaded without a tap", 20, loader.state.value.items.size)
     }
 
+    @Test fun `changes that keep coming do not hold back the list`() = runTest {
+        pause = { delay(3.seconds) }
+        val loader = loader()
+        look(loader)
+        repeat(3) {
+            advanceTimeBy(1.seconds)
+            changes.announce(Topic.Jobs)
+        }
+        runCurrent()
+        assertEquals("the first answer shows", 20, loader.state.value.items.size)
+        assertTrue("and what changed meanwhile is asked for", loader.state.value.loading)
+        advanceTimeBy(4.seconds)
+        assertFalse(loader.state.value.loading)
+        assertEquals("once is enough", 2, requests.size)
+    }
+
     @Test fun `the last filter wins, whatever the order of the answers`() = runTest {
         pause = { if (it.filter == "") delay(20.seconds) else delay(1.seconds) }
         val loader = loader()

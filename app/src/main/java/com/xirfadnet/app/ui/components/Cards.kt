@@ -192,13 +192,12 @@ fun WorkerCard(
                 style = MaterialTheme.typography.bodyMedium, color = c.mutedText, modifier = Modifier.padding(top = 2.dp),
             )
             if (showBio && worker.bio.isNotBlank()) {
-                Text(
+                UserText(
                     worker.bio,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                    MaterialTheme.typography.bodyMedium.copy(lineHeight = 23.sp),
+                    Modifier.padding(top = 10.dp),
                     color = c.foreground.copy(alpha = SOFT),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 10.dp),
                 )
             }
             FlowRow(
@@ -248,7 +247,7 @@ fun TenderCard(tender: Tender, ref: ReferenceData, onClick: () -> Unit, modifier
             Text(tender.title, style = MaterialTheme.typography.titleMedium)
             if (tender.status != TenderStatus.Open) TenderStatusBadge(tender.status)
         }
-        Text(tender.description, style = small, color = c.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        UserText(tender.description, small, Modifier.padding(top = 4.dp), color = c.mutedText, maxLines = 1)
         Text(
             dotted(ref.tradeName(tender.tradeId, lang), tender.contactName, Formatters.timeAgo(tender.createdAt, lang)),
             style = small, color = c.mutedText, modifier = Modifier.padding(top = 4.dp),

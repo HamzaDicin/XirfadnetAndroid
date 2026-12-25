@@ -63,6 +63,7 @@ import com.xirfadnet.app.ui.components.LoadingButton
 import com.xirfadnet.app.ui.components.RefreshFailed
 import com.xirfadnet.app.ui.components.ScrollPage
 import com.xirfadnet.app.ui.components.SkeletonBox
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
@@ -200,10 +201,7 @@ private fun JobFacts(job: Job, ref: ReferenceData, lang: AppLanguage) {
         stringResource(R.string.jobs_description), style = MaterialTheme.typography.titleLarge,
         modifier = Modifier.padding(top = 36.dp).semantics { heading() },
     )
-    Text(
-        job.description, style = MaterialTheme.typography.reading, color = siteColors.bodyText,
-        modifier = Modifier.padding(top = 12.dp),
-    )
+    UserText(job.description, MaterialTheme.typography.reading, Modifier.padding(top = 12.dp), color = siteColors.bodyText)
 }
 
 

@@ -11,6 +11,7 @@ import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.messaging.LiveUpdates
+import com.xirfadnet.app.data.messaging.Outbox
 import com.xirfadnet.app.data.messaging.UnreadCounts
 import com.xirfadnet.app.data.model.SiteSettings
 import com.xirfadnet.app.data.prefs.PreferencesRepository
@@ -38,6 +39,7 @@ class AppViewModel @Inject constructor(
     private val languages: LanguageManager,
     private val reference: ReferenceRepository,
     private val live: LiveUpdates,
+    private val outbox: Outbox,
     connectivity: Connectivity,
     config: SupabaseConfig,
     later: Notices,
@@ -90,11 +92,12 @@ class AppViewModel @Inject constructor(
             // When the network or the user comes back, what is missing or old is asked for at once
             val chances = combine(connectivity.online, returns) { online, _ -> online }
             viewModelScope.launch { chances.collectLatest { online -> if (online) reference.keepCurrent() } }
-            viewModelScope.launch { chances.drop(1).collectLatest { online -> if (online) completeUser() } }
+            viewModelScope.launch { chances.drop(1).collectLatest { online -> if (online) catchUp() } }
         }
     }
 
-    private suspend fun completeUser() {
+    private suspend fun catchUp() {
+        outbox.retry()
         val user = auth.state.value.user ?: return
         if (user.profile == null || !user.adminChecked) auth.refreshProfile()
     }

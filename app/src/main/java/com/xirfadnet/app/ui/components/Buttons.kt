@@ -139,7 +139,7 @@ fun LoadingButton(
     enabled = enabled,
 )
 
-/** A square 40 dp icon button (48 dp to the finger); [label] is what screen readers say. */
+/** A square icon button; [label] is what screen readers say. A finger always has 48 dp, also when it takes less [room] than that. */
 @Composable
 fun XnIconButton(
     icon: ImageVector,
@@ -151,23 +151,27 @@ fun XnIconButton(
     iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     loading: Boolean = false,
+    size: Dp = 40.dp,
+    room: Dp = 48.dp,
 ) {
     val (container, content) = buttonColors(kind)
     val active = enabled && !loading
-    Surface(
-        onClick = onClick,
-        enabled = active,
-        modifier = modifier.alpha(if (active) 1f else DISABLED_ALPHA).semantics {
-            role = Role.Button
-            contentDescription = label
-        },
-        shape = MaterialTheme.shapes.medium,
-        color = container,
-        contentColor = if (tint == Color.Unspecified) content else tint,
-        border = if (kind == ButtonKind.Outline) BorderStroke(1.dp, siteColors.input) else null,
-    ) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            if (loading) Spinner(iconSize) else Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides room) {
+        Surface(
+            onClick = onClick,
+            enabled = active,
+            modifier = modifier.alpha(if (active) 1f else DISABLED_ALPHA).semantics {
+                role = Role.Button
+                contentDescription = label
+            },
+            shape = MaterialTheme.shapes.medium,
+            color = container,
+            contentColor = if (tint == Color.Unspecified) content else tint,
+            border = if (kind == ButtonKind.Outline) BorderStroke(1.dp, siteColors.input) else null,
+        ) {
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+                if (loading) Spinner(iconSize) else Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+            }
         }
     }
 }

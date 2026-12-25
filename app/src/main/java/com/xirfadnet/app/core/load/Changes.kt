@@ -9,7 +9,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Things several pages show. */
-enum class Topic { Profile, Jobs, Applications, Applicants, Favourites, Documents, Tenders, Inbox, Notifications }
+enum class Topic {
+    Profile, Jobs, Applications, Applicants, Favourites, Documents, Tenders, Notifications,
+
+    /** The list of conversations and what is unread in it. */
+    Inbox,
+
+    /** The messages of the conversations: some may have been missed. */
+    Messages,
+}
 
 /**
  * Says that something was changed (a job closed, an application sent, a message received), so that every page

@@ -75,10 +75,8 @@ import com.xirfadnet.app.ui.info.LegalScreen
 import com.xirfadnet.app.ui.info.NotFoundScreen
 import com.xirfadnet.app.ui.jobs.JobDetailScreen
 import com.xirfadnet.app.ui.jobs.JobsScreen
-import com.xirfadnet.app.ui.messages.ChatActions
 import com.xirfadnet.app.ui.messages.ChatScreen
 import com.xirfadnet.app.ui.messages.ConversationsScreen
-import com.xirfadnet.app.ui.notifications.NotificationTarget
 import com.xirfadnet.app.ui.notifications.NotificationsScreen
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
 import com.xirfadnet.app.ui.tenders.MyTendersActions
@@ -339,32 +337,9 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
 }
 
 private fun NavGraphBuilder.messagePages(pages: Pages) {
-    accountPage<MessagesRoute>(pages) { nav, _ -> ConversationsScreen(onChat = { nav.open(ChatRoute(it)) }) }
-    accountPage<ChatRoute>(pages) { nav, user ->
-        ChatScreen(
-            user,
-            ChatActions(
-                back = nav::back,
-                worker = { nav.open(WorkerDetailRoute(it)) },
-                job = { nav.open(JobDetailRoute(it)) },
-                message = nav::say,
-            ),
-        )
-    }
-    accountPage<NotificationsRoute>(pages) { nav, user ->
-        NotificationsScreen(user.profile?.role, onOpen = { target ->
-            when (target) {
-                is NotificationTarget.Applicants -> nav.open(ApplicantsRoute(target.jobId))
-                NotificationTarget.MyApplications -> nav.open(MyApplicationsRoute)
-                is NotificationTarget.Chat -> nav.open(ChatRoute(target.conversationId))
-                NotificationTarget.ProfileEdit -> nav.open(ProfileEditRoute)
-                NotificationTarget.Dashboard -> nav.openTab(DashboardRoute)
-                NotificationTarget.Verification -> nav.open(VerificationRoute)
-                NotificationTarget.MyTenders -> nav.open(MyTendersRoute)
-                NotificationTarget.Notifications -> Unit
-            }
-        })
-    }
+    accountPage<MessagesRoute>(pages) { nav, user -> ConversationsScreen(user, nav) }
+    accountPage<ChatRoute>(pages) { nav, user -> ChatScreen(user, nav) }
+    accountPage<NotificationsRoute>(pages) { nav, user -> NotificationsScreen(user, nav) }
 }
 
 private fun NavGraphBuilder.adminPages(pages: Pages) {

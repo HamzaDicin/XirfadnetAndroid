@@ -4,6 +4,10 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.data.messaging.MessagingRepository
 import com.xirfadnet.app.data.messaging.NotificationsRepository
+import com.xirfadnet.app.data.model.Message
+import com.xirfadnet.app.testing.FakeServer
+import com.xirfadnet.app.testing.session
+import com.xirfadnet.app.testing.table
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
@@ -16,11 +20,15 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /** Phase 4 queries: conversations, messages, RPCs and notifications. */
 class MessagingRepositoriesTest {
@@ -45,14 +53,15 @@ class MessagingRepositoriesTest {
             "worker":{"id":"w1","full_name":"Omar"},"employer":{"id":"e1","full_name":"ACME"},"job":{"id":"j1","title":"Mason"}},
             {"id":"c2","worker_id":"w1","employer_id":"e2"}]"""
         val unread = """[{"conversation_id":"c1"},{"conversation_id":"c1"},{"conversation_id":"c2"}]"""
-        val inbox = (MessagingRepository(client(convs, unread)).inbox("w1") as AppResult.Success).value
+        val server = FakeServer(this) { json(if (it.table == "conversations") convs else unread) }
+        val inbox = (MessagingRepository(server.client(null)).inbox("w1") as AppResult.Success).value
         assertEquals("ACME", inbox.conversations.first().other("w1")?.fullName)
         assertEquals(mapOf("c1" to 2, "c2" to 1), inbox.unread)
-        val q1 = requests[0].query()
+        val q1 = server.requests.single { it.table == "conversations" }.query()
         assertTrue(q1, q1.contains("or=(worker_id.eq.w1,employer_id.eq.w1)"))
         assertTrue(q1, q1.contains("profiles!conversations_worker_id_fkey"))
         assertTrue(q1, q1.contains("order=last_message_at.desc.nullslast"))
-        val q2 = requests[1].query()
+        val q2 = server.requests.single { it.table == "messages" }.query()
         assertTrue(q2, q2.contains("read_at=is.null") && q2.contains("sender_id=neq.w1"))
     }
 
@@ -67,13 +76,36 @@ class MessagingRepositoriesTest {
         assertTrue(q, q.contains("order=created_at.desc") && q.contains("limit=50"))
     }
 
-    @Test fun `sending trims the body and returns the stored row`() = runTest {
+    @Test fun `a message is stored under the id it was written with`() = runTest {
         val body = """[{"id":"m9","conversation_id":"c1","sender_id":"w1","body":"Hello","created_at":"2026-12-09T10:00:00Z"}]"""
-        val m = (MessagingRepository(client(body)).send("c1", "w1", "  Hello ") as AppResult.Success).value
-        assertEquals("m9", m.id)
+        val written = Message("m9", "c1", "w1", "Hello", createdAt = "2026-12-01T00:00:00Z")
+        val stored = (MessagingRepository(client(body)).send(written) as AppResult.Success).value
+        assertEquals("the server's time counts", "2026-12-09T10:00:00Z", stored.createdAt)
         val req = requests.single()
         assertEquals(HttpMethod.Post, req.method)
-        assertTrue(req.text(), req.text().contains(""""body":"Hello""""))
+        assertTrue(req.text(), req.text().contains("""{"id":"m9","conversation_id":"c1","sender_id":"w1","body":"Hello"}"""))
+    }
+
+    @Test fun `the conversations and what is unread are asked for at the same time`() = runTest(timeout = 5.seconds) {
+        val server = FakeServer(this) {
+            delay(2.seconds)
+            json("[]")
+        }
+        val messaging = MessagingRepository(server.client(session("t", 50.minutes)))
+        val start = currentTime
+        assertTrue(messaging.inbox("w1") is AppResult.Success)
+        assertEquals(2_000, currentTime - start)
+    }
+
+    @Test fun `a conversation that is not there is not found`() = runTest {
+        assertEquals(ErrorKind.NotFound, (MessagingRepository(client("[]")).conversation("c1") as AppResult.Failure).error.kind)
+    }
+
+    @Test fun `a page of notifications says how many there are`() = runTest {
+        val body = """[{"id":"n1","user_id":"u1","type":"message_new","created_at":"2026-12-09T10:00:00Z"}]"""
+        val page = (NotificationsRepository(client(body, range = "30-30/75")).page("u1", 30, 30) as AppResult.Success).value
+        assertEquals(listOf("n1"), page.rows.map { it.id })
+        assertEquals(75L, page.total)
     }
 
     @Test fun `opening a conversation calls the RPC with the job`() = runTest {

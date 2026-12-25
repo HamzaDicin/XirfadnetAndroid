@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -144,7 +145,7 @@ private const val AHEAD = 4
 /**
  * A long list that loads its next rows a little before the user gets to them. [header] is the title and the filters.
  * Rows that were loaded stay on the screen while they are refreshed and when that fails; the grey placeholders are only
- * there as long as there is nothing to show.
+ * there as long as there is nothing to show. There are lines between them if they are [ruled].
  */
 @Composable
 fun <T : Any> PagedRows(
@@ -155,6 +156,7 @@ fun <T : Any> PagedRows(
     empty: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
+    ruled: Boolean = true,
     header: LazyListScope.() -> Unit = {},
     footer: LazyListScope.() -> Unit = {},
     row: @Composable (T) -> Unit,
@@ -162,7 +164,7 @@ fun <T : Any> PagedRows(
     PullToReload(pages.loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PagePadding) {
             header()
-            loadedItems(Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, row)
+            loadedItems(Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, ruled, row)
             if (pages.items.isNotEmpty() && (pages.loadingMore || pages.moreError != null)) item("more") { NextRows(pages.moreError, onMore) }
             footer()
         }
@@ -195,7 +197,7 @@ fun <T : Any> LoadedRows(
     PullToReload(loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             header()
-            loadedItems(rows, key, onRefresh, empty, row)
+            loadedItems(rows, key, onRefresh, empty, ruled = true, row)
         }
     }
 }
@@ -206,20 +208,21 @@ private fun <T : Any> LazyListScope.loadedItems(
     key: (T) -> Any,
     onRefresh: () -> Unit,
     empty: @Composable () -> Unit,
+    ruled: Boolean,
     row: @Composable (T) -> Unit,
 ) {
     val items = rows.value.orEmpty()
     if (items.isEmpty()) {
         item("nothing") {
             when {
-                rows.loading && (rows.value == null || rows.error != null) -> RowSkeletons(count = 6)
+                rows.loading && (rows.value == null || rows.error != null) -> if (ruled) RowSkeletons(count = 6) else CardSkeletons(Modifier.gutter())
                 rows.error != null -> ErrorState(onRefresh, Modifier.gutter(), rows.error)
                 else -> Box(Modifier.gutter()) { empty() }
             }
         }
     } else {
         rows.error?.let { item("refresh failed") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
-        ruledItems(items, key) { row(it) }
+        if (ruled) ruledItems(items, key) { row(it) } else items(items, key) { row(it) }
     }
 }
 

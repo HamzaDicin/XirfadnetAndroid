@@ -65,6 +65,7 @@ import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.StarInput
 import com.xirfadnet.app.ui.components.TimeText
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnSheet
@@ -219,9 +220,9 @@ private fun ApplicantRow(applicant: Applicant, ref: ReferenceData, nav: Navigato
                     RatingStars(worker.avgRating, lang, count = worker.reviewCount)
                 }
                 if (application.message.isNotBlank()) {
-                    Text(
-                        application.message, style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(top = 8.dp).fillMaxWidth()
+                    UserText(
+                        application.message, MaterialTheme.typography.bodyMedium,
+                        Modifier.padding(top = 8.dp).fillMaxWidth()
                             .background(siteColors.muted.copy(alpha = MESSAGE_ALPHA), MaterialTheme.shapes.large).padding(12.dp),
                     )
                 }

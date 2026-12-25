@@ -52,7 +52,6 @@ class Loader<T : Any>(
 
     private val times = LoadTimes(online, changes, topics, clock)
     private var running: Job? = null
-    private var runningVersion = 0
 
     /** What the server has told; [state] is this with the changes that are still on their way. */
     private var known = Loaded(seen)
@@ -66,13 +65,18 @@ class Loader<T : Any>(
         scope.launch { times.watch(_state.subscriptionCount, ::refresh) }
     }
 
-    /** Asks the server again, unless that is already happening. */
+    /**
+     * Asks the server again, unless that is already happening. What changes meanwhile is asked for after the answer: if
+     * every change started it over, changes that keep coming would leave a page empty on a slow connection.
+     */
     fun refresh() {
-        val version = times.version()
-        if (running?.isActive == true && runningVersion == version) return
-        running?.cancel()
-        runningVersion = version
-        running = scope.launch { load(version) }
+        if (running?.isActive == true) return
+        running = scope.launch {
+            do {
+                val version = times.version()
+                load(version)
+            } while (version != times.version() && _state.subscriptionCount.value > 0)
+        }
     }
 
     private suspend fun load(version: Int) {
@@ -119,15 +123,18 @@ class Loader<T : Any>(
         }
     }
 
-    /** Shows a [change] that the server has confirmed already, or told in another way. */
-    suspend fun update(change: (T) -> T) {
-        confirm(change)
+    /**
+     * Shows a [change] that the server has confirmed already, or told in another way. As long as nothing is known yet,
+     * the change is made to [start], if there is one.
+     */
+    suspend fun update(start: T? = null, change: (T) -> T) {
+        confirm(change, start)
         withContext(worker) { known.value?.let { saved?.write(it) } }
     }
 
-    private fun confirm(change: (T) -> T) {
+    private fun confirm(change: (T) -> T, start: T? = null) {
         if (running?.isActive == true) confirmedMeanwhile += change
-        show(known.copy(value = known.value?.let(change)))
+        show(known.copy(value = (known.value ?: start)?.let(change)))
     }
 }
 

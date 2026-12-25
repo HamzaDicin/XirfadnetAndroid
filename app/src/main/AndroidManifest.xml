@@ -71,7 +71,7 @@
             android:exported="false">
             <meta-data
                 android:name="autoStoreLocales"
-                android:value="true" />
+                android:value="@bool/appcompat_keeps_language" />
         </service>
     </application>
 </manifest>

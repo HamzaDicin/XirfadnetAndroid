@@ -3,9 +3,11 @@ package com.xirfadnet.app
 import android.app.LocaleManager
 import android.content.Context
 import android.os.LocaleList
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -15,6 +17,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 class AppStartTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    /** Forgets what AppCompat remembers for as long as the process lives: every test is the first start after installing. */
+    @Before fun newProcess() {
+        fun remembered(name: String) = AppCompatDelegate::class.java.getDeclaredField(name).apply { isAccessible = true }
+        remembered("sIsFrameworkSyncChecked").setBoolean(null, false)
+        for (name in listOf("sIsAutoStoreLocalesOptedIn", "sRequestedAppLocales", "sStoredAppLocales")) remembered(name).set(null, null)
+    }
 
     @Test
     @Config(sdk = [31], qualifiers = "en")

@@ -2,6 +2,7 @@ package com.xirfadnet.app.ui
 
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.messaging.Outbox
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
@@ -11,6 +12,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -28,9 +30,10 @@ class AppViewModelTest {
     private val auth = FakeAuthRepository()
     private val online = MutableStateFlow(true)
     private val reference: ReferenceRepository = mockk(relaxed = true)
+    private val outbox: Outbox = mockk(relaxed = true)
     private val app by lazy {
         AppViewModel(
-            auth, mockk { every { theme } returns flowOf(ThemeMode.System) }, mockk(relaxed = true), reference, mockk(relaxed = true),
+            auth, mockk { every { theme } returns flowOf(ThemeMode.System) }, mockk(relaxed = true), reference, mockk(relaxed = true), outbox,
             mockk { every { online } returns this@AppViewModelTest.online }, SupabaseConfig("https://example.com", "anon", "https://xirfadnet.com"), Notices(),
         )
     }
@@ -60,6 +63,17 @@ class AppViewModelTest {
         app.foreground(false)
         app.foreground(true)
         assertEquals("nothing is missing", 1, auth.refreshes)
+    }
+
+    @Test fun `messages that could not be sent are sent when the network or the user comes back`() = runTest {
+        app.foreground(true)
+        online.value = false
+        verify(exactly = 0) { outbox.retry() }
+        online.value = true
+        verify(exactly = 1) { outbox.retry() }
+        app.foreground(false)
+        app.foreground(true)
+        verify(exactly = 2) { outbox.retry() }
     }
 
     @Test fun `nobody is asked for when nobody is logged in`() = runTest {

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android keeps the language itself. At the first start AppCompat would still look for one of an older Android, on
+        another thread, and could clear the language that was set meanwhile.
+    -->
+    <bool name="appcompat_keeps_language">false</bool>
+</resources>

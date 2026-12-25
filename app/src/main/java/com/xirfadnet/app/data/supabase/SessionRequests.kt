@@ -9,6 +9,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
+import io.ktor.http.isWebsocket
 import kotlinx.coroutines.delay
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
@@ -28,6 +29,7 @@ private const val BEARER = "Bearer "
 @Suppress("FunctionNaming")
 internal fun SessionRequests(keeper: SessionKeeper): ClientPlugin<Unit> = createClientPlugin("SessionRequests") {
     on(Send) { request ->
+        if (request.url.protocol.isWebsocket()) keeper.awaitLive()
         val sent = request.token ?: return@on proceed(request)
         request.token = keeper.tokenFor(sent)
         val call = proceedRepeating(request)

@@ -71,6 +71,7 @@ import com.xirfadnet.app.ui.components.RowList
 import com.xirfadnet.app.ui.components.ScrollPage
 import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.SkeletonBox
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.VerifiedPill
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
@@ -259,11 +260,11 @@ private fun About(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) 
     val others = worker.tradeIds.filter { it != worker.mainTradeId }.map { ref.tradeName(it, lang) }.filter { it.isNotEmpty() }
     Column {
         SectionTitle(stringResource(R.string.workers_about))
-        Text(
+        UserText(
             worker.bio.ifBlank { stringResource(R.string.workers_noBio) },
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp),
+            MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp),
+            Modifier.padding(top = 12.dp),
             color = siteColors.bodyText,
-            modifier = Modifier.padding(top = 12.dp),
         )
         if (others.isNotEmpty()) {
             Text(
@@ -337,7 +338,7 @@ private fun ReviewRow(review: Review, lang: AppLanguage) {
         Text(review.employer?.fullName.orEmpty().ifBlank { stringResource(R.string.common_someone) }, style = MaterialTheme.typography.titleSmall)
         Text(Formatters.date(review.createdAt, lang), style = small, color = siteColors.mutedText, modifier = Modifier.padding(top = 2.dp))
         RatingStars(review.rating.toDouble(), lang, Modifier.padding(top = 12.dp))
-        if (review.comment.isNotBlank()) Text(review.comment, style = MaterialTheme.typography.reading, modifier = Modifier.padding(top = 6.dp))
+        if (review.comment.isNotBlank()) UserText(review.comment, MaterialTheme.typography.reading, Modifier.padding(top = 6.dp))
         review.job?.title?.takeIf { it.isNotBlank() }?.let {
             Text(it, style = small, color = siteColors.mutedText, modifier = Modifier.padding(top = 6.dp))
         }

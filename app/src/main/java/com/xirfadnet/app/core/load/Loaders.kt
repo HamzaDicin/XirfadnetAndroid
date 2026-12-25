@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.TimeSource
@@ -32,6 +33,9 @@ class Loaders internal constructor(
 
     fun <T : Any> one(scope: CoroutineScope, topics: Set<Topic>, saved: Saved<T>?, seen: T?, fetch: suspend () -> AppResult<T>): Loader<T> =
         Loader(scope, online, changes, topics, saved, seen, clock, worker, fetch)
+
+    /** Asks for something once; a long answer is not read on the main thread. */
+    suspend fun <T> ask(fetch: suspend () -> AppResult<T>): AppResult<T> = withContext(worker) { fetch() }
 
     /** A long list. [saved] gives the copy on the phone for the filters that have one. */
     @Suppress("LongParameterList")

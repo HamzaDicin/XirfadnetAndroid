@@ -62,7 +62,6 @@ class PagedLoader<F : Any, T : Any>(
     /** Rows received so far. Not the number of items: a row that moves while the user scrolls arrives twice. */
     private var rows = 0
     private var beginning: Job? = null
-    private var beginningVersion = 0
     private var next: Job? = null
 
     /** What the server has told; [state] is this with the changes that are still on their way. */
@@ -99,34 +98,39 @@ class PagedLoader<F : Any, T : Any>(
         if (rows <= MAX_RELOAD) load(maxOf(rows, pageSize))
     }
 
+    /** What changes while the answer is on its way is asked for after it, as in [Loader.refresh]. */
     private fun load(limit: Int) {
-        val version = times.version()
-        if (beginning?.isActive == true && beginningVersion == version) return
-        beginning?.cancel()
+        if (beginning?.isActive == true) return
         next?.cancel()
-        beginningVersion = version
         beginning = scope.launch {
-            val filter = filter
-            confirmedMeanwhile.clear()
-            show(known.copy(loading = true, loadingMore = false))
-            val copy = saved(filter)
-            if (known.items.isEmpty() && copy != null) {
-                val items = withContext(worker) { copy.read() }.orEmpty().distinctBy(key)
-                show(known.copy(items = items))
+            do {
+                val version = times.version()
+                loadBeginning(version, limit)
+            } while (version != times.version() && _state.subscriptionCount.value > 0)
+        }
+    }
+
+    private suspend fun loadBeginning(version: Int, limit: Int) {
+        val filter = filter
+        confirmedMeanwhile.clear()
+        show(known.copy(loading = true, loadingMore = false))
+        val copy = saved(filter)
+        if (known.items.isEmpty() && copy != null) {
+            val items = withContext(worker) { copy.read() }.orEmpty().distinctBy(key)
+            show(known.copy(items = items))
+        }
+        when (val result = withContext(worker) { fetch(filter, 0, limit) }) {
+            is AppResult.Success -> {
+                val page = result.value
+                times.loaded(version)
+                rows = page.rows.size
+                known = Pages(page.rows.distinctBy(key), page.total, loading = false, end = isEnd(page))
+                apply(confirmedMeanwhile::appliedTo)
+                withContext(worker) { copy?.write(known.items.take(pageSize)) }
             }
-            when (val result = withContext(worker) { fetch(filter, 0, limit) }) {
-                is AppResult.Success -> {
-                    val page = result.value
-                    times.loaded(version)
-                    rows = page.rows.size
-                    known = Pages(page.rows.distinctBy(key), page.total, loading = false, end = isEnd(page))
-                    apply(confirmedMeanwhile::appliedTo)
-                    withContext(worker) { copy?.write(known.items.take(pageSize)) }
-                }
-                is AppResult.Failure -> {
-                    times.missing()
-                    show(known.copy(loading = false, error = result.error))
-                }
+            is AppResult.Failure -> {
+                times.missing()
+                show(known.copy(loading = false, error = result.error))
             }
         }
     }

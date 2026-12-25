@@ -1,180 +1,151 @@
 package com.xirfadnet.app.ui.messages
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.load.Changes
-import com.xirfadnet.app.core.load.Topic
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.toLoadable
-import com.xirfadnet.app.data.auth.AuthRepository
-import com.xirfadnet.app.data.db.UserCache
-import com.xirfadnet.app.data.messaging.MessagingRepository
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.Inbox
+import com.xirfadnet.app.data.model.Party
 import com.xirfadnet.app.ui.components.Avatar
 import com.xirfadnet.app.ui.components.CardSkeletons
+import com.xirfadnet.app.ui.components.CountBadge
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.Hairline
+import com.xirfadnet.app.ui.components.PageGutter
+import com.xirfadnet.app.ui.components.PullToReload
+import com.xirfadnet.app.ui.components.RefreshFailed
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.currentLanguage
-import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.navigation.ChatRoute
+import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
-import com.xirfadnet.app.ui.work.SignedInViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 
-data class ConversationsState(val userId: String? = null, val inbox: Loadable<Inbox> = Loadable.Loading, val refreshing: Boolean = false)
-
-@HiltViewModel
-class ConversationsViewModel @Inject constructor(
-    auth: AuthRepository,
-    private val messaging: MessagingRepository,
-    changes: Changes,
-    private val cache: UserCache,
-) : SignedInViewModel(auth) {
-    private val _state = MutableStateFlow(ConversationsState())
-    val state: StateFlow<ConversationsState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            changes.versions(setOf(Topic.Inbox)).drop(1).collect { load() }
-        }
-    }
-
-    fun load(pull: Boolean = false) {
-        viewModelScope.launch {
-            val uid = user().userId
-            if (pull) _state.update { it.copy(refreshing = true) }
-            val r = cache.load(cache.of(uid).inbox) { messaging.inbox(uid) }.toLoadable()
-            // A failed background refresh keeps the list already shown.
-            _state.update { s ->
-                val keep = r is Loadable.Failed && s.inbox is Loadable.Ready && !pull
-                s.copy(userId = uid, inbox = if (keep) s.inbox else r, refreshing = false)
-            }
-        }
-    }
+/** The card around the messages, as high as the screen. */
+@Composable
+internal fun MessagesCard(content: @Composable ColumnScope.() -> Unit) {
+    val c = siteColors
+    val shape = MaterialTheme.shapes.large
+    Column(Modifier.fillMaxSize().padding(PageGutter).clip(shape).background(c.card).border(1.dp, c.border, shape).padding(1.dp), content = content)
 }
 
-/** Conversation list (Messages.tsx aside): newest activity first, unread in bold with a count. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The user's conversations, the latest first (Messages.tsx): those with something unread are bold and have its number. */
 @Composable
-fun ConversationsScreen(onChat: (String) -> Unit, viewModel: ConversationsViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleResumeEffect(viewModel) {
-        viewModel.load()
-        onPauseOrDispose { }
-    }
-    PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 16.dp)) {
-            item { Box(Modifier.padding(horizontal = 16.dp)) { PageTitle(stringResource(R.string.messages_title)) } }
-            when (val inbox = state.inbox) {
-                Loadable.Loading -> item { CardSkeletons(Modifier.padding(16.dp)) }
-                is Loadable.Failed -> item { ErrorState({ viewModel.load() }, Modifier.padding(16.dp), inbox.error) }
-                is Loadable.Ready -> if (inbox.value.conversations.isEmpty()) {
-                    item {
-                        EmptyState(
-                            stringResource(R.string.messages_empty),
-                            Modifier.padding(16.dp),
-                            icon = Lucide.MessageCircle,
-                            description = stringResource(R.string.messages_emptyText),
-                        )
-                    }
-                } else {
-                    items(inbox.value.conversations, key = { it.id }) { c ->
-                        ConversationRow(c, state.userId.orEmpty(), inbox.value.unread[c.id] ?: 0) { onChat(c.id) }
-                        HorizontalDivider(Modifier.padding(start = 76.dp))
-                    }
-                }
+fun ConversationsScreen(user: AuthState.SignedIn, nav: Navigator, viewModel: ConversationsViewModel = hiltViewModel()) {
+    val inbox by viewModel.inbox.collectAsStateWithLifecycle()
+    val unsent by viewModel.unsent.collectAsStateWithLifecycle()
+    MessagesCard {
+        Text(
+            stringResource(R.string.messages_title),
+            Modifier.padding(16.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+        )
+        Hairline()
+        PullToReload(inbox.loading, viewModel::refresh, Modifier.weight(1f)) {
+            Conversations(inbox, unsent, user.userId, viewModel::refresh) { conversation ->
+                viewModel.opened(conversation.id)
+                nav.open(ChatRoute(conversation.id))
             }
         }
     }
 }
 
 @Composable
-private fun ConversationRow(c: Conversation, userId: String, unread: Int, onClick: () -> Unit) {
-    val lang = currentLanguage()
-    val extra = siteColors
-    val other = c.other(userId)
-    val name = other?.fullName?.ifBlank { null } ?: stringResource(R.string.common_someone)
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(other?.avatarUrl, name, 48.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    name,
-                    fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+private fun Conversations(inbox: Loaded<Inbox>, unsent: Set<String>, userId: String, onRefresh: () -> Unit, onOpen: (Conversation) -> Unit) {
+    val rows = inbox.value?.conversations.orEmpty()
+    LazyColumn(Modifier.fillMaxSize()) {
+        inbox.error?.let { error ->
+            item("error") {
+                if (rows.isEmpty()) ErrorState(onRefresh, Modifier.padding(12.dp), error) else RefreshFailed(error, onRefresh, Modifier.padding(16.dp))
+            }
+        }
+        when {
+            rows.isNotEmpty() -> items(rows, key = { it.id }) {
+                ConversationRow(it, it.other(userId), inbox.value?.unread?.get(it.id) ?: 0, notSent = it.id in unsent) { onOpen(it) }
+            }
+            inbox.value == null && inbox.loading -> item("loading") { CardSkeletons(Modifier.padding(12.dp), count = 4) }
+            inbox.error == null -> item("empty") {
+                EmptyState(
+                    stringResource(R.string.messages_empty), Modifier.padding(12.dp), icon = Lucide.MessageCircle,
+                    description = stringResource(R.string.messages_emptyText),
                 )
-                if (c.lastMessageAt != null) {
-                    Text(
-                        Formatters.timeAgo(c.lastMessageAt, lang),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Text(
-                c.lastMessage ?: c.job?.title ?: stringResource(R.string.messages_noMessages),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (unread > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = if (unread > 0) FontWeight.Medium else null,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (unread > 0) {
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier.defaultMinSize(minWidth = 22.dp, minHeight = 22.dp).background(extra.accent, CircleShape).padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(Formatters.number(unread, lang), color = extra.onAccent, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
             }
         }
+    }
+}
+
+@Composable
+private fun ConversationRow(conversation: Conversation, other: Party?, unread: Int, notSent: Boolean, onClick: () -> Unit) {
+    val c = siteColors
+    val type = MaterialTheme.typography
+    val name = other?.fullName.orEmpty().ifBlank { stringResource(R.string.common_someone) }
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Avatar(other?.avatarUrl, name, 44.dp)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = type.labelLarge.copy(fontWeight = if (unread > 0) FontWeight.Bold else FontWeight.SemiBold),
+                )
+                conversation.lastMessageAt?.let { Text(Formatters.timeAgo(it, currentLanguage()), style = type.labelSmall, color = c.mutedText) }
+            }
+            if (notSent) {
+                NotSentLabel(type.note)
+            } else {
+                UserText(
+                    conversation.lastMessage ?: conversation.job?.title ?: stringResource(R.string.messages_noMessages),
+                    type.note, color = if (unread > 0) c.foreground else c.mutedText, maxLines = 1,
+                )
+            }
+        }
+        if (unread > 0) CountBadge(unread.toString(), Modifier.defaultMinSize(minWidth = 20.dp))
+    }
+}
+
+/** Says that a message of the user has not left the phone. */
+@Composable
+internal fun NotSentLabel(style: TextStyle, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(Lucide.AlertTriangle, contentDescription = null, Modifier.size(12.dp), tint = siteColors.danger)
+        Text(stringResource(R.string.app_notSent), style = style, color = siteColors.danger, maxLines = 1)
     }
 }

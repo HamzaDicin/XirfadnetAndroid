@@ -61,3 +61,7 @@ data class AppNotification(
     /** A value of [data] as text: strings and numbers alike, null when missing or empty. */
     fun value(key: String): String? = (data?.get(key) as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 }
+
+/** Adds [incoming] to [current] (replacing rows with the same id, so read marks update), oldest first. */
+fun mergeMessages(current: List<Message>, incoming: List<Message>): List<Message> =
+    (current.associateBy { it.id } + incoming.associateBy { it.id }).values.sortedWith(compareBy({ it.createdAt }, { it.id }))

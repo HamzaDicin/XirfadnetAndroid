@@ -159,6 +159,37 @@ class LoaderTest {
         assertEquals("2", loader.state.value.value)
     }
 
+    @Test fun `changes that keep coming do not hold back the answer`() = runTest {
+        val loader = loader { n ->
+            delay(3.seconds)
+            AppResult.Success("$n")
+        }
+        look(loader)
+        repeat(3) {
+            advanceTimeBy(1.seconds)
+            changes.announce(Topic.Jobs)
+        }
+        runCurrent()
+        assertEquals("the first answer shows, and what changed meanwhile is asked for", Loaded("1", loading = true), loader.state.value)
+        advanceTimeBy(4.seconds)
+        assertEquals("once is enough", Loaded("2", loading = false), loader.state.value)
+        assertEquals(2, fetches)
+    }
+
+    @Test fun `what changed while nobody looks any more is loaded when somebody does`() = runTest {
+        val loader = loader { n ->
+            delay(3.seconds)
+            AppResult.Success("$n")
+        }
+        val page = look(loader)
+        page.cancel()
+        changes.announce(Topic.Jobs)
+        advanceTimeBy(20.seconds)
+        assertEquals(1, fetches)
+        look(loader)
+        assertEquals(2, fetches)
+    }
+
     @Test fun `asking twice while loading sends one request`() = runTest {
         val loader = loader {
             delay(5.seconds)

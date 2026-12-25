@@ -18,6 +18,7 @@ import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -25,8 +26,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withContext
+import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /** A Supabase server on the test's own clock, with the same client set-up as the app. */
 class FakeServer(private val scope: TestScope, private val answer: suspend FakeServer.(HttpRequestData) -> Reply) {
@@ -87,6 +90,12 @@ class FakeServer(private val scope: TestScope, private val answer: suspend FakeS
     }
 }
 
+/** The table or database function a request is for. */
+val HttpRequestData.table: String get() = url.encodedPath.substringAfterLast('/')
+
+/** What a request brings. */
+val HttpRequestData.sent: String get() = (body as? TextContent)?.text.orEmpty()
+
 val HttpRequestData.bearer: String? get() = headers[HttpHeaders.Authorization]
 
 /** A request for a new access token in exchange for the refresh token. */
@@ -100,6 +109,13 @@ fun session(token: String, expiresIn: Duration, userId: String = "u1", email: St
     user = UserInfo(aud = "authenticated", id = userId, email = email),
     expiresAt = Clock.System.now() + expiresIn,
 )
+
+/** An access token as the server writes them; the library for the live connection reads when it ends. */
+fun accessToken(expiresIn: Duration = 50.minutes): String {
+    val end = (Clock.System.now() + expiresIn).epochSeconds
+    return listOf("""{"alg":"HS256","typ":"JWT"}""", """{"sub":"u1","exp":$end}""", "signature")
+        .joinToString(".") { Base64.UrlSafe.withPadding(Base64.PaddingOption.ABSENT).encode(it.encodeToByteArray()) }
+}
 
 /** What the server answers to a sign-in or a renewal. */
 fun sessionJson(token: String, userId: String = "u1", email: String = "a@b.dj") = """

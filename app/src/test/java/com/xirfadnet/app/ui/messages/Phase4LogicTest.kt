@@ -3,6 +3,7 @@ package com.xirfadnet.app.ui.messages
 import com.xirfadnet.app.data.model.AppNotification
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.data.model.Role
+import com.xirfadnet.app.data.model.mergeMessages
 import com.xirfadnet.app.ui.navigation.badgeText
 import com.xirfadnet.app.ui.notifications.NotificationTarget
 import com.xirfadnet.app.ui.notifications.notificationTarget

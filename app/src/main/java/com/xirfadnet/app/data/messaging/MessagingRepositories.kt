@@ -1,11 +1,13 @@
 package com.xirfadnet.app.data.messaging
 
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.orNotFound
 import com.xirfadnet.app.core.result.runCatchingApp
 import com.xirfadnet.app.data.model.AppNotification
 import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Message
+import com.xirfadnet.app.data.model.Page
 import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -13,6 +15,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -28,6 +32,7 @@ private const val CONVERSATIONS_SELECT = "*, worker:profiles!conversations_worke
 
 @Serializable
 private data class MessageRow(
+    val id: String,
     @SerialName("conversation_id") val conversationId: String,
     @SerialName("sender_id") val senderId: String,
     val body: String,
@@ -39,24 +44,28 @@ private data class ConversationId(@SerialName("conversation_id") val conversatio
 /** Conversations and messages (Messages.tsx, lib/conversations.ts). */
 @Singleton
 class MessagingRepository @Inject constructor(private val supabase: SupabaseClient) {
-    /** Newest activity first, then the unread incoming messages counted per conversation, as the website. */
+    /** Newest activity first, and the unread incoming messages counted per conversation, as the website. */
     suspend fun inbox(userId: String): AppResult<Inbox> = runCatchingApp(::mapError) {
-        val list = supabase.from("conversations").select(Columns.raw(CONVERSATIONS_SELECT)) {
-            filter { or { eq("worker_id", userId); eq("employer_id", userId) } }
-            order("last_message_at", Order.DESCENDING, nullsFirst = false)
-        }.decodeList<Conversation>()
-        val unread = supabase.from("messages").select(Columns.list("conversation_id")) {
-            filter {
-                exact("read_at", null)
-                neq("sender_id", userId)
-            }
-        }.decodeList<ConversationId>().groupingBy { it.conversationId }.eachCount()
-        Inbox(list, unread)
+        coroutineScope {
+            val unread = async { unread(userId) }
+            val conversations = supabase.from("conversations").select(Columns.raw(CONVERSATIONS_SELECT)) {
+                filter { or { eq("worker_id", userId); eq("employer_id", userId) } }
+                order("last_message_at", Order.DESCENDING, nullsFirst = false)
+            }.decodeList<Conversation>()
+            Inbox(conversations, unread.await())
+        }
     }
 
-    suspend fun conversation(id: String): AppResult<Conversation?> = runCatchingApp(::mapError) {
+    private suspend fun unread(userId: String): Map<String, Int> = supabase.from("messages").select(Columns.list("conversation_id")) {
+        filter {
+            exact("read_at", null)
+            neq("sender_id", userId)
+        }
+    }.decodeList<ConversationId>().groupingBy { it.conversationId }.eachCount()
+
+    suspend fun conversation(id: String): AppResult<Conversation> = runCatchingApp(::mapError) {
         supabase.from("conversations").select(Columns.raw(CONVERSATIONS_SELECT)) { filter { eq("id", id) } }.decodeSingleOrNull<Conversation>()
-    }
+    }.orNotFound()
 
     /**
      * One page of messages, oldest first. [before] is the created_at of the oldest message already shown:
@@ -73,9 +82,13 @@ class MessagingRepository @Inject constructor(private val supabase: SupabaseClie
         }.decodeList<Message>().reversed()
     }
 
-    /** Body 1–2000 characters (checked by the database); refused for suspended users. */
-    suspend fun send(conversationId: String, senderId: String, body: String): AppResult<Message> = runCatchingApp(::mapError) {
-        supabase.from("messages").insert(MessageRow(conversationId, senderId, body.trim())) { select() }.decodeSingle<Message>()
+    /**
+     * Stores a message of 1 to 2000 characters under the id it already has: when the answer is lost it can be sent
+     * again, and the database refuses the second one as a duplicate. Refused for suspended users.
+     */
+    suspend fun send(message: Message): AppResult<Message> = runCatchingApp(::mapError) {
+        val row = message.run { MessageRow(id, conversationId, senderId, body) }
+        supabase.from("messages").insert(row) { select() }.decodeSingle<Message>()
     }
 
     suspend fun markRead(conversationId: String): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -107,12 +120,14 @@ class MessagingRepository @Inject constructor(private val supabase: SupabaseClie
 /** The user's notifications (useNotifications.ts, Notifications.tsx). */
 @Singleton
 class NotificationsRepository @Inject constructor(private val supabase: SupabaseClient) {
-    suspend fun page(userId: String, offset: Long, limit: Long): AppResult<List<AppNotification>> = runCatchingApp(::mapError) {
-        supabase.from("notifications").select {
+    suspend fun page(userId: String, offset: Int, limit: Int): AppResult<Page<AppNotification>> = runCatchingApp(::mapError) {
+        val result = supabase.from("notifications").select {
+            count(Count.EXACT)
             filter { eq("user_id", userId) }
             order("created_at", Order.DESCENDING)
-            range(offset, offset + limit - 1)
-        }.decodeList<AppNotification>()
+            range(offset.toLong(), offset + limit - 1L)
+        }
+        Page(result.decodeList<AppNotification>(), result.countOrNull() ?: 0)
     }
 
     suspend fun unreadCount(userId: String): AppResult<Long> = runCatchingApp(::mapError) {

@@ -3,8 +3,10 @@ package com.xirfadnet.app.data.db
 import com.xirfadnet.app.core.load.Saved
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.data.messaging.Unsent
 import com.xirfadnet.app.data.model.AppNotification
 import com.xirfadnet.app.data.model.Applicant
+import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.EmployerProfile
 import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Job
@@ -76,6 +78,15 @@ class UserCopies internal constructor(private val dao: UserCacheDao, private val
     fun suggestedJobs(trade: Int): Saved<List<Job>> = copy("suggestedJobs:$trade", ListSerializer(Job.serializer()))
     fun applicants(jobId: String): Saved<List<Applicant>> = copy("applicants:$jobId", ListSerializer(Applicant.serializer()))
     fun messages(conversationId: String): Saved<List<Message>> = copy("messages:$conversationId", ListSerializer(Message.serializer()))
+
+    /** What the user has written and the server does not have yet. */
+    val unsent: Saved<List<Unsent>> = copy("unsent", ListSerializer(Unsent.serializer()))
+
+    /** A conversation as the list of them has it. */
+    fun conversation(id: String): Saved<Conversation> = object : Saved<Conversation> {
+        override suspend fun read() = inbox.read()?.conversations?.firstOrNull { it.id == id }
+        override suspend fun write(value: Conversation) = Unit
+    }
 
     private fun <T> copy(name: String, serializer: KSerializer<T>): Saved<T> = JsonCopy(dao, json, prefix + name, serializer)
 }
