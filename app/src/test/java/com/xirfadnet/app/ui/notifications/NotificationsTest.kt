@@ -5,6 +5,7 @@ import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.messaging.LiveConnection
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.MessagingRepository
 import com.xirfadnet.app.data.messaging.NotificationsRepository
@@ -76,7 +77,8 @@ class NotificationsTest {
         server = FakeServer(this, answer)
         val client = server.client(session("t", 50.minutes, "w1"))
         val repository = NotificationsRepository(client)
-        live = LiveUpdates(client, auth, MessagingRepository(client), repository, server.keeper, changes, backgroundScope).also { it.start() }
+        val connection = LiveConnection(client, backgroundScope)
+        live = LiveUpdates(connection, auth, MessagingRepository(client), repository, server.keeper, changes, backgroundScope).also { it.start() }
         return NotificationsViewModel(pageTools(auth, cache, changes, notices), repository, live).also { look(it.notifications, it.unread) }
     }
 

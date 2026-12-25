@@ -12,19 +12,14 @@ import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.data.supabase.ApplicationScope
 import com.xirfadnet.app.data.supabase.SessionKeeper
 import com.xirfadnet.app.data.supabase.toAppError
-import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.HasRecord
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.RealtimeChannel
-import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
 import io.github.jan.supabase.realtime.postgresChangeFlow
-import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -43,7 +38,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -70,7 +64,7 @@ private fun topicsOf(notification: String?): Set<Topic> = when (notification) {
  */
 @Singleton
 class LiveUpdates @Inject constructor(
-    private val supabase: SupabaseClient,
+    private val connection: LiveConnection,
     private val auth: AuthRepository,
     private val messaging: MessagingRepository,
     private val notifications: NotificationsRepository,
@@ -101,15 +95,19 @@ class LiveUpdates @Inject constructor(
     /** Called when the app comes to the foreground; idempotent. */
     fun start() {
         if (session?.isActive == true) return
+        val before = session
         session = scope.launch {
+            before?.join() // it may still be leaving its channel
             launch { keeper.keepFresh() }
             auth.state.map { (it as? AuthState.SignedIn)?.userId }.distinctUntilChanged().collectLatest { userId ->
                 if (userId == null) {
                     _unread.value = UnreadCounts()
                 } else {
-                    launch { countMessages() }
-                    launch { countNotifications(userId) }
-                    stayConnected(userId)
+                    coroutineScope { // all of it ends when this user logs out
+                        launch { countMessages() }
+                        launch { countNotifications(userId) }
+                        stayConnected(userId)
+                    }
                 }
             }
         }
@@ -143,10 +141,9 @@ class LiveUpdates @Inject constructor(
         counts.copy(notifications = if (all) 0 else counts.notifications?.let { (it - 1).coerceAtLeast(0) })
     }
 
-    /** Called when the app goes to the background: the socket is closed until [start]. */
+    /** Called when the app goes to the background: nobody listens until [start]. */
     fun stop() {
         session?.cancel()
-        session = null
     }
 
     /** Counts now and after every change of the inbox. Changes that come while counting are counted together. */
@@ -158,7 +155,7 @@ class LiveUpdates @Inject constructor(
         notifications.unreadCount(userId).onSuccess { count -> _unread.update { it.copy(notifications = count) } }
     }
 
-    /** Listens for as long as the user stays; a connection that fails is opened again later. */
+    /** Listens for as long as the user stays. */
     private suspend fun stayConnected(userId: String) {
         while (true) {
             runCatchingApp(Throwable::toAppError) { listen(userId) }
@@ -168,23 +165,16 @@ class LiveUpdates @Inject constructor(
 
     private suspend fun listen(userId: String) {
         keeper.awaitFresh() // the server refuses to send rows for an ended token
-        val channel: RealtimeChannel = supabase.channel("user-$userId")
-        try {
-            coroutineScope {
-                channel.postgresChangeFlow<PostgresAction>(schema = "public") {
-                    table = "notifications"
-                    filter("user_id", FilterOperator.EQ, userId)
-                }.onEach { notified((it as? PostgresAction.Insert)?.decodeRecord<AppNotification>()?.type) }.launchIn(this)
-                channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "messages" }
-                    .onEach { if (it is HasRecord) arrived(it.decodeRecord<Message>()) }
-                    .launchIn(this)
-                channel.postgresChangeFlow<PostgresAction>(schema = "public") { table = "conversations" }.onEach { inboxChanged() }.launchIn(this)
-                channel.status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.onEach { connected() }.launchIn(this)
-                channel.subscribe()
-                awaitCancellation()
-            }
-        } finally {
-            withContext(NonCancellable) { supabase.realtime.removeChannel(channel) }
+        connection.join("user-$userId") { listening ->
+            postgresChangeFlow<PostgresAction>(schema = "public") {
+                table = "notifications"
+                filter("user_id", FilterOperator.EQ, userId)
+            }.onEach { notified((it as? PostgresAction.Insert)?.decodeRecord<AppNotification>()?.type) }.launchIn(listening)
+            postgresChangeFlow<PostgresAction>(schema = "public") { table = "messages" }
+                .onEach { if (it is HasRecord) arrived(it.decodeRecord<Message>()) }
+                .launchIn(listening)
+            postgresChangeFlow<PostgresAction>(schema = "public") { table = "conversations" }.onEach { inboxChanged() }.launchIn(listening)
+            status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.onEach { connected() }.launchIn(listening)
         }
     }
 

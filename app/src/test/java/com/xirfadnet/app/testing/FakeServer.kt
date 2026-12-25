@@ -52,7 +52,8 @@ class FakeServer(private val scope: TestScope, private val answer: suspend FakeS
 
     fun json(body: String, status: HttpStatusCode = HttpStatusCode.OK, range: String = "*/*") = Reply(body, status, range)
 
-    suspend fun client(stored: UserSession?): SupabaseClient {
+    /** The app's client on this server; without [live], a live connection is only a request that leads nowhere. */
+    suspend fun client(stored: UserSession?, live: FakeLive? = null): SupabaseClient {
         if (stored != null) sessions.saveSession(stored)
         val client = buildSupabaseClient(
             config = SupabaseConfig("https://example.supabase.co", ANON, "https://example.com"),
@@ -62,6 +63,7 @@ class FakeServer(private val scope: TestScope, private val answer: suspend FakeS
             codes = MemoryCodeVerifierCache(),
             keeper = keeper,
             dispatcher = dispatcher,
+            live = live,
         )
         // Stops the client's own jobs when the test ends
         scope.backgroundScope.launch {

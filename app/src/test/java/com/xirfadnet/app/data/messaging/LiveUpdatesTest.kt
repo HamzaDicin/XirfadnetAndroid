@@ -2,6 +2,7 @@ package com.xirfadnet.app.data.messaging
 
 import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
+import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.FakeServer
@@ -37,7 +38,10 @@ class LiveUpdatesTest {
     ): LiveUpdates {
         server = FakeServer(this) { request -> answer(request.table) }
         val client = server.client(stored)
-        return LiveUpdates(client, auth, MessagingRepository(client), NotificationsRepository(client), server.keeper, changes, backgroundScope)
+        return LiveUpdates(
+            LiveConnection(client, backgroundScope), auth, MessagingRepository(client), NotificationsRepository(client),
+            server.keeper, changes, backgroundScope,
+        )
     }
 
     private fun FakeServer.count(name: String, messages: Int = 3, notifications: Int = 5) =
@@ -78,6 +82,27 @@ class LiveUpdatesTest {
         advanceTimeBy(10.seconds)
         val added = server.requests.size - before
         assertTrue("one count and at most one after it, each of 2 requests; not $added requests", added <= 4)
+    }
+
+    @Test fun `nothing is counted any more for somebody who has logged out`() = runTest(timeout = 5.seconds) {
+        val live = live { name -> count(name) }
+        live.start()
+        advanceTimeBy(1.seconds)
+        auth.state.value = AuthState.SignedOut
+        advanceTimeBy(1.seconds)
+        var before = server.requests.size
+        changes.announce(Topic.Inbox, Topic.Notifications)
+        advanceTimeBy(1.seconds)
+        assertEquals(0, server.requests.size - before)
+        assertEquals(UnreadCounts(), live.unread.value)
+        auth.user("u2")
+        advanceTimeBy(1.seconds)
+        before = server.requests.size
+        changes.announce(Topic.Inbox, Topic.Notifications)
+        advanceTimeBy(1.seconds)
+        val asked = server.requests.drop(before)
+        assertEquals("messages and notifications, once each", 2, asked.size)
+        assertEquals(listOf("eq.u2"), asked.mapNotNull { it.url.parameters["user_id"] })
     }
 
     @Test fun `after reading something elsewhere the counts follow`() = runTest(timeout = 5.seconds) {

@@ -151,7 +151,7 @@ It is not shown in a conversation or in the admin area.
   `review_new` → Profile edit (worker; the website links `/dashboard/profile`) / Dashboard · `verification_approved` / `verification_rejected` (with reason) → Verification ·
   `tender_bid` → My tenders *(website until P5)* · unknown → Notifications.
 - [x] Bell badge (unread count, "9+"; counted on the server, the website counts its last 30), list with unread highlight, tap = mark read + open, mark all read, delete one.
-- [x] Realtime refresh while the app is open (the channel closes when the app goes to the background and reopens with fresh counts). (No system push until the FCM phase.)
+- [x] Realtime refresh while the app is open (the channel closes when the app goes to the background and reopens with fresh counts; one that the server has closed or refused is joined again, see `LiveConnection`). (No system push until the FCM phase.)
 
 ### 2.9 Reports — P4
 

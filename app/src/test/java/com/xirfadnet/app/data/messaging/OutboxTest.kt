@@ -53,7 +53,8 @@ class OutboxTest {
         server = FakeServer(this) { if (it.table == "messages") answer(it) else json("[]") }
         val client = server.client(session("t", 50.minutes, "w1"))
         val messaging = MessagingRepository(client)
-        live = LiveUpdates(client, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
+        val connection = LiveConnection(client, backgroundScope)
+        live = LiveUpdates(connection, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
         return Outbox(auth, messaging, live, cache, changes, notices, backgroundScope).also { runCurrent() }
     }
 

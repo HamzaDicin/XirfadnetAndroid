@@ -7,6 +7,7 @@ import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.ui.Notices
+import com.xirfadnet.app.data.messaging.LiveConnection
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.MessagingRepository
 import com.xirfadnet.app.data.messaging.NotificationsRepository
@@ -102,7 +103,8 @@ class ChatTest {
         server = FakeServer(this, answer)
         val client = server.client(session("t", 50.minutes, "w1"))
         val messaging = MessagingRepository(client)
-        live = LiveUpdates(client, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
+        val connection = LiveConnection(client, backgroundScope)
+        live = LiveUpdates(connection, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
         val outbox = Outbox(auth, messaging, live, cache, changes, notices, backgroundScope)
         return ChatViewModel(handle, pageTools(auth, cache, changes, notices), messaging, outbox, live).also { look(it.conversation, it.thread, it.older) }
     }
@@ -371,7 +373,8 @@ class ChatTest {
         server = FakeServer(this) { reply(it) }
         val client = server.client(session("t", 50.minutes, "w1"))
         val messaging = MessagingRepository(client)
-        live = LiveUpdates(client, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
+        val connection = LiveConnection(client, backgroundScope)
+        live = LiveUpdates(connection, auth, messaging, NotificationsRepository(client), server.keeper, changes, backgroundScope)
         val outbox = Outbox(auth, messaging, live, cache, changes, notices, backgroundScope)
         val page = ChatViewModel(handle, pageTools(auth, cache, changes), messaging, outbox, live)
         val watching = launch { page.thread.collect {} }

@@ -20,6 +20,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.realtime.websocket.RealtimeWebsocketFactory
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.storage.resumable.MemoryResumableCache
@@ -83,6 +84,7 @@ internal fun buildSupabaseClient(
     codes: CodeVerifierCache,
     keeper: SessionKeeper,
     dispatcher: CoroutineDispatcher? = null,
+    live: RealtimeWebsocketFactory? = null,
 ): SupabaseClient = createSupabaseClient(
     supabaseUrl = config.url.ifBlank { PLACEHOLDER_URL },
     supabaseKey = config.anonKey.ifBlank { "missing" },
@@ -114,7 +116,13 @@ internal fun buildSupabaseClient(
         transferTimeout = UPLOAD_TIMEOUT
         resumable { cache = MemoryResumableCache() } // not used; the default opens a preferences file for every request
     }
-    install(Realtime)
+    install(Realtime) {
+        websocketFactory = live
+        // LiveConnection says when there is to be a connection
+        connectOnSubscribe = false
+        disconnectOnNoSubscriptions = false
+        disconnectOnSessionLoss = false
+    }
     install(Functions)
 }.also(keeper::attach)
 
