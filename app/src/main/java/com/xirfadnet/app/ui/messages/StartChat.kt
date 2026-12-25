@@ -21,6 +21,8 @@ import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.messaging.MessagingRepository
+import com.xirfadnet.app.ui.navigation.ChatRoute
+import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -79,6 +81,9 @@ fun rememberStartChat(onOpen: (String) -> Unit, onMessage: (String) -> Unit): St
     }
     return StartChat(busy, viewModel::start)
 }
+
+@Composable
+fun rememberStartChat(nav: Navigator): StartChat = rememberStartChat({ nav.open(ChatRoute(it)) }, nav::say)
 
 /** Outlined "Message" button with the chat icon. */
 @Composable

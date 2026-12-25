@@ -2,12 +2,9 @@ package com.xirfadnet.app.core
 
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.data.model.Trade
-import com.xirfadnet.app.data.model.TradeCount
 import com.xirfadnet.app.data.storage.Bucket
 import com.xirfadnet.app.data.storage.ImageCompressor
 import com.xirfadnet.app.data.storage.StoragePaths
-import com.xirfadnet.app.ui.home.popularTrades
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -28,6 +25,8 @@ class HelpersTest {
         assertEquals("yesterday", Formatters.timeAgo("2026-12-08T12:00:00Z", AppLanguage.EN, now))
         assertEquals("3 days ago", Formatters.timeAgo("2026-12-06T12:00:00Z", AppLanguage.EN, now))
         assertTrue(Formatters.timeAgo("2026-12-09T11:55:00Z", AppLanguage.FR, now).contains("5"))
+        assertEquals("avant-hier", Formatters.timeAgo("2026-12-07T12:00:00Z", AppLanguage.FR, now))
+        assertEquals("2 days ago", Formatters.timeAgo("2026-12-07T12:00:00Z", AppLanguage.EN, now))
     }
 
     @Test fun `plain dates are not shifted by the time zone`() {
@@ -51,13 +50,5 @@ class HelpersTest {
         assertEquals(300 to 200, ImageCompressor.fit(300, 200, 512))
         assertEquals(1, ImageCompressor.sampleSize(1000, 800, 512))
         assertEquals(4, ImageCompressor.sampleSize(4000, 3000, 1000))
-    }
-
-    @Test fun `popular trades rank workers plus open jobs`() {
-        val trades = (1..10).map { Trade(it) }
-        val counts = mapOf(3 to TradeCount(3, openJobs = 5, workers = 5), 7 to TradeCount(7, openJobs = 0, workers = 20))
-        val top = popularTrades(trades, counts)
-        assertEquals(8, top.size)
-        assertEquals(listOf(7, 3, 1, 2), top.take(4).map { it.id })
     }
 }

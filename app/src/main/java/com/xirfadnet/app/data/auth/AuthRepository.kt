@@ -4,6 +4,7 @@ import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Profile
+import com.xirfadnet.app.data.model.Role
 import kotlinx.coroutines.flow.StateFlow
 
 sealed interface AuthState {
@@ -24,6 +25,12 @@ sealed interface AuthState {
         val adminChecked: Boolean = true,
     ) : AuthState
 }
+
+/** Whoever is logged in, or null. */
+val AuthState.user: AuthState.SignedIn? get() = this as? AuthState.SignedIn
+
+/** Null also as long as the profile has not been loaded. */
+val AuthState.role: Role? get() = user?.profile?.role
 
 data class EmployerSignup(
     val fullName: String,

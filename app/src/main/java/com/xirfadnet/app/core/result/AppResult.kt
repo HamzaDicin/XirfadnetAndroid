@@ -22,7 +22,19 @@ inline fun <T> AppResult<T>.onFailure(block: (AppError) -> Unit): AppResult<T> {
     return this
 }
 
+inline fun <T, R> AppResult<T>.map(change: (T) -> R): AppResult<R> = when (this) {
+    is AppResult.Success -> AppResult.Success(change(value))
+    is AppResult.Failure -> this
+}
+
 fun <T> AppResult<T>.getOrNull(): T? = (this as? AppResult.Success)?.value
+
+/** For one row: none means that it does not exist, or that this user may not see it. */
+fun <T : Any> AppResult<T?>.orNotFound(): AppResult<T> = when (this) {
+    is AppResult.Success -> value?.let { AppResult.Success(it) }
+        ?: AppResult.Failure(AppError(ErrorKind.NotFound, UiText.Res(ErrorMapper.messageRes(ErrorKind.NotFound))))
+    is AppResult.Failure -> this
+}
 
 /** Runs [block] and maps any exception (except cancellation) to an [AppError]. */
 suspend fun <T> runCatchingApp(mapper: (Throwable) -> AppError, block: suspend () -> T): AppResult<T> =

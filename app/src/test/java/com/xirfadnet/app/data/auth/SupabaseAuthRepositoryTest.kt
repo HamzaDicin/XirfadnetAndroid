@@ -60,7 +60,7 @@ class SupabaseAuthRepositoryTest {
     private val SupabaseAuthRepository.user get() = state.value as AuthState.SignedIn
 
     @Test fun `the app opens with the saved profile before the server has answered`() = runTest(timeout = 5.seconds) {
-        cache.save(cache.profile("u1"), Profile("u1", Role.Employer, "Amina"))
+        cache.profile("u1").write(Profile("u1", Role.Employer, "Amina"))
         val auth = repository(session("t", 50.minutes)) { awaitCancellation() }
         runCurrent()
         assertEquals("Amina", auth.user.profile?.fullName)
@@ -75,7 +75,7 @@ class SupabaseAuthRepositoryTest {
         advanceTimeBy(2.5.seconds)
         assertEquals("Ali Hassan", auth.user.profile?.fullName)
         assertTrue(auth.user.isAdmin)
-        assertEquals("the next start uses this copy", "Ali Hassan", cache.get(cache.profile("u1"))?.fullName)
+        assertEquals("the next start uses this copy", "Ali Hassan", cache.profile("u1").read()?.fullName)
     }
 
     @Test fun `the library losing track of the session does not hide the signed-in pages`() = runTest(timeout = 5.seconds) {
@@ -125,7 +125,7 @@ class SupabaseAuthRepositoryTest {
     }
 
     @Test fun `signing out works without a network and removes the saved copies`() = runTest(timeout = 5.seconds) {
-        cache.save(cache.profile("u1"), Profile("u1", Role.Employer, "Amina"))
+        cache.profile("u1").write(Profile("u1", Role.Employer, "Amina"))
         val auth = repository(session("t", 50.minutes)) { throw IOException("no network") }
         runCurrent()
         auth.signOut()

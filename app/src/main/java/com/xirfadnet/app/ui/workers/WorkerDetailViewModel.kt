@@ -4,115 +4,113 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import com.xirfadnet.app.core.result.AppError
+import com.xirfadnet.app.R
+import com.xirfadnet.app.core.load.Changes
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.core.load.Loader
+import com.xirfadnet.app.core.load.Loaders
+import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.result.getOrNull
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.toLoadable
+import com.xirfadnet.app.core.result.orNotFound
+import com.xirfadnet.app.core.ui.Toasts
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.market.WorkersRepository
 import com.xirfadnet.app.data.model.ContactInfo
 import com.xirfadnet.app.data.model.Review
 import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.model.WorkerDetail
+import com.xirfadnet.app.data.model.WorkerExtras
+import com.xirfadnet.app.data.model.WorkerSummary
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.data.reference.ReferenceRepository
 import com.xirfadnet.app.data.supabase.SupabaseConfig
+import com.xirfadnet.app.core.load.WHILE_SHOWN
 import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** Messages for the snackbar after a favourite change. */
-sealed interface FavouriteEvent {
-    data class Changed(val added: Boolean) : FavouriteEvent
-    data class Failed(val error: AppError) : FavouriteEvent
-}
-
+/** A worker's public page (WorkerDetail.tsx). Its parts load side by side, so a slow one does not hold up the others. */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WorkerDetailViewModel @Inject constructor(
     handle: SavedStateHandle,
     private val repository: WorkersRepository,
-    private val authRepository: AuthRepository,
+    authRepository: AuthRepository,
+    private val changes: Changes,
+    loaders: Loaders,
+    seen: Seen,
     reference: ReferenceRepository,
     config: SupabaseConfig,
 ) : ViewModel() {
     val id: String = handle.toRoute<WorkerDetailRoute>().id
     val shareUrl: String = SiteUrls.workerUrl(config.siteUrl, id)
     val auth: StateFlow<AuthState> = authRepository.state
-    val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
+    val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, WHILE_SHOWN, ReferenceData())
 
-    private val _worker = MutableStateFlow<Loadable<WorkerDetail?>>(Loadable.Loading)
-    val worker: StateFlow<Loadable<WorkerDetail?>> = _worker.asStateFlow()
-    private val _reviews = MutableStateFlow<Loadable<List<Review>>>(Loadable.Loading)
-    val reviews: StateFlow<Loadable<List<Review>>> = _reviews.asStateFlow()
+    private val summary = loaders.one(viewModelScope, Topic.Profile, seen = seen.workers[id]) { repository.worker(id).orNotFound() }
+    private val pictures = loaders.one(viewModelScope, Topic.Profile) { repository.extras(id) }
+    private val opinions = loaders.one(viewModelScope) { repository.reviews(id) }
+    val worker: StateFlow<Loaded<WorkerSummary>> = summary.state
+    val extras: StateFlow<Loaded<WorkerExtras>> = pictures.state
+    val reviews: StateFlow<Loaded<List<Review>>> = opinions.state
 
-    /** Phone numbers: only ever requested for a signed-in viewer (anonymous users have no grant). */
-    private val _contact = MutableStateFlow<ContactInfo?>(null)
-    val contact: StateFlow<ContactInfo?> = _contact.asStateFlow()
+    private val viewer = auth.map { (it as? AuthState.SignedIn)?.let { user -> user.userId to user.profile?.role } }.distinctUntilChanged()
 
-    /** null while unknown or when the viewer is not an employer. */
-    private val _favourite = MutableStateFlow<Boolean?>(null)
-    val favourite: StateFlow<Boolean?> = _favourite.asStateFlow()
-    private val _events = MutableSharedFlow<FavouriteEvent>(extraBufferCapacity = 1)
-    val events: SharedFlow<FavouriteEvent> = _events.asSharedFlow()
+    /** Phone numbers, only asked for when someone is logged in: visitors may not read them. */
+    val contact: StateFlow<ContactInfo?> = viewer
+        .map { user -> user?.let { loaders.one(viewModelScope, Topic.Profile) { repository.contact(id).orNotFound() } } }
+        .shown()
 
-    init {
-        load()
-        viewModelScope.launch {
-            authRepository.state.map { (it as? AuthState.SignedIn)?.let { s -> s.userId to s.profile?.role } }.distinctUntilChanged().collect { viewer ->
-                _contact.value = null
-                _favourite.value = null
-                if (viewer != null) {
-                    _contact.value = repository.contact(id).getOrNull()
-                    if (viewer.second == Role.Employer) _favourite.value = repository.isFavourite(viewer.first, id).getOrNull()
-                }
-            }
+    private val saved: StateFlow<Loader<Boolean>?> = viewer
+        .map { user ->
+            user?.takeIf { it.second == Role.Employer }
+                ?.let { (employer, _) -> loaders.one(viewModelScope, Topic.Favourites) { repository.isFavourite(employer, id) } }
         }
-    }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun load() {
-        viewModelScope.launch {
-            _worker.value = Loadable.Loading
-            _worker.value = repository.detail(id).toLoadable()
-        }
-        loadReviews()
-    }
+    /** Whether the employer has saved this worker; null for others, or as long as it is not known. */
+    val favourite: StateFlow<Boolean?> = saved.shown()
+    val messages = Toasts()
+    private var saving: Job? = null
 
-    fun loadReviews() {
-        viewModelScope.launch {
-            _reviews.value = Loadable.Loading
-            _reviews.value = repository.reviews(id).toLoadable()
-        }
-    }
+    private fun <T : Any> Flow<Loader<T>?>.shown(): StateFlow<T?> =
+        flatMapLatest { loader -> loader?.state?.map { it.value } ?: flowOf(null) }.stateIn(viewModelScope, WHILE_SHOWN, null)
 
+    fun refresh() = listOf(summary, pictures, opinions).forEach { it.refresh() }
+
+    fun refreshReviews() = opinions.refresh()
+
+    /** The heart changes at once, and back when the server refuses. */
     fun toggleFavourite() {
-        val me = authRepository.state.value as? AuthState.SignedIn ?: return
-        val current = _favourite.value ?: return
-        viewModelScope.launch {
-            when (val r = repository.setFavourite(me.userId, id, !current)) {
+        val employer = (auth.value as? AuthState.SignedIn)?.userId ?: return
+        val loader = saved.value ?: return
+        val before = loader.state.value.value ?: return
+        if (saving?.isActive == true) return
+        loader.update { !before }
+        saving = viewModelScope.launch {
+            when (val result = repository.setFavourite(employer, id, !before)) {
                 is AppResult.Success -> {
-                    _favourite.value = !current
-                    _events.tryEmit(FavouriteEvent.Changed(added = !current))
+                    messages.show(if (before) R.string.favourites_removed else R.string.favourites_added)
+                    changes.announce(Topic.Favourites)
                 }
-                is AppResult.Failure -> _events.tryEmit(FavouriteEvent.Failed(r.error))
+                is AppResult.Failure -> {
+                    loader.update { before }
+                    messages.show(result.error.message)
+                }
             }
         }
-    }
-
-    private companion object {
-        const val STOP_MS = 5_000L
     }
 }

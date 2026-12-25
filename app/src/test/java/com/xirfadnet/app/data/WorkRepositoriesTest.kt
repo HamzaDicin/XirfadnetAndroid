@@ -21,16 +21,24 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Phase 3 queries: applications, an employer's jobs and the applicant list. */
 class WorkRepositoriesTest {
-    private val requests = mutableListOf<HttpRequestData>()
+    private val requests = CopyOnWriteArrayList<HttpRequestData>()
 
     private fun client(vararg bodies: String, status: HttpStatusCode = HttpStatusCode.OK): SupabaseClient =
+        client(status) { bodies.getOrElse(requests.size) { "[]" } }
+
+    /** For requests that are sent at the same time: the answer depends on the table, not on which one comes first. */
+    private fun tables(vararg rows: Pair<String, String>): SupabaseClient =
+        client(HttpStatusCode.OK) { request -> rows.toMap()[request.url.encodedPath.substringAfterLast('/')] ?: "[]" }
+
+    private fun client(status: HttpStatusCode, answer: (HttpRequestData) -> String): SupabaseClient =
         createSupabaseClient("https://example.supabase.co", "anon") {
             defaultSerializer = KotlinXSerializer(Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true })
             httpEngine = MockEngine { request ->
-                val body = bodies.getOrElse(requests.size) { "[]" }
+                val body = answer(request)
                 requests += request
                 respond(body, status, headersOf(HttpHeaders.ContentType to listOf("application/json")))
             }
@@ -68,19 +76,19 @@ class WorkRepositoriesTest {
         val apps = """[{"id":"a1","job_id":"j1","worker_id":"w1","message":"Hi","status":"sent","created_at":"2026-12-01T10:00:00Z"}]"""
         val workers = """[{"id":"w1","full_name":"Omar"}]"""
         val phones = """[{"id":"w1","phone":"77000000","whatsapp":"77000001"}]"""
-        val repo = EmployerJobsRepository(client(apps, workers, phones))
+        val repo = EmployerJobsRepository(tables("applications" to apps, "worker_directory" to workers, "profiles" to phones))
         val list = (repo.applicants("j1") as AppResult.Success).value
         val a = list.single()
         assertEquals(ApplicationStatus.Sent, a.application.status)
         assertEquals("Omar", a.worker?.fullName)
         assertEquals("77000001", a.contact?.whatsapp)
         assertEquals(3, requests.size)
-        assertTrue(requests[1].url.encodedPath.endsWith("/worker_directory"))
         assertTrue(requests.drop(1).all { it.query().contains("id=in.(w1)") })
     }
 
-    @Test fun `applying inserts the worker's message`() = runTest {
-        ApplicationsRepository(client("")).apply("j1", "w1", "  I can start Monday ")
+    @Test fun `applying inserts the worker's message and gives the application back`() = runTest {
+        val r = ApplicationsRepository(client("""[{"id":"a1","job_id":"j1","worker_id":"w1","status":"sent"}]""")).apply("j1", "w1", "  I can start Monday ")
+        assertEquals("a1", (r as AppResult.Success).value.id)
         val req = requests.single()
         assertEquals(HttpMethod.Post, req.method)
         val text = req.text()

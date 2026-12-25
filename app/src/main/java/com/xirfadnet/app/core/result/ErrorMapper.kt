@@ -7,7 +7,7 @@ enum class ErrorKind {
     InvalidCredentials, PhoneTaken, InvalidPhone, WeakPassword, InvalidName, RateLimited, EmailTaken,
     EmailNotConfirmed, JobNotOpen, ReviewNotAllowed, Suspended, InvalidParticipants, AdminOwnerOnly,
     CannotDeleteSelf, TenderNotOpen, OwnTender, TenderRateLimited, Spam, Duplicate, Forbidden,
-    FileTooLarge, FileType, Network, Generic,
+    FileTooLarge, FileType, NotFound, Network, Generic,
 }
 
 /**
@@ -77,6 +77,7 @@ object ErrorMapper {
         ErrorKind.Forbidden -> R.string.errors_forbidden
         ErrorKind.FileTooLarge -> R.string.errors_fileTooLarge
         ErrorKind.FileType -> R.string.errors_fileType
+        ErrorKind.NotFound -> R.string.notFound_title
         ErrorKind.Network -> R.string.errors_network
         ErrorKind.Generic -> R.string.errors_generic
     }

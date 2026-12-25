@@ -1,0 +1,83 @@
+package com.xirfadnet.app.data.db
+
+import com.xirfadnet.app.core.load.Saved
+import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.data.model.AppNotification
+import com.xirfadnet.app.data.model.Inbox
+import com.xirfadnet.app.data.model.Job
+import com.xirfadnet.app.data.model.Message
+import com.xirfadnet.app.data.model.MyApplication
+import com.xirfadnet.app.data.model.MyJob
+import com.xirfadnet.app.data.model.Profile
+import com.xirfadnet.app.data.model.PublicStats
+import com.xirfadnet.app.data.model.Tender
+import com.xirfadnet.app.data.model.TradeCount
+import com.xirfadnet.app.data.model.WorkerSummary
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** One JSON document of the `cached_json` table. A document this version of the app cannot read counts as none. */
+private class JsonCopy<T>(
+    private val dao: UserCacheDao,
+    private val json: Json,
+    private val key: String,
+    private val serializer: KSerializer<T>,
+) : Saved<T> {
+    override suspend fun read(): T? = dao.get(key)?.let { row -> runCatching { json.decodeFromString(serializer, row.json) }.getOrNull() }
+
+    override suspend fun write(value: T) = dao.put(CachedJson(key, json.encodeToString(serializer, value), System.currentTimeMillis()))
+}
+
+/**
+ * What the signed-in user saw last, so that their pages are there at once and also without a network. Each key holds
+ * the user's id: one user never sees another's copy. Everything is removed when the user signs out.
+ */
+@Singleton
+class UserCache @Inject constructor(private val dao: UserCacheDao, private val json: Json) {
+    fun profile(userId: String): Saved<Profile> = copy(userId, "profile", Profile.serializer())
+    fun myJobs(userId: String): Saved<List<MyJob>> = copy(userId, "myJobs", ListSerializer(MyJob.serializer()))
+    fun myApplications(userId: String): Saved<List<MyApplication>> = copy(userId, "myApplications", ListSerializer(MyApplication.serializer()))
+    fun inbox(userId: String): Saved<Inbox> = copy(userId, "inbox", Inbox.serializer())
+    fun messages(userId: String, conversationId: String): Saved<List<Message>> =
+        copy(userId, "messages:$conversationId", ListSerializer(Message.serializer()))
+    fun notifications(userId: String): Saved<List<AppNotification>> = copy(userId, "notifications", ListSerializer(AppNotification.serializer()))
+    fun favourites(userId: String): Saved<List<WorkerSummary>> = copy(userId, "favourites", ListSerializer(WorkerSummary.serializer()))
+
+    private fun <T> copy(userId: String, name: String, serializer: KSerializer<T>): Saved<T> =
+        JsonCopy(dao, json, "$PREFIX$userId:$name", serializer)
+
+    /** Runs [fetch]; saves a success, and answers a network failure with the saved copy when there is one. */
+    suspend fun <T> load(copy: Saved<T>, fetch: suspend () -> AppResult<T>): AppResult<T> =
+        when (val r = fetch()) {
+            is AppResult.Success -> r.also { copy.write(it.value) }
+            is AppResult.Failure -> if (r.error.kind == ErrorKind.Network) copy.read()?.let { AppResult.Success(it) } ?: r else r
+        }
+
+    /** Called on sign-out: the next person on this phone starts empty. */
+    suspend fun clear() = dao.deletePrefix(PREFIX)
+
+    private companion object {
+        const val PREFIX = "user:"
+    }
+}
+
+/** What anyone may see: the home page and the beginning of the public lists. Never holds phone numbers. */
+@Singleton
+class PublicCache @Inject constructor(private val dao: UserCacheDao, private val json: Json) {
+    val stats: Saved<PublicStats> = copy("stats", PublicStats.serializer())
+    val tradeCounts: Saved<List<TradeCount>> = copy("tradeCounts", ListSerializer(TradeCount.serializer()))
+    val latestJobs: Saved<List<Job>> = copy("latestJobs", ListSerializer(Job.serializer()))
+    val featuredWorkers: Saved<List<WorkerSummary>> = copy("featuredWorkers", ListSerializer(WorkerSummary.serializer()))
+    val latestTenders: Saved<List<Tender>> = copy("latestTenders", ListSerializer(Tender.serializer()))
+
+    /** The lists as they open, without filters. */
+    val jobs: Saved<List<Job>> = copy("jobs", ListSerializer(Job.serializer()))
+    val workers: Saved<List<WorkerSummary>> = copy("workers", ListSerializer(WorkerSummary.serializer()))
+    val tenders: Saved<List<Tender>> = copy("tenders", ListSerializer(Tender.serializer()))
+
+    private fun <T> copy(name: String, serializer: KSerializer<T>): Saved<T> = JsonCopy(dao, json, "public:$name", serializer)
+}

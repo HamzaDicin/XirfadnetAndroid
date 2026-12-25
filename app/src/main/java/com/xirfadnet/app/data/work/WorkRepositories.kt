@@ -94,9 +94,9 @@ class ApplicationsRepository @Inject constructor(private val supabase: SupabaseC
         }.decodeSingleOrNull<Application>()
     }
 
-    /** The server forces status "sent" and refuses jobs that are not open (job_not_open). */
-    suspend fun apply(jobId: String, workerId: String, message: String): AppResult<Unit> = runCatchingApp(::mapError) {
-        supabase.from("applications").insert(ApplicationRow(jobId, workerId, message.trim()))
+    /** The server forces status "sent", refuses jobs that are not open (job_not_open), and answers with the new application. */
+    suspend fun apply(jobId: String, workerId: String, message: String): AppResult<Application> = runCatchingApp(::mapError) {
+        supabase.from("applications").insert(ApplicationRow(jobId, workerId, message.trim())) { select() }.decodeSingle<Application>()
     }
 
     suspend fun withdraw(applicationId: String): AppResult<Unit> = runCatchingApp(::mapError) {

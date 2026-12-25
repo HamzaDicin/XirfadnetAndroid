@@ -3,10 +3,10 @@ package com.xirfadnet.app.core.i18n
 import java.util.Locale
 
 /** The app's languages. Somali exists on the website but not in the app; its *_so columns are never written. */
-enum class AppLanguage(val code: String, val label: String, val formatLocale: Locale) {
-    FR("fr", "Français", Locale.FRENCH),
-    EN("en", "English", Locale.UK),
-    AR("ar", "العربية", Locale.Builder().setLanguage("ar").setRegion("DJ").build()),
+enum class AppLanguage(val code: String, val label: String, val short: String, val formatLocale: Locale) {
+    FR("fr", "Français", "FR", Locale.FRENCH),
+    EN("en", "English", "EN", Locale.UK),
+    AR("ar", "العربية", "ع", Locale.Builder().setLanguage("ar").setRegion("DJ").build()),
     ;
 
     val isRtl: Boolean get() = this == AR

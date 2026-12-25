@@ -3,6 +3,7 @@ package com.xirfadnet.app.core.load
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.result.orNotFound
 import com.xirfadnet.app.core.ui.UiText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -91,6 +92,13 @@ class LoaderTest {
         val loader = loader(Copy("old")) { refused }
         look(loader)
         assertEquals(Loaded(null, loading = false, error = refused.error), loader.state.value)
+    }
+
+    @Test fun `what no longer exists is not shown any more`() = runTest {
+        val loader = loader(Copy("a deleted job")) { AppResult.Success<String?>(null).orNotFound() }
+        look(loader)
+        assertNull(loader.state.value.value)
+        assertEquals(ErrorKind.NotFound, loader.state.value.error?.kind)
     }
 
     @Test fun `coming back to the page loads again only what is older than half a minute`() = runTest {

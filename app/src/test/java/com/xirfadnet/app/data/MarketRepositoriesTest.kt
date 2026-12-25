@@ -3,11 +3,14 @@ package com.xirfadnet.app.data
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.data.market.JobFilter
 import com.xirfadnet.app.data.market.JobsRepository
+import com.xirfadnet.app.data.market.Seen
+import com.xirfadnet.app.data.market.TendersRepository
 import com.xirfadnet.app.data.market.WorkerFilter
 import com.xirfadnet.app.data.market.WorkerSort
 import com.xirfadnet.app.data.market.WorkersRepository
 import com.xirfadnet.app.data.market.sanitizeSearch
 import com.xirfadnet.app.data.model.EmployerType
+import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.PayType
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
@@ -22,6 +25,7 @@ import io.ktor.http.headersOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -73,6 +77,27 @@ class MarketRepositoriesTest {
         assertTrue(q, q.contains("availability=eq.available"))
         assertTrue(q, q.contains("is_verified=eq.true"))
         assertTrue(q, q.contains("avg_rating.desc"))
+    }
+
+    @Test fun `what a list has loaded is known to the page that opens from it`() = runTest {
+        val seen = Seen()
+        JobsRepository(client("""[{"id":"j1","employer_id":"e1","title":"Mason"},{"id":"j2","employer_id":"e1"}]"""), seen).page(JobFilter(), 0, 12)
+        WorkersRepository(client("""[{"id":"w1","full_name":"Ali"}]"""), seen).featured()
+        TendersRepository(client("""[{"id":"t1","title":"Roof"}]"""), seen).latestOpen()
+        assertEquals("Mason", seen.jobs["j1"]?.title)
+        assertEquals("Ali", seen.workers["w1"]?.fullName)
+        assertEquals("Roof", seen.tenders["t1"]?.title)
+        assertNull(seen.jobs["w1"])
+    }
+
+    @Test fun `only the latest rows are kept, with their newest content`() = runTest {
+        val seen = Seen()
+        fun rows(ids: IntRange, title: String) = ids.map { Job(id = "j$it", employerId = "e1", title = title) }
+        seen.jobs.add(rows(1..300, "old"))
+        seen.jobs.add(rows(1..10, "new"))
+        seen.jobs.add(rows(301..500, "old"))
+        assertEquals("new", seen.jobs["j10"]?.title)
+        assertNull(seen.jobs["j11"])
     }
 
     @Test fun `a permission error becomes a failure, not a crash`() = runTest {

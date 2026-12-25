@@ -34,9 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
@@ -220,16 +224,23 @@ fun UnderlineTabs(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, m
     }
 }
 
-/** A bordered white panel with 8 dp corners. */
+/** A bordered panel with 8 dp corners: white, or the colour of the page when it is not [filled]. */
 @Composable
-fun XnCard(modifier: Modifier = Modifier, padding: Dp = 20.dp, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun XnCard(
+    modifier: Modifier = Modifier,
+    padding: Dp = 20.dp,
+    filled: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val shape = MaterialTheme.shapes.large
+    val color = if (filled) siteColors.card else siteColors.background
     val border = BorderStroke(1.dp, siteColors.border)
     val inner: @Composable () -> Unit = { Column(Modifier.fillMaxWidth().padding(padding), content = content) }
     if (onClick != null) {
-        Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, color = siteColors.card, border = border, content = inner)
+        Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, color = color, border = border, content = inner)
     } else {
-        Surface(modifier = modifier.fillMaxWidth(), shape = shape, color = siteColors.card, border = border, content = inner)
+        Surface(modifier = modifier.fillMaxWidth(), shape = shape, color = color, border = border, content = inner)
     }
 }
 
@@ -244,6 +255,14 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, subtitle: String
         action?.invoke()
     }
 }
+
+private const val NEAR = 0.06f
+private const val FAR = 0.18f
+
+/** The website's soft shadow under the few things that lie above the page: the search of the home page, the save bar. */
+fun Modifier.lift(shape: Shape): Modifier = this
+    .dropShadow(shape, Shadow(radius = 32.dp, color = Color.Black.copy(alpha = FAR), spread = (-8).dp, offset = DpOffset(0.dp, 12.dp)))
+    .dropShadow(shape, Shadow(radius = 2.dp, color = Color.Black.copy(alpha = NEAR), offset = DpOffset(0.dp, 1.dp)))
 
 /** Filters in a quiet grey panel above a list. */
 @Composable

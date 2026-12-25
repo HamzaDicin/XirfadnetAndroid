@@ -4,25 +4,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,21 +24,30 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.asString
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.ReportReason
 import com.xirfadnet.app.data.model.ReportTarget
 import com.xirfadnet.app.data.support.SupportRepository
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ButtonSize
+import com.xirfadnet.app.ui.components.DialogButtons
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.FormField
-import com.xirfadnet.app.ui.components.LoadingButton
+import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.Picker
 import com.xirfadnet.app.ui.components.PickerOption
+import com.xirfadnet.app.ui.components.XnButton
+import com.xirfadnet.app.ui.components.XnSheet
+import com.xirfadnet.app.ui.navigation.LoginRoute
+import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 const val REPORT_DETAILS_MAX = 1000
 
@@ -64,9 +62,10 @@ class ReportViewModel @Inject constructor(
     val state: StateFlow<ReportUiState> = _state.asStateFlow()
 
     fun submit(target: ReportTarget, targetId: String, reason: ReportReason, details: String, onSent: () -> Unit) {
-        val user = auth.state.value as? AuthState.SignedIn ?: return
+        val user = auth.state.value.user ?: return
+        if (_state.value.busy) return
+        _state.value = ReportUiState(busy = true)
         viewModelScope.launch {
-            _state.value = ReportUiState(busy = true)
             when (val r = support.report(user.userId, target, targetId, reason, details.take(REPORT_DETAILS_MAX))) {
                 is AppResult.Success -> {
                     _state.value = ReportUiState()
@@ -78,15 +77,21 @@ class ReportViewModel @Inject constructor(
     }
 }
 
-/** The "Report" link; opens the report sheet, or the login screen for signed-out users (ReportDialog.tsx). */
+/** The quiet "Report" link; opens the report sheet, or the login page for visitors (ReportDialog.tsx). */
 @Composable
-fun ReportButton(target: ReportTarget, targetId: String, signedIn: Boolean, onLogin: () -> Unit, onSent: () -> Unit) {
+fun ReportButton(
+    target: ReportTarget,
+    targetId: String,
+    signedIn: Boolean,
+    onLogin: () -> Unit,
+    onSent: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { if (signedIn) open = true else onLogin() },
-        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-        Icon(Lucide.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.report_button), modifier = Modifier.padding(start = 6.dp))
-    }
+    XnButton(
+        stringResource(R.string.report_button), { if (signedIn) open = true else onLogin() }, modifier,
+        kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = Lucide.Flag, contentColor = siteColors.mutedText,
+    )
     if (open) {
         ReportSheet(target, targetId, onDismiss = { open = false }, onSent = {
             open = false
@@ -95,14 +100,44 @@ fun ReportButton(target: ReportTarget, targetId: String, signedIn: Boolean, onLo
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The quiet links under a job, a worker or a tender. Whoever is asked to log in first comes back to this page ([next]). */
+@Composable
+fun ShareAndReport(
+    title: String,
+    url: String,
+    target: ReportTarget,
+    targetId: String,
+    auth: AuthState,
+    mine: Boolean,
+    next: String,
+    nav: Navigator,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val share = stringResource(R.string.app_share)
+    val sent = stringResource(R.string.report_sent)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        XnButton(
+            share, { Intents.share(context, title, url, share) }, Modifier.offset(x = -SMALL_BUTTON_PADDING),
+            kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = Lucide.Share, contentColor = siteColors.mutedText,
+        )
+        if (!mine) {
+            ReportButton(
+                target, targetId, auth.user != null, onLogin = { nav.open(LoginRoute(next)) }, onSent = { nav.say(sent) },
+                Modifier.offset(x = SMALL_BUTTON_PADDING),
+            )
+        }
+    }
+}
+
+/** So that the texts, not the invisible edges of the buttons, stand in line with the page. */
+private val SMALL_BUTTON_PADDING = 12.dp
+
 @Composable
 private fun ReportSheet(target: ReportTarget, targetId: String, onDismiss: () -> Unit, onSent: () -> Unit, viewModel: ReportViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var reason by rememberSaveable { mutableStateOf(ReportReason.Spam) }
     var details by rememberSaveable { mutableStateOf("") }
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
     val title = when (target) {
         ReportTarget.User -> R.string.report_titleUser
         ReportTarget.Job -> R.string.report_titleJob
@@ -115,30 +150,21 @@ private fun ReportSheet(target: ReportTarget, targetId: String, onDismiss: () ->
         ReportReason.FakeProfile to R.string.report_reasons_fake_profile,
         ReportReason.Other to R.string.report_reasons_other,
     ).map { (r, label) -> PickerOption(r, stringResource(label)) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.report_description), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Picker(stringResource(R.string.report_reason), reasons, reason, { reason = it }, Modifier.fillMaxWidth())
+    XnSheet(
+        stringResource(title), onDismiss, description = stringResource(R.string.report_description), busy = state.busy,
+        footer = { close ->
+            DialogButtons(
+                stringResource(R.string.report_submit), { viewModel.submit(target, targetId, reason, details, onSent) }, close,
+                kind = ButtonKind.Danger, busy = state.busy,
+            )
+        },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Picker(stringResource(R.string.report_reason), reasons, reason, { reason = it })
             FormField(
-                value = details,
-                onValueChange = { details = it.take(REPORT_DETAILS_MAX) },
-                label = R.string.report_details,
-                hint = R.string.report_detailsHint,
-                singleLine = false,
+                details, { details = it.take(REPORT_DETAILS_MAX) }, R.string.report_details, hint = R.string.report_detailsHint, singleLine = false,
             )
             state.error?.let { ErrorBanner(it.message.asString()) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() } }, modifier = Modifier.weight(1f)) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-                LoadingButton(
-                    text = stringResource(R.string.report_submit),
-                    onClick = { viewModel.submit(target, targetId, reason, details, onSent) },
-                    loading = state.busy,
-                    modifier = Modifier.weight(1f),
-                )
-            }
         }
     }
 }

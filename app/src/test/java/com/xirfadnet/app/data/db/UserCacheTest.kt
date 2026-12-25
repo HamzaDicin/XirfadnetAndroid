@@ -8,6 +8,7 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.model.Inbox
+import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.MyJob
 import com.xirfadnet.app.data.supabase.SupabaseModule
 import kotlinx.coroutines.runBlocking
@@ -53,25 +54,28 @@ class UserCacheTest {
 
     @Test fun `each user has their own copy`() = runBlocking {
         cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) }
-        assertNull(cache.get(cache.myJobs("u2")))
+        assertNull(cache.myJobs("u2").read())
         assertEquals(offline, cache.load(cache.myJobs("u2")) { offline })
     }
 
-    @Test fun `sign-out removes the user's lists but not the site data`() = runBlocking {
+    @Test fun `sign-out removes the user's lists but not what anyone may see`() = runBlocking {
         val dao = db.reference()
         dao.putJson(CachedJson("site_settings", "{}", 0))
+        val public = PublicCache(db.userCache(), SupabaseModule.json())
+        public.latestJobs.write(listOf(Job(id = "j1", employerId = "e1", title = "Mason")))
         cache.load(cache.myJobs("u1")) { AppResult.Success(jobs) }
         cache.load(cache.inbox("u1")) { AppResult.Success(Inbox(emptyList(), mapOf("c1" to 2))) }
-        assertEquals(mapOf("c1" to 2), cache.get(cache.inbox("u1"))?.unread)
+        assertEquals(mapOf("c1" to 2), cache.inbox("u1").read()?.unread)
         cache.clear()
-        assertNull(cache.get(cache.myJobs("u1")))
-        assertNull(cache.get(cache.inbox("u1")))
+        assertNull(cache.myJobs("u1").read())
+        assertNull(cache.inbox("u1").read())
         assertTrue(db.userCache().get("site_settings") != null)
+        assertEquals("Mason", public.latestJobs.read()?.single()?.title)
     }
 
     @Test fun `an unreadable copy counts as no copy`() = runBlocking {
-        db.userCache().put(CachedJson(cache.myJobs("u1").key, "not json", 0))
-        assertNull(cache.get(cache.myJobs("u1")))
+        db.userCache().put(CachedJson("user:u1:myJobs", "not json", 0))
+        assertNull(cache.myJobs("u1").read())
         assertEquals(offline, cache.load(cache.myJobs("u1")) { offline })
     }
 }

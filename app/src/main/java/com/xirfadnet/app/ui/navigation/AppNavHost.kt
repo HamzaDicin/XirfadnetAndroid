@@ -1,45 +1,26 @@
 package com.xirfadnet.app.ui.navigation
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -48,14 +29,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.xirfadnet.app.R
-import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.role
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.account.AccountLinks
 import com.xirfadnet.app.ui.account.AccountScreen
-import com.xirfadnet.app.ui.account.themeLabel
 import com.xirfadnet.app.ui.admin.AdminDestination
 import com.xirfadnet.app.ui.admin.AdminHomeScreen
 import com.xirfadnet.app.ui.admin.AdminInboxScreen
@@ -79,16 +59,15 @@ import com.xirfadnet.app.ui.auth.ResetPasswordRoute as ResetPasswordContent
 import com.xirfadnet.app.ui.auth.SignupRoute as SignupContent
 import com.xirfadnet.app.ui.components.AnnouncementBanner
 import com.xirfadnet.app.ui.components.OfflineBanner
-import com.xirfadnet.app.ui.components.XnLogo
+import com.xirfadnet.app.ui.components.RowSkeletons
+import com.xirfadnet.app.ui.components.SuspendedBanner
 import com.xirfadnet.app.ui.dashboard.DashboardActions
 import com.xirfadnet.app.ui.dashboard.DashboardScreen
-import com.xirfadnet.app.ui.home.HomeActions
 import com.xirfadnet.app.ui.home.HomeScreen
 import com.xirfadnet.app.ui.info.AboutScreen
 import com.xirfadnet.app.ui.info.ContactScreen
 import com.xirfadnet.app.ui.info.LegalScreen
 import com.xirfadnet.app.ui.info.NotFoundScreen
-import com.xirfadnet.app.ui.jobs.JobDetailActions
 import com.xirfadnet.app.ui.jobs.JobDetailScreen
 import com.xirfadnet.app.ui.jobs.JobsScreen
 import com.xirfadnet.app.ui.messages.ChatActions
@@ -107,7 +86,7 @@ import com.xirfadnet.app.ui.tenders.TenderManageScreen
 import com.xirfadnet.app.ui.tenders.TenderNewActions
 import com.xirfadnet.app.ui.tenders.TenderNewScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
-import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.verification.VerificationScreen
 import com.xirfadnet.app.ui.work.ApplicantsActions
 import com.xirfadnet.app.ui.work.ApplicantsScreen
@@ -117,46 +96,12 @@ import com.xirfadnet.app.ui.work.JobFormScreen
 import com.xirfadnet.app.ui.work.MyApplicationsScreen
 import com.xirfadnet.app.ui.work.MyJobsActions
 import com.xirfadnet.app.ui.work.MyJobsScreen
-import com.xirfadnet.app.ui.workers.WorkerDetailActions
 import com.xirfadnet.app.ui.workers.WorkerDetailScreen
 import com.xirfadnet.app.ui.workers.WorkersScreen
-import kotlin.reflect.KClass
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
-private data class BottomItem(val route: Any, val routeClass: KClass<*>, val label: Int, val icon: ImageVector, val badge: Long = 0)
-
-/** Badge text as the website's bell: the number, or "9+". */
-fun badgeText(count: Long): String = if (count > BADGE_MAX) "$BADGE_MAX+" else count.toString()
-
-private const val BADGE_MAX = 9L
-
-/**
- * Bottom bar by role: workers and employers get Messages and Dashboard; signed-out users get
- * Tenders and Log in; admins get Tenders and Admin (MobileNav.tsx). The admin entry only ever
- * shows when is_admin() is true.
- */
-private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem> = buildList {
-    add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Lucide.Home))
-    add(BottomItem(JobsRoute(), JobsRoute::class, R.string.nav_jobs, Lucide.Briefcase))
-    add(BottomItem(WorkersRoute(), WorkersRoute::class, R.string.nav_workers, Lucide.Users))
-    val signedIn = state as? AuthState.SignedIn
-    if (signedIn == null || signedIn.isAdmin) {
-        add(BottomItem(TendersRoute, TendersRoute::class, R.string.nav_tendersShort, Lucide.FileText))
-    }
-    if (signedIn != null && !signedIn.isAdmin) {
-        add(BottomItem(MessagesRoute, MessagesRoute::class, R.string.nav_messages, Lucide.MessageCircle, unreadMessages))
-    }
-    if (signedIn?.isAdmin == true) {
-        add(BottomItem(AdminRoute, AdminRoute::class, R.string.nav_admin, Lucide.ShieldCheck))
-    } else if (signedIn != null) {
-        add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Lucide.LayoutDashboard))
-    } else {
-        add(BottomItem(LoginRoute(), LoginRoute::class, R.string.nav_login, Lucide.LogIn))
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+/** The whole app: the header, the bottom bar and the page between them. */
 @Composable
 fun AppNavHost(
     appViewModel: AppViewModel,
@@ -164,335 +109,368 @@ fun AppNavHost(
     onDeepLinkHandled: () -> Unit,
     navController: NavHostController = rememberNavController(),
 ) {
-    val authState by appViewModel.authState.collectAsStateWithLifecycle()
-    val theme by appViewModel.theme.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val backStack by navController.currentBackStackEntryAsState()
-    val destination = backStack?.destination
-    val passwordUpdated = stringResource(R.string.auth_passwordUpdated)
-    val reportSent = stringResource(R.string.report_sent)
-    val welcome = stringResource(R.string.auth_welcome)
-    val online by appViewModel.online.collectAsStateWithLifecycle()
-    val settings by appViewModel.settings.collectAsStateWithLifecycle()
-    val announcementDismissed by appViewModel.announcementDismissed.collectAsStateWithLifecycle()
-    val showMessage: (String) -> Unit = { message -> scope.launch { snackbar.showSnackbar(message) } }
-    val unread by appViewModel.unread.collectAsStateWithLifecycle()
-    val inChat = destination?.hasRoute(ChatRoute::class) == true
+    val messages = remember { SnackbarHostState() }
+    val say = rememberSay(messages)
+    var leaving by remember { mutableStateOf(false) }
+    val signOut = remember(appViewModel) {
+        {
+            leaving = true
+            appViewModel.signOut()
+        }
+    }
+    val pages = remember(appViewModel, navController, say) { Pages(navController, appViewModel, say, signOut) }
 
     LifecycleResumeEffect(appViewModel) {
         appViewModel.foreground(true)
         onPauseOrDispose { appViewModel.foreground(false) }
     }
+    AccountEffect(appViewModel.authState, navController, byItself = { !leaving }) { leaving = false }
+    DeepLinkEffect(deepLink, appViewModel.authState, navController, onDeepLinkHandled)
 
-
-    DeepLinkEffect(deepLink, appViewModel, navController, onDeepLinkHandled)
-
-    fun goTopLevel(route: Any) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+    AppFrame(messages, header = { Top(appViewModel, pages.around, signOut) }, bottomBar = { Bottom(appViewModel, navController, pages.around) }) {
+        NavHost(
+            navController, startDestination = HomeRoute,
+            enterTransition = { fadeIn(tween(FADE_MS)) }, exitTransition = { fadeOut(tween(FADE_MS)) },
+        ) {
+            publicPages(pages)
+            tenderPages(pages)
+            loginPages(pages)
+            dashboardPages(pages)
+            messagePages(pages)
+            adminPages(pages)
         }
-    }
-
-    fun afterSignIn(message: String?, route: Any = DashboardRoute) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id)
-            launchSingleTop = true
-        }
-        if (message != null) scope.launch { snackbar.showSnackbar(message) }
-    }
-
-    Scaffold(
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = { XnLogo(height = 36.dp) },
-                actions = {
-                    if (authState is AuthState.SignedIn) {
-                        NotificationBell(unread.notifications) { navController.navigate(NotificationsRoute) { launchSingleTop = true } }
-                    }
-                    LanguageMenu(appViewModel.language, appViewModel::setLanguage)
-                    ThemeMenu(theme, appViewModel::setTheme)
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-        bottomBar = {
-            if (!inChat) NavigationBar {
-                bottomItems(authState, unread.messages).forEach { item ->
-                    NavigationBarItem(
-                        selected = destination?.hierarchy?.any { it.hasRoute(item.routeClass) } == true,
-                        onClick = { goTopLevel(item.route) },
-                        icon = { BadgedIcon(item.icon, item.badge) },
-                        label = { Text(stringResource(item.label)) },
-                    )
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-      Column(Modifier.padding(padding).consumeWindowInsets(padding)) {
-        if (!online) OfflineBanner()
-        val announcement = settings?.announcement(appViewModel.language).orEmpty()
-        if (announcement.isNotBlank() && !announcementDismissed) AnnouncementBanner(announcement, appViewModel::dismissAnnouncement)
-        NavHost(navController, startDestination = HomeRoute, modifier = Modifier.weight(1f)) {
-            composable<HomeRoute> {
-                HomeScreen(
-                    signedIn = authState is AuthState.SignedIn,
-                    actions = HomeActions(
-                        search = { workers, trade, location ->
-                            navController.navigate(if (workers) WorkersRoute(trade, location) else JobsRoute(trade, location))
-                        },
-                        signup = { employer -> navController.navigate(SignupRoute(employer)) },
-                        dashboard = { goTopLevel(DashboardRoute) },
-                        job = { navController.navigate(JobDetailRoute(it)) },
-                        worker = { navController.navigate(WorkerDetailRoute(it)) },
-                        tender = { navController.navigate(TenderDetailRoute(it)) },
-                        allJobs = { goTopLevel(JobsRoute()) },
-                        allWorkers = { goTopLevel(WorkersRoute()) },
-                        allTenders = { navController.navigate(TendersRoute) },
-                        postTender = { navController.navigate(TenderNewRoute) },
-                        postJob = {
-                            when (val a = authState) {
-                                is AuthState.SignedIn ->
-                                    if (a.profile?.role == Role.Employer) navController.navigate(JobFormRoute()) else goTopLevel(DashboardRoute)
-                                else -> navController.navigate(SignupRoute(employer = true))
-                            }
-                        },
-                        about = { navController.navigate(AboutRoute) },
-                    ),
-                )
-            }
-            marketGraph(navController, showMessage, reportSent, ::goTopLevel)
-            composable<AboutRoute> {
-                AboutScreen(
-                    onSignup = { navController.navigate(SignupRoute()) },
-                    onContact = { navController.navigate(ContactRoute) },
-                    onTerms = { navController.navigate(LegalRoute(privacy = false)) },
-                    onPrivacy = { navController.navigate(LegalRoute(privacy = true)) },
-                )
-            }
-            composable<ContactRoute> { ContactScreen() }
-            composable<LegalRoute> { entry -> LegalScreen(entry.toRoute<LegalRoute>().privacy) }
-            composable<ProfileEditRoute> {
-                SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute()) }) {
-                    ProfileEditScreen(
-                        ProfileEditActions(
-                            viewPublic = { navController.navigate(WorkerDetailRoute(it)) },
-                            verification = { navController.navigate(VerificationRoute) },
-                            message = showMessage,
-                        ),
-                    )
-                }
-            }
-            composable<LoginRoute> { entry ->
-                val next = entry.toRoute<LoginRoute>().next
-                LoginContent(
-                    onSignedIn = { afterSignIn(null, nextRoute(next)) },
-                    onSignup = { navController.navigate(SignupRoute()) },
-                    onForgot = { navController.navigate(ForgotPasswordRoute) },
-                )
-            }
-            composable<SignupRoute> {
-                SignupContent(
-                    onSignedIn = { afterSignIn(welcome, ProfileEditRoute) },
-                    onLogin = { navController.navigate(LoginRoute()) { popUpTo<SignupRoute> { inclusive = true } } },
-                    onOpenTerms = { navController.navigate(LegalRoute(privacy = false)) },
-                    onOpenPrivacy = { navController.navigate(LegalRoute(privacy = true)) },
-                )
-            }
-            composable<ForgotPasswordRoute> {
-                ForgotPasswordContent(
-                    onBack = { navController.popBackStack() },
-                    onContact = { navController.navigate(ContactRoute) },
-                )
-            }
-            composable<ResetPasswordRoute> {
-                ResetPasswordContent(
-                    onDone = { afterSignIn(passwordUpdated) },
-                    onRequestNewLink = { navController.navigate(ForgotPasswordRoute) { popUpTo<ResetPasswordRoute> { inclusive = true } } },
-                )
-            }
-            dashboardGraph(navController, authState, showMessage, ::goTopLevel)
-            workGraph(navController, authState, showMessage, ::goTopLevel)
-            messagingGraph(navController, authState, showMessage, ::goTopLevel)
-            tendersGraph(navController, authState, showMessage, ::goTopLevel, reportSent)
-            adminGraph(navController, authState, showMessage, ::goTopLevel)
-            composable<AccountRoute> {
-                SignedInOnly(authState, onSignedOut = { goTopLevel(HomeRoute) }) { signedIn ->
-                    AccountScreen(
-                        state = signedIn,
-                        language = appViewModel.language,
-                        theme = theme,
-                        onLanguage = appViewModel::setLanguage,
-                        onTheme = appViewModel::setTheme,
-                        onPasswordSaved = { scope.launch { snackbar.showSnackbar(passwordUpdated) } },
-                        onSignOut = appViewModel::signOut,
-                        links = AccountLinks(
-                            about = { navController.navigate(AboutRoute) },
-                            contact = { navController.navigate(ContactRoute) },
-                            terms = { navController.navigate(LegalRoute(privacy = false)) },
-                            privacy = { navController.navigate(LegalRoute(privacy = true)) },
-                        ),
-                        onMessage = showMessage,
-                    )
-                }
-            }
-            composable<NotFoundRoute> { NotFoundScreen(onHome = { goTopLevel(HomeRoute) }) }
-        }
-      }
     }
 }
 
-/** Public lists and detail pages (jobs, workers, tenders list); "log in" comes back to the same page. */
-private fun NavGraphBuilder.marketGraph(
-    navController: NavHostController,
-    showMessage: (String) -> Unit,
-    reportSent: String,
-    goTopLevel: (Any) -> Unit,
-) {
-    composable<JobsRoute> { JobsScreen(onJob = { navController.navigate(JobDetailRoute(it)) }) }
-    composable<JobDetailRoute> { entry ->
-        val jobId = entry.toRoute<JobDetailRoute>().id
-        JobDetailScreen(
-            JobDetailActions(
-                back = { if (!navController.popBackStack()) goTopLevel(JobsRoute()) },
-                login = { navController.navigate(LoginRoute(next = "/jobs/$jobId")) },
-                signupWorker = { navController.navigate(SignupRoute()) },
-                reported = { showMessage(reportSent) },
-                applicants = { navController.navigate(ApplicantsRoute(it)) },
-                edit = { navController.navigate(JobFormRoute(it)) },
-                message = showMessage,
-                chat = { navController.navigate(ChatRoute(it)) },
-            ),
-        )
-    }
-    composable<WorkersRoute> { WorkersScreen(onWorker = { navController.navigate(WorkerDetailRoute(it)) }) }
-    composable<WorkerDetailRoute> { entry ->
-        val workerId = entry.toRoute<WorkerDetailRoute>().id
-        WorkerDetailScreen(
-            WorkerDetailActions(
-                back = { if (!navController.popBackStack()) goTopLevel(WorkersRoute()) },
-                login = { navController.navigate(LoginRoute(next = "/workers/$workerId")) },
-                editProfile = { navController.navigate(ProfileEditRoute) },
-                message = showMessage,
-                chat = { navController.navigate(ChatRoute(it)) },
-            ),
-        )
-    }
-    composable<TendersRoute> {
-        TendersScreen(onTender = { navController.navigate(TenderDetailRoute(it)) }, onPost = { navController.navigate(TenderNewRoute) })
-    }
-}
+/** Short: opening a page should feel immediate. */
+private const val FADE_MS = 120
 
-/**
- * Website links: wait for the session, then open the page, or log in first for pages that
- * need an account (Login.tsx `?next=`), as the website's ProtectedRoute does.
- */
 @Composable
-private fun DeepLinkEffect(deepLink: IncomingLink?, appViewModel: AppViewModel, navController: NavHostController, onHandled: () -> Unit) {
-    LaunchedEffect(deepLink) {
-        val link = deepLink ?: return@LaunchedEffect
-        val target = DeepLinks.parseLocation(link.location, link.fragment)
-        val session = appViewModel.authState.first { it != AuthState.Loading }
-        val route = if (target.needsSignIn && session !is AuthState.SignedIn) LoginRoute(next = link.location) else target.route
-        navController.navigate(route) { launchSingleTop = true }
-        onHandled()
+private fun Top(app: AppViewModel, nav: Navigator, onSignOut: () -> Unit) {
+    val auth by app.authState.collectAsStateWithLifecycle()
+    val unread by app.unread.collectAsStateWithLifecycle()
+    val online by app.online.collectAsStateWithLifecycle()
+    val settings by app.settings.collectAsStateWithLifecycle()
+    val dismissed by app.announcementDismissed.collectAsStateWithLifecycle()
+    Column(Modifier.background(siteColors.background).statusBarsPadding()) {
+        val announcement = settings?.announcement(app.language).orEmpty()
+        if (announcement.isNotBlank() && !dismissed) AnnouncementBanner(announcement, app::dismissAnnouncement)
+        SiteHeader(auth, unread.notifications, app.language, app::setLanguage, app::setTheme, onSignOut, nav)
+        if (auth.user?.profile?.isSuspended == true) SuspendedBanner()
+        if (!online) OfflineBanner()
     }
 }
 
-/** Where to go after logging in: the `next` page when it is one of ours, otherwise the dashboard. */
-internal fun nextRoute(next: String?): Any {
-    val safe = next?.takeIf(DeepLinks::isSafeNext) ?: return DashboardRoute
-    val route = DeepLinks.parseLocation(safe).route
-    return if (route is NotFoundRoute || route is LoginRoute) DashboardRoute else route
+@Composable
+private fun Bottom(app: AppViewModel, navController: NavController, nav: Navigator) {
+    val auth by app.authState.collectAsStateWithLifecycle()
+    val unread by app.unread.collectAsStateWithLifecycle()
+    val entry by navController.currentBackStackEntryAsState()
+    // A conversation needs the room for the messages and the keyboard
+    if (entry?.destination?.hasRoute(ChatRoute::class) == true) return
+    BottomBar(tabs(auth), tabOf(entry?.destination), unread.messages > 0) { nav.openTab(it.route) }
 }
 
-/** The dashboard; administrators are sent to the admin menu instead, as the website does. */
-private fun NavGraphBuilder.dashboardGraph(
-    navController: NavHostController,
-    authState: AuthState,
-    showMessage: (String) -> Unit,
-    goTopLevel: (Any) -> Unit,
+/** What the pages are built with. The same object as long as the app is open: the pages are only described once. */
+private class Pages(
+    private val nav: NavHostController,
+    val app: AppViewModel,
+    val say: (String) -> Unit,
+    val signOut: () -> Unit,
 ) {
-    composable<DashboardRoute> {
-        SignedInOnly(authState, onSignedOut = { goTopLevel(LoginRoute()) }) { signedIn ->
-            // The website sends administrators to /admin instead of the dashboard
-            if (signedIn.isAdmin) {
-                LaunchedEffect(Unit) { goTopLevel(AdminRoute) }
-                return@SignedInOnly
-            }
+    /** For the header and the bottom bar. */
+    val around: Navigator = AppNavigator(nav, null, say)
+
+    fun navigator(page: NavBackStackEntry): Navigator = AppNavigator(nav, page, say)
+
+    fun signedIn(next: Any) = nav.afterLogin(next)
+
+    /** "Log in" on the sign-up page goes back to the login page it was opened from. */
+    fun login() {
+        if (!nav.popBackStack<LoginRoute>(inclusive = false)) {
+            nav.navigate(LoginRoute()) { popUpTo<SignupRoute> { inclusive = true } }
+        }
+    }
+}
+
+private inline fun <reified R : Any> NavGraphBuilder.page(pages: Pages, crossinline content: @Composable (Navigator, NavBackStackEntry) -> Unit) =
+    composable<R> { entry -> content(remember(entry, pages) { pages.navigator(entry) }, entry) }
+
+/** A page of the user's account: a visitor is asked to log in. */
+private inline fun <reified R : Any> NavGraphBuilder.accountPage(
+    pages: Pages,
+    crossinline content: @Composable (Navigator, AuthState.SignedIn) -> Unit,
+) = page<R>(pages) { nav, _ ->
+    val auth by pages.app.authState.collectAsStateWithLifecycle()
+    when (val user = auth.user) {
+        null -> {
+            RowSkeletons()
+            if (auth == AuthState.SignedOut) LaunchedEffect(Unit) { nav.replace(LoginRoute()) }
+        }
+        else -> content(nav, user)
+    }
+}
+
+/** A page of the administration: only when is_admin() said so. Row-level security still decides on the server. */
+private inline fun <reified R : Any> NavGraphBuilder.adminPage(pages: Pages, crossinline content: @Composable (Navigator, AuthState.SignedIn) -> Unit) =
+    accountPage<R>(pages) { nav, user ->
+        when {
+            user.isAdmin -> content(nav, user)
+            user.adminChecked -> LaunchedEffect(Unit) { nav.openTab(HomeRoute) }
+            else -> RowSkeletons()
+        }
+    }
+
+private fun NavGraphBuilder.publicPages(pages: Pages) {
+    page<HomeRoute>(pages) { nav, _ ->
+        val auth by pages.app.authState.collectAsStateWithLifecycle()
+        HomeScreen(auth, nav)
+    }
+    page<JobsRoute>(pages) { nav, _ ->
+        val auth by pages.app.authState.collectAsStateWithLifecycle()
+        JobsScreen(canPost = auth.role == Role.Employer, nav)
+    }
+    page<JobDetailRoute>(pages) { nav, _ -> JobDetailScreen(nav) }
+    page<WorkersRoute>(pages) { nav, _ -> WorkersScreen(nav) }
+    page<WorkerDetailRoute>(pages) { nav, _ -> WorkerDetailScreen(nav) }
+    page<AboutRoute>(pages) { nav, _ ->
+        AboutScreen(
+            onSignup = { nav.open(SignupRoute()) },
+            onContact = { nav.open(ContactRoute) },
+            onTerms = { nav.open(LegalRoute(privacy = false)) },
+            onPrivacy = { nav.open(LegalRoute(privacy = true)) },
+        )
+    }
+    page<ContactRoute>(pages) { _, _ -> ContactScreen() }
+    page<LegalRoute>(pages) { _, entry -> LegalScreen(entry.toRoute<LegalRoute>().privacy) }
+    page<NotFoundRoute>(pages) { nav, _ -> NotFoundScreen(onHome = { nav.openTab(HomeRoute) }) }
+}
+
+private fun NavGraphBuilder.tenderPages(pages: Pages) {
+    page<TendersRoute>(pages) { nav, _ -> TendersScreen(nav) }
+    page<TenderDetailRoute>(pages) { nav, entry ->
+        val sent = stringResource(R.string.report_sent)
+        TenderDetailScreen(
+            TenderDetailActions(
+                backToList = nav::back,
+                login = { nav.open(LoginRoute(next = "/tenders/${entry.toRoute<TenderDetailRoute>().id}")) },
+                signupWorker = { nav.open(SignupRoute()) },
+                reported = { nav.say(sent) },
+                manageMine = { nav.open(MyTendersRoute) },
+                message = nav::say,
+            ),
+        )
+    }
+    page<TenderNewRoute>(pages) { nav, _ ->
+        TenderNewScreen(
+            TenderNewActions(
+                manage = { token -> nav.replace(TenderManageRoute(token)) },
+                backToList = { nav.openTab(TendersRoute) },
+                terms = { nav.open(LegalRoute(privacy = false)) },
+                message = nav::say,
+            ),
+        )
+    }
+    page<TenderManageRoute>(pages) { nav, _ ->
+        TenderManageScreen(
+            TenderManageActions(
+                viewPublic = { nav.open(TenderDetailRoute(it)) },
+                worker = { nav.open(WorkerDetailRoute(it)) },
+                backToList = { nav.openTab(TendersRoute) },
+                message = nav::say,
+            ),
+        )
+    }
+    accountPage<MyTendersRoute>(pages) { nav, _ ->
+        MyTendersScreen(
+            MyTendersActions(
+                post = { nav.open(TenderNewRoute) },
+                manage = { nav.open(TenderManageRoute(it)) },
+                tender = { nav.open(TenderDetailRoute(it)) },
+                browse = { nav.openTab(TendersRoute) },
+            ),
+        )
+    }
+}
+
+private fun NavGraphBuilder.loginPages(pages: Pages) {
+    page<LoginRoute>(pages) { nav, entry ->
+        LoginContent(
+            onSignedIn = { pages.signedIn(nextRoute(entry.toRoute<LoginRoute>().next)) },
+            onSignup = { nav.open(SignupRoute()) },
+            onForgot = { nav.open(ForgotPasswordRoute) },
+        )
+    }
+    page<SignupRoute>(pages) { nav, _ ->
+        val welcome = stringResource(R.string.auth_welcome)
+        SignupContent(
+            onSignedIn = {
+                pages.signedIn(ProfileEditRoute)
+                pages.say(welcome)
+            },
+            onLogin = pages::login,
+            onOpenTerms = { nav.open(LegalRoute(privacy = false)) },
+            onOpenPrivacy = { nav.open(LegalRoute(privacy = true)) },
+        )
+    }
+    page<ForgotPasswordRoute>(pages) { nav, _ -> ForgotPasswordContent(onBack = nav::back, onContact = { nav.open(ContactRoute) }) }
+    page<ResetPasswordRoute>(pages) { nav, _ ->
+        val updated = stringResource(R.string.auth_passwordUpdated)
+        ResetPasswordContent(
+            onDone = {
+                pages.signedIn(DashboardRoute)
+                pages.say(updated)
+            },
+            onRequestNewLink = { nav.replace(ForgotPasswordRoute) },
+        )
+    }
+}
+
+private fun NavGraphBuilder.dashboardPages(pages: Pages) {
+    accountPage<DashboardRoute>(pages) { nav, user ->
+        // Administrators have their own pages instead, as on the website
+        if (user.isAdmin) {
+            LaunchedEffect(Unit) { nav.openTab(AdminRoute) }
+        } else {
             DashboardScreen(
-                signedIn,
+                user,
                 DashboardActions(
-                    editProfile = { navController.navigate(ProfileEditRoute) },
-                    account = { navController.navigate(AccountRoute) },
-                    about = { navController.navigate(AboutRoute) },
-                    contact = { navController.navigate(ContactRoute) },
-                    publicProfile = { navController.navigate(WorkerDetailRoute(it)) },
-                    job = { navController.navigate(JobDetailRoute(it)) },
-                    jobs = { goTopLevel(JobsRoute()) },
-                    workers = { goTopLevel(WorkersRoute()) },
-                    tenders = { navController.navigate(TendersRoute) },
-                    myTenders = { navController.navigate(MyTendersRoute) },
-                    myApplications = { navController.navigate(MyApplicationsRoute) },
-                    myJobs = { navController.navigate(MyJobsRoute) },
-                    postJob = { navController.navigate(JobFormRoute()) },
-                    applicants = { navController.navigate(ApplicantsRoute(it)) },
-                    favourites = { navController.navigate(FavouritesRoute) },
-                    verification = { navController.navigate(VerificationRoute) },
-                    messages = { goTopLevel(MessagesRoute) },
-                    message = showMessage,
+                    editProfile = { nav.open(ProfileEditRoute) },
+                    account = { nav.open(AccountRoute) },
+                    about = { nav.open(AboutRoute) },
+                    contact = { nav.open(ContactRoute) },
+                    publicProfile = { nav.open(WorkerDetailRoute(it)) },
+                    job = { nav.open(JobDetailRoute(it)) },
+                    jobs = { nav.openTab(JobsRoute()) },
+                    workers = { nav.openTab(WorkersRoute()) },
+                    tenders = { nav.openTab(TendersRoute) },
+                    myTenders = { nav.open(MyTendersRoute) },
+                    myApplications = { nav.open(MyApplicationsRoute) },
+                    myJobs = { nav.open(MyJobsRoute) },
+                    postJob = { nav.open(JobFormRoute()) },
+                    applicants = { nav.open(ApplicantsRoute(it)) },
+                    favourites = { nav.open(FavouritesRoute) },
+                    verification = { nav.open(VerificationRoute) },
+                    messages = { nav.openTab(MessagesRoute) },
+                    message = nav::say,
                 ),
             )
         }
     }
+    accountPage<ProfileEditRoute>(pages) { nav, _ ->
+        ProfileEditScreen(
+            ProfileEditActions(
+                viewPublic = { nav.open(WorkerDetailRoute(it)) },
+                verification = { nav.open(VerificationRoute) },
+                message = nav::say,
+            ),
+        )
+    }
+    accountPage<AccountRoute>(pages) { nav, user ->
+        val theme by pages.app.theme.collectAsStateWithLifecycle()
+        val updated = stringResource(R.string.auth_passwordUpdated)
+        AccountScreen(
+            state = user,
+            language = pages.app.language,
+            theme = theme,
+            onLanguage = pages.app::setLanguage,
+            onTheme = pages.app::setTheme,
+            onPasswordSaved = { nav.say(updated) },
+            onSignOut = pages.signOut,
+            links = AccountLinks(
+                about = { nav.open(AboutRoute) },
+                contact = { nav.open(ContactRoute) },
+                terms = { nav.open(LegalRoute(privacy = false)) },
+                privacy = { nav.open(LegalRoute(privacy = true)) },
+            ),
+            onMessage = nav::say,
+        )
+    }
+    accountPage<MyApplicationsRoute>(pages) { nav, _ ->
+        MyApplicationsScreen(
+            onJob = { nav.open(JobDetailRoute(it)) },
+            onBrowse = { nav.openTab(JobsRoute()) },
+            onChat = { nav.open(ChatRoute(it)) },
+            onMessage = nav::say,
+        )
+    }
+    accountPage<MyJobsRoute>(pages) { nav, _ ->
+        MyJobsScreen(
+            MyJobsActions(
+                job = { nav.open(JobDetailRoute(it)) },
+                edit = { nav.open(JobFormRoute(it)) },
+                applicants = { nav.open(ApplicantsRoute(it)) },
+                post = { nav.open(JobFormRoute()) },
+                message = nav::say,
+            ),
+        )
+    }
+    accountPage<JobFormRoute>(pages) { nav, _ ->
+        JobFormScreen(JobFormActions(saved = { nav.replace(JobDetailRoute(it)) }, cancel = nav::back, message = nav::say))
+    }
+    accountPage<ApplicantsRoute>(pages) { nav, _ ->
+        ApplicantsScreen(
+            ApplicantsActions(
+                worker = { nav.open(WorkerDetailRoute(it)) },
+                findWorkers = { nav.open(WorkersRoute(trade = it)) },
+                message = nav::say,
+                chat = { nav.open(ChatRoute(it)) },
+            ),
+        )
+    }
+    accountPage<FavouritesRoute>(pages) { nav, _ ->
+        FavouritesScreen(onWorker = { nav.open(WorkerDetailRoute(it)) }, onBrowse = { nav.openTab(WorkersRoute()) })
+    }
+    accountPage<VerificationRoute>(pages) { nav, _ -> VerificationScreen(onMessage = nav::say) }
 }
 
-/**
- * Admin pages: shown only to is_admin() users. Anyone else is sent home (or to log in); row-level
- * security still decides on the server.
- */
-@Composable
-private fun AdminOnly(state: AuthState, goTopLevel: (Any) -> Unit, content: @Composable (AuthState.SignedIn) -> Unit) {
-    when {
-        state is AuthState.SignedIn && state.isAdmin -> content(state)
-        state is AuthState.SignedIn -> LaunchedEffect(Unit) { goTopLevel(HomeRoute) }
-        state == AuthState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        else -> LaunchedEffect(Unit) { goTopLevel(LoginRoute()) }
+private fun NavGraphBuilder.messagePages(pages: Pages) {
+    accountPage<MessagesRoute>(pages) { nav, _ -> ConversationsScreen(onChat = { nav.open(ChatRoute(it)) }) }
+    accountPage<ChatRoute>(pages) { nav, user ->
+        ChatScreen(
+            user,
+            ChatActions(
+                back = nav::back,
+                worker = { nav.open(WorkerDetailRoute(it)) },
+                job = { nav.open(JobDetailRoute(it)) },
+                message = nav::say,
+            ),
+        )
+    }
+    accountPage<NotificationsRoute>(pages) { nav, user ->
+        NotificationsScreen(user.profile?.role, onOpen = { target ->
+            when (target) {
+                is NotificationTarget.Applicants -> nav.open(ApplicantsRoute(target.jobId))
+                NotificationTarget.MyApplications -> nav.open(MyApplicationsRoute)
+                is NotificationTarget.Chat -> nav.open(ChatRoute(target.conversationId))
+                NotificationTarget.ProfileEdit -> nav.open(ProfileEditRoute)
+                NotificationTarget.Dashboard -> nav.openTab(DashboardRoute)
+                NotificationTarget.Verification -> nav.open(VerificationRoute)
+                NotificationTarget.MyTenders -> nav.open(MyTendersRoute)
+                NotificationTarget.Notifications -> Unit
+            }
+        })
     }
 }
 
-/** Phase 6: the admin menu and its pages (AdminApp.tsx). */
-private fun NavGraphBuilder.adminGraph(
-    navController: NavHostController,
-    authState: AuthState,
-    showMessage: (String) -> Unit,
-    goTopLevel: (Any) -> Unit,
-) {
-    val worker: (String) -> Unit = { navController.navigate(WorkerDetailRoute(it)) }
-    val job: (String) -> Unit = { navController.navigate(JobDetailRoute(it)) }
-    val tender: (String) -> Unit = { navController.navigate(TenderDetailRoute(it)) }
-    composable<AdminRoute> {
-        AdminOnly(authState, goTopLevel) { signedIn ->
-            AdminHomeScreen(signedIn.profile?.fullName.orEmpty(), onOpen = { navController.navigate(adminRoute(it)) })
-        }
+private fun NavGraphBuilder.adminPages(pages: Pages) {
+    adminPage<AdminRoute>(pages) { nav, user -> AdminHomeScreen(user.profile?.fullName.orEmpty(), onOpen = { nav.open(adminRoute(it)) }) }
+    adminPage<AdminOverviewRoute>(pages) { _, _ -> AdminOverviewScreen() }
+    adminPage<AdminUsersRoute>(pages) { nav, _ -> AdminUsersScreen(AdminUsersActions({ nav.open(WorkerDetailRoute(it)) }, nav::say)) }
+    adminPage<AdminVerificationRoute>(pages) { nav, _ ->
+        AdminVerificationScreen(AdminVerificationActions({ nav.open(WorkerDetailRoute(it)) }, nav::say))
     }
-    composable<AdminOverviewRoute> { AdminOnly(authState, goTopLevel) { AdminOverviewScreen() } }
-    composable<AdminUsersRoute> { AdminOnly(authState, goTopLevel) { AdminUsersScreen(AdminUsersActions(worker, showMessage)) } }
-    composable<AdminVerificationRoute> {
-        AdminOnly(authState, goTopLevel) { AdminVerificationScreen(AdminVerificationActions(worker, showMessage)) }
+    adminPage<AdminJobsRoute>(pages) { nav, _ -> AdminJobsScreen(AdminJobsActions({ nav.open(JobDetailRoute(it)) }, nav::say)) }
+    adminPage<AdminTendersRoute>(pages) { nav, _ -> AdminTendersScreen(AdminTendersActions({ nav.open(TenderDetailRoute(it)) }, nav::say)) }
+    adminPage<AdminReportsRoute>(pages) { nav, _ ->
+        AdminReportsScreen(
+            AdminReportsActions({ nav.open(WorkerDetailRoute(it)) }, { nav.open(JobDetailRoute(it)) }, { nav.open(TenderDetailRoute(it)) }, nav::say),
+        )
     }
-    composable<AdminJobsRoute> { AdminOnly(authState, goTopLevel) { AdminJobsScreen(AdminJobsActions(job, showMessage)) } }
-    composable<AdminTendersRoute> { AdminOnly(authState, goTopLevel) { AdminTendersScreen(AdminTendersActions(tender, showMessage)) } }
-    composable<AdminReportsRoute> {
-        AdminOnly(authState, goTopLevel) { AdminReportsScreen(AdminReportsActions(worker, job, tender, showMessage)) }
-    }
-    composable<AdminReviewsRoute> { AdminOnly(authState, goTopLevel) { AdminReviewsScreen(worker, showMessage) } }
-    composable<AdminNamedRoute> { AdminOnly(authState, goTopLevel) { AdminNamedScreen(showMessage) } }
-    composable<AdminInboxRoute> { AdminOnly(authState, goTopLevel) { AdminInboxScreen(showMessage) } }
-    composable<AdminSettingsRoute> { AdminOnly(authState, goTopLevel) { AdminSettingsScreen(showMessage) } }
+    adminPage<AdminReviewsRoute>(pages) { nav, _ -> AdminReviewsScreen({ nav.open(WorkerDetailRoute(it)) }, nav::say) }
+    adminPage<AdminNamedRoute>(pages) { nav, _ -> AdminNamedScreen(nav::say) }
+    adminPage<AdminInboxRoute>(pages) { nav, _ -> AdminInboxScreen(nav::say) }
+    adminPage<AdminSettingsRoute>(pages) { nav, _ -> AdminSettingsScreen(nav::say) }
 }
 
 private fun adminRoute(d: AdminDestination): Any = when (d) {
@@ -509,230 +487,47 @@ private fun adminRoute(d: AdminDestination): Any = when (d) {
     AdminDestination.Account -> AccountRoute
 }
 
-/** Screens that need a session: waits while the session loads and leaves when signed out. */
+/**
+ * When whoever was logged in is gone, their pages go too. After "log out" that leads home; when the session ended
+ * [byItself], the user is asked to log in again.
+ */
 @Composable
-private fun SignedInOnly(state: AuthState, onSignedOut: () -> Unit, content: @Composable (AuthState.SignedIn) -> Unit) {
-    when (state) {
-        is AuthState.SignedIn -> content(state)
-        AuthState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        AuthState.SignedOut -> LaunchedEffect(Unit) { onSignedOut() }
-    }
-}
-
-@Composable
-private fun LanguageMenu(current: AppLanguage, onSelect: (AppLanguage) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Lucide.Languages, contentDescription = stringResource(R.string.nav_language)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            AppLanguage.entries.forEach { lang ->
-                DropdownMenuItem(
-                    text = { Text(lang.label) },
-                    onClick = { open = false; onSelect(lang) },
-                    trailingIcon = if (lang == current) { { Text("✓") } } else null,
-                )
+internal fun AccountEffect(auth: StateFlow<AuthState>, nav: NavController, byItself: () -> Boolean, onLeft: () -> Unit) {
+    var known by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(auth, nav) {
+        auth.collect { state ->
+            if (state == AuthState.Loading) return@collect
+            val now = state.user?.userId
+            if (known != null && known != now) {
+                nav.currentBackStackEntryFlow.first()
+                nav.leaveAccount()
+                if (now == null && byItself()) nav.navigate(LoginRoute())
+                onLeft()
             }
+            known = now
         }
     }
 }
 
+/**
+ * Website links: wait for the session, then open the page, or log in first for pages that
+ * need an account (Login.tsx `?next=`), as the website's ProtectedRoute does.
+ */
 @Composable
-private fun ThemeMenu(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(Lucide.Moon, contentDescription = stringResource(R.string.app_theme)) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            ThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(stringResource(themeLabel(mode))) },
-                    onClick = { open = false; onSelect(mode) },
-                    trailingIcon = if (mode == current) { { Text("✓") } } else null,
-                )
-            }
-        }
+private fun DeepLinkEffect(link: IncomingLink?, auth: StateFlow<AuthState>, nav: NavController, onHandled: () -> Unit) {
+    LaunchedEffect(link) {
+        if (link == null) return@LaunchedEffect
+        val target = DeepLinks.parseLocation(link.location, link.fragment)
+        val session = auth.first { it != AuthState.Loading }
+        nav.currentBackStackEntryFlow.first()
+        nav.show(if (target.needsSignIn && session.user == null) LoginRoute(next = link.location) else target.route)
+        onHandled()
     }
 }
 
-/** Phase 3 screens: applications, job management, applicants, favourites and verification. */
-private fun NavGraphBuilder.workGraph(
-    navController: NavHostController,
-    authState: AuthState,
-    showMessage: (String) -> Unit,
-    goTopLevel: (Any) -> Unit,
-) {
-    val toLogin = { goTopLevel(LoginRoute()) }
-    composable<MyApplicationsRoute> {
-        SignedInOnly(authState, toLogin) {
-            MyApplicationsScreen(
-                onJob = { navController.navigate(JobDetailRoute(it)) },
-                onBrowse = { goTopLevel(JobsRoute()) },
-                onChat = { navController.navigate(ChatRoute(it)) },
-                onMessage = showMessage,
-            )
-        }
-    }
-    composable<MyJobsRoute> {
-        SignedInOnly(authState, toLogin) {
-            MyJobsScreen(
-                MyJobsActions(
-                    job = { navController.navigate(JobDetailRoute(it)) },
-                    edit = { navController.navigate(JobFormRoute(it)) },
-                    applicants = { navController.navigate(ApplicantsRoute(it)) },
-                    post = { navController.navigate(JobFormRoute()) },
-                    message = showMessage,
-                ),
-            )
-        }
-    }
-    composable<JobFormRoute> {
-        SignedInOnly(authState, toLogin) {
-            JobFormScreen(
-                JobFormActions(
-                    saved = { id -> navController.navigate(JobDetailRoute(id)) { popUpTo<JobFormRoute> { inclusive = true } } },
-                    cancel = { navController.popBackStack() },
-                    message = showMessage,
-                ),
-            )
-        }
-    }
-    composable<ApplicantsRoute> {
-        SignedInOnly(authState, toLogin) {
-            ApplicantsScreen(
-                ApplicantsActions(
-                    worker = { navController.navigate(WorkerDetailRoute(it)) },
-                    findWorkers = { trade -> navController.navigate(WorkersRoute(trade = trade)) },
-                    message = showMessage,
-                    chat = { navController.navigate(ChatRoute(it)) },
-                ),
-            )
-        }
-    }
-    composable<FavouritesRoute> {
-        SignedInOnly(authState, toLogin) {
-            FavouritesScreen(onWorker = { navController.navigate(WorkerDetailRoute(it)) }, onBrowse = { goTopLevel(WorkersRoute()) })
-        }
-    }
-    composable<VerificationRoute> {
-        SignedInOnly(authState, toLogin) { VerificationScreen(onMessage = showMessage) }
-    }
-}
-
-@Composable
-private fun BadgedIcon(icon: ImageVector, count: Long) {
-    if (count > 0) {
-        BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(icon, contentDescription = null) }
-    } else {
-        Icon(icon, contentDescription = null)
-    }
-}
-
-/** Bell with the unread count (NotificationBell.tsx); the app opens the full list instead of a dropdown. */
-@Composable
-private fun NotificationBell(count: Long, onClick: () -> Unit) {
-    val label = stringResource(R.string.nav_notifications)
-    val described = if (count > 0) "$label (${badgeText(count)})" else label
-    IconButton(onClick = onClick) {
-        if (count > 0) {
-            BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(Lucide.Bell, contentDescription = described) }
-        } else {
-            Icon(Lucide.Bell, contentDescription = described)
-        }
-    }
-}
-
-/** Phase 4: conversations, one chat, notifications. */
-private fun NavGraphBuilder.messagingGraph(
-    navController: NavHostController,
-    authState: AuthState,
-    showMessage: (String) -> Unit,
-    goTopLevel: (Any) -> Unit,
-) {
-    val toLogin = { goTopLevel(LoginRoute()) }
-    composable<MessagesRoute> {
-        SignedInOnly(authState, toLogin) { ConversationsScreen(onChat = { navController.navigate(ChatRoute(it)) }) }
-    }
-    composable<ChatRoute> {
-        SignedInOnly(authState, toLogin) { signedIn ->
-            ChatScreen(
-                signedIn,
-                ChatActions(
-                    back = { if (!navController.popBackStack()) goTopLevel(MessagesRoute) },
-                    worker = { navController.navigate(WorkerDetailRoute(it)) },
-                    job = { navController.navigate(JobDetailRoute(it)) },
-                    message = showMessage,
-                ),
-            )
-        }
-    }
-    composable<NotificationsRoute> {
-        SignedInOnly(authState, toLogin) { signedIn ->
-            NotificationsScreen(signedIn.profile?.role, onOpen = { target ->
-                when (target) {
-                    is NotificationTarget.Applicants -> navController.navigate(ApplicantsRoute(target.jobId))
-                    NotificationTarget.MyApplications -> navController.navigate(MyApplicationsRoute)
-                    is NotificationTarget.Chat -> navController.navigate(ChatRoute(target.conversationId))
-                    NotificationTarget.ProfileEdit -> navController.navigate(ProfileEditRoute)
-                    NotificationTarget.Dashboard -> goTopLevel(DashboardRoute)
-                    NotificationTarget.Verification -> navController.navigate(VerificationRoute)
-                    NotificationTarget.MyTenders -> navController.navigate(MyTendersRoute)
-                    NotificationTarget.Notifications -> Unit
-                }
-            })
-        }
-    }
-}
-
-/** Phase 5: tender detail with quotes, posting, management by private link, my tenders. */
-private fun NavGraphBuilder.tendersGraph(
-    navController: NavHostController,
-    authState: AuthState,
-    showMessage: (String) -> Unit,
-    goTopLevel: (Any) -> Unit,
-    reportSent: String,
-) {
-    composable<TenderDetailRoute> { entry ->
-        val tenderId = entry.toRoute<TenderDetailRoute>().id
-        TenderDetailScreen(
-            TenderDetailActions(
-                backToList = { if (!navController.popBackStack()) goTopLevel(TendersRoute) },
-                login = { navController.navigate(LoginRoute(next = "/tenders/$tenderId")) },
-                signupWorker = { navController.navigate(SignupRoute()) },
-                reported = { showMessage(reportSent) },
-                manageMine = { navController.navigate(MyTendersRoute) },
-                message = showMessage,
-            ),
-        )
-    }
-    composable<TenderNewRoute> {
-        TenderNewScreen(
-            TenderNewActions(
-                manage = { token -> navController.navigate(TenderManageRoute(token)) { popUpTo<TenderNewRoute> { inclusive = true } } },
-                backToList = { goTopLevel(TendersRoute) },
-                terms = { navController.navigate(LegalRoute(privacy = false)) },
-                message = showMessage,
-            ),
-        )
-    }
-    composable<TenderManageRoute> {
-        TenderManageScreen(
-            TenderManageActions(
-                viewPublic = { navController.navigate(TenderDetailRoute(it)) },
-                worker = { navController.navigate(WorkerDetailRoute(it)) },
-                backToList = { goTopLevel(TendersRoute) },
-                message = showMessage,
-            ),
-        )
-    }
-    composable<MyTendersRoute> {
-        SignedInOnly(authState, { goTopLevel(LoginRoute()) }) {
-            MyTendersScreen(
-                MyTendersActions(
-                    post = { navController.navigate(TenderNewRoute) },
-                    manage = { navController.navigate(TenderManageRoute(it)) },
-                    tender = { navController.navigate(TenderDetailRoute(it)) },
-                    browse = { navController.navigate(TendersRoute) },
-                ),
-            )
-        }
-    }
+/** Where to go after logging in: the `next` page when it is one of ours, otherwise the dashboard. */
+internal fun nextRoute(next: String?): Any {
+    val safe = next?.takeIf(DeepLinks::isSafeNext) ?: return DashboardRoute
+    val route = DeepLinks.parseLocation(safe).route
+    return if (route is NotFoundRoute || route is LoginRoute) DashboardRoute else route
 }

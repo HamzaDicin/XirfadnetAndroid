@@ -29,8 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import com.xirfadnet.app.R
-import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.PayType
 import com.xirfadnet.app.data.model.Tender
@@ -56,17 +56,18 @@ fun MetaItem(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 /** Joins the parts that are there with the website's middle dot. */
 fun dotted(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
 
-/** "7 000 FDJ / jour" or "65 000 FDJ · Prix forfaitaire": the amount in [style], the unit small and grey. */
+/** "7 000 FDJ / jour" or "65 000 FDJ · Prix forfaitaire": the unit grey, in the size of [unitStyle]. */
 @Composable
-fun payText(job: Job, lang: AppLanguage): AnnotatedString {
+fun payText(job: Job, lang: AppLanguage, unitStyle: TextStyle = MaterialTheme.typography.bodyMedium): AnnotatedString {
     val unit = if (job.payType == PayType.Daily) stringResource(R.string.common_perDay) else " · " + stringResource(R.string.jobs_payFixed)
-    return amountText(money(job.payAmount, lang), unit)
+    return amountText(money(job.payAmount, lang), unit, unitStyle)
 }
 
 @Composable
-fun amountText(amount: String, unit: String): AnnotatedString {
-    val small = MaterialTheme.typography.bodyMedium
-    val quiet = SpanStyle(color = siteColors.mutedText, fontSize = small.fontSize, fontWeight = FontWeight.Normal, letterSpacing = small.letterSpacing)
+fun amountText(amount: String, unit: String, unitStyle: TextStyle = MaterialTheme.typography.bodyMedium): AnnotatedString {
+    val quiet = SpanStyle(
+        color = siteColors.mutedText, fontSize = unitStyle.fontSize, fontWeight = FontWeight.Normal, letterSpacing = unitStyle.letterSpacing,
+    )
     return buildAnnotatedString {
         append(amount)
         withStyle(quiet) { append(unit) }
@@ -76,16 +77,19 @@ fun amountText(amount: String, unit: String): AnnotatedString {
 @Composable
 private fun figures(style: TextStyle = MaterialTheme.typography.titleMedium): TextStyle = style.merge(TabularFigures)
 
-/** Company or person behind a job, with the tick when verified. */
+/** Company or person behind a job, with the tick when verified; a little softer in lists than on the [page] of the job. */
 @Composable
-fun EmployerLine(job: Job, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+fun EmployerLine(job: Job, modifier: Modifier = Modifier, page: Boolean = false) {
     val employer = job.employer ?: return
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            employer.displayName, style = style, color = siteColors.foreground.copy(alpha = SOFT), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            employer.displayName,
+            style = if (page) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+            color = if (page) siteColors.foreground else siteColors.foreground.copy(alpha = SOFT),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (employer.employerProfile?.isVerified == true) VerifiedIcon(size = 14.dp)
+        if (employer.employerProfile?.isVerified == true) VerifiedIcon(size = if (page) 16.dp else 14.dp)
     }
 }
 
@@ -184,9 +188,9 @@ fun WorkerCard(
 
 /** "5 000 FDJ / jour", or "on request". */
 @Composable
-fun RateText(rate: Long?, lang: AppLanguage, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleMedium) {
+fun RateText(rate: Long?, lang: AppLanguage, modifier: Modifier = Modifier) {
     if (rate != null) {
-        Text(amountText(money(rate, lang), stringResource(R.string.common_perDay)), style = figures(style), modifier = modifier)
+        Text(amountText(money(rate, lang), stringResource(R.string.common_perDay)), style = figures(), modifier = modifier)
     } else {
         Text(stringResource(R.string.workers_rateOnRequest), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = modifier)
     }

@@ -25,7 +25,8 @@ data class Loaded<out T>(val value: T? = null, val loading: Boolean = true, val 
 
 /**
  * One thing a page loads. It is there at once when it was [seen] in a list or [saved] on the phone, and it is
- * refreshed by itself while a page shows it (see [LoadTimes]). Errors never remove what is already shown.
+ * refreshed by itself while a page shows it (see [LoadTimes]). An error leaves what is already shown, unless the server
+ * says that it does not exist or is not for this user.
  */
 @Suppress("LongParameterList")
 class Loader<T : Any>(
@@ -73,7 +74,8 @@ class Loader<T : Any>(
             }
             is AppResult.Failure -> {
                 times.missing()
-                _state.update { Loaded(it.value.takeUnless { result.error.kind == ErrorKind.Forbidden }, loading = false, error = result.error) }
+                val gone = result.error.kind == ErrorKind.Forbidden || result.error.kind == ErrorKind.NotFound
+                _state.update { Loaded(it.value.takeUnless { gone }, loading = false, error = result.error) }
             }
         }
     }

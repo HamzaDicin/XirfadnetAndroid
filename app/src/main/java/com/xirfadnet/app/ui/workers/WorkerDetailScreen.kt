@@ -1,424 +1,346 @@
 package com.xirfadnet.app.ui.workers
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role as SemanticsRole
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import com.xirfadnet.app.R
+import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.ui.Loadable
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.role
+import com.xirfadnet.app.data.auth.user
+import com.xirfadnet.app.data.model.Certificate
 import com.xirfadnet.app.data.model.ContactInfo
 import com.xirfadnet.app.data.model.ReportTarget
 import com.xirfadnet.app.data.model.Review
 import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.model.WorkerDetail
+import com.xirfadnet.app.data.model.WorkerExtras
+import com.xirfadnet.app.data.model.WorkerSummary
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.ui.components.AvailabilityBadge
 import com.xirfadnet.app.ui.components.Avatar
-import com.xirfadnet.app.ui.components.CardSkeletons
+import com.xirfadnet.app.ui.components.BackButton
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.Hairline
 import com.xirfadnet.app.ui.components.Intents
-import com.xirfadnet.app.ui.components.MetaItem
-import com.xirfadnet.app.ui.components.Pill
+import com.xirfadnet.app.ui.components.PhotoGrid
+import com.xirfadnet.app.ui.components.PhotoViewer
 import com.xirfadnet.app.ui.components.RatingStars
+import com.xirfadnet.app.ui.components.RefreshFailed
+import com.xirfadnet.app.ui.components.RowList
+import com.xirfadnet.app.ui.components.ScrollPage
+import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.SkeletonBox
-import com.xirfadnet.app.ui.components.Tone
-import com.xirfadnet.app.ui.components.VerifiedIcon
+import com.xirfadnet.app.ui.components.VerifiedPill
+import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
+import com.xirfadnet.app.ui.components.amountText
 import com.xirfadnet.app.ui.components.currentLanguage
+import com.xirfadnet.app.ui.components.dotted
+import com.xirfadnet.app.ui.components.gutter
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
-import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.rememberStartChat
-import com.xirfadnet.app.ui.report.ReportButton
+import com.xirfadnet.app.ui.navigation.LoginRoute
+import com.xirfadnet.app.ui.navigation.Navigator
+import com.xirfadnet.app.ui.navigation.ProfileEditRoute
+import com.xirfadnet.app.ui.navigation.WorkersRoute
+import com.xirfadnet.app.ui.report.ShareAndReport
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.TabularFigures
+import com.xirfadnet.app.ui.theme.WhatsAppIcon
+import com.xirfadnet.app.ui.theme.lead
+import com.xirfadnet.app.ui.theme.reading
 import com.xirfadnet.app.ui.theme.siteColors
 
-data class WorkerDetailActions(
-    val back: () -> Unit,
-    val login: () -> Unit,
-    val editProfile: () -> Unit,
-    val message: (String) -> Unit,
-    /** Opens a conversation by id. */
-    val chat: (String) -> Unit,
-)
-
+/** A worker's public page (WorkerDetail.tsx). */
 @Composable
-fun WorkerDetailScreen(actions: WorkerDetailActions, viewModel: WorkerDetailViewModel = hiltViewModel()) {
+fun WorkerDetailScreen(nav: Navigator, viewModel: WorkerDetailViewModel = hiltViewModel()) {
     val worker by viewModel.worker.collectAsStateWithLifecycle()
+    val extras by viewModel.extras.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
     val auth by viewModel.auth.collectAsStateWithLifecycle()
     val contact by viewModel.contact.collectAsStateWithLifecycle()
     val favourite by viewModel.favourite.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val added = stringResource(R.string.favourites_added)
-    val removed = stringResource(R.string.favourites_removed)
-    val startChat = rememberStartChat(actions.chat, actions.message)
-    LaunchedEffect(viewModel) {
-        viewModel.events.collect { e ->
-            val text = when (e) {
-                is FavouriteEvent.Changed -> if (e.added) added else removed
-                is FavouriteEvent.Failed -> e.error.message.resolve(context)
-            }
-            actions.message(text)
-        }
-    }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (val w = worker) {
-            Loadable.Loading -> {
-                SkeletonBox(Modifier.fillMaxWidth().height(160.dp))
-                SkeletonBox(Modifier.fillMaxWidth().height(240.dp))
-            }
-            is Loadable.Failed -> ErrorState(viewModel::load, error = w.error)
-            is Loadable.Ready -> {
-                val value = w.value
-                if (value == null) {
-                    EmptyState(stringResource(R.string.workers_notFound), icon = Lucide.Users, action = {
-                        Button(onClick = actions.back) { Text(stringResource(R.string.workers_backToList)) }
-                    })
-                } else {
-                    val signedIn = auth as? AuthState.SignedIn
-                    ProfileCard(value, ref, signedIn, contact, favourite, viewModel::toggleFavourite, actions, startChat)
-                    Reviews(reviews, viewModel::loadReviews)
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        val shareTitle = stringResource(R.string.app_share)
-                        TextButton(onClick = { Intents.share(context, value.summary.fullName, viewModel.shareUrl, shareTitle) }) {
-                            Icon(Lucide.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (signedIn?.userId != value.summary.id) {
-                            val sent = stringResource(R.string.report_sent)
-                            ReportButton(ReportTarget.User, value.summary.id, signedIn != null, actions.login) { actions.message(sent) }
-                        }
+    ShowToasts(viewModel.messages, nav::say)
+    ScrollPage(worker.loading, viewModel::refresh) {
+        BackButton(nav::back, Modifier.gutter().padding(bottom = 8.dp))
+        val value = worker.value
+        Column(Modifier.gutter()) {
+            when {
+                value != null -> {
+                    worker.error?.let { RefreshFailed(it, viewModel::refresh, Modifier.padding(bottom = 16.dp)) }
+                    Head(value, ref, currentLanguage())
+                    ContactBox(value, auth, contact, favourite, viewModel::toggleFavourite, nav)
+                    Text(
+                        stringResource(R.string.workers_memberSince, Formatters.monthYear(value.createdAt, currentLanguage())),
+                        style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = Modifier.padding(top = 20.dp),
+                    )
+                    ShareAndReport(
+                        value.fullName, viewModel.shareUrl, ReportTarget.User, value.id, auth, mine = auth.user?.userId == value.id,
+                        next = "/workers/${value.id}", nav, Modifier.padding(top = 4.dp),
+                    )
+                    Hairline(Modifier.padding(top = 24.dp, bottom = 40.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(48.dp)) {
+                        About(value, ref, currentLanguage())
+                        Portfolio(extras, viewModel::refresh)
+                        extras.value?.certificates?.takeIf { it.isNotEmpty() }?.let { Certificates(it) }
+                        Reviews(reviews, viewModel::refreshReviews)
                     }
                 }
+                worker.loading -> WorkerSkeleton()
+                worker.error?.kind == ErrorKind.NotFound -> EmptyState(stringResource(R.string.workers_notFound), icon = Lucide.Users) {
+                    XnButton(stringResource(R.string.workers_backToList), { nav.openTab(WorkersRoute()) })
+                }
+                else -> ErrorState(viewModel::refresh, error = worker.error)
             }
         }
     }
 }
 
-@Suppress("LongParameterList") // one card, many independent pieces of state
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileCard(
-    detail: WorkerDetail,
-    ref: ReferenceData,
-    viewer: AuthState.SignedIn?,
+private fun WorkerSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SkeletonBox(Modifier.size(96.dp))
+        SkeletonBox(Modifier.fillMaxWidth(fraction = 0.66f).height(32.dp))
+        SkeletonBox(Modifier.fillMaxWidth(fraction = 0.4f).height(20.dp))
+        SkeletonBox(Modifier.fillMaxWidth().height(240.dp))
+    }
+}
+
+@Composable
+private fun Head(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) {
+    Avatar(worker.avatarUrl, worker.fullName, 96.dp)
+    FlowRow(
+        Modifier.padding(top = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(worker.fullName, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        if (worker.isVerified) VerifiedPill()
+    }
+    Text(
+        ref.tradeName(worker.mainTradeId, lang).ifEmpty { stringResource(R.string.workers_noTrade) },
+        style = MaterialTheme.typography.lead, modifier = Modifier.padding(top = 8.dp),
+    )
+    Text(
+        dotted(ref.locationName(worker.locationId, lang), pluralStringResource(R.plurals.workers_yearsExp, worker.yearsExperience, worker.yearsExperience)),
+        style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText, modifier = Modifier.padding(top = 4.dp),
+    )
+    RatingStars(worker.avgRating, lang, Modifier.padding(top = 12.dp), count = worker.reviewCount, starSize = 16.dp)
+}
+
+/** Rate, availability and contact: the three things an employer decides on. */
+@Composable
+private fun ContactBox(
+    worker: WorkerSummary,
+    auth: AuthState,
     contact: ContactInfo?,
     favourite: Boolean?,
-    onToggleFavourite: () -> Unit,
-    actions: WorkerDetailActions,
-    startChat: StartChat,
-) {
-    val w = detail.summary
-    val lang = currentLanguage()
-    val context = LocalContext.current
-    val isMe = viewer?.userId == w.id
-    var photo by rememberSaveable { mutableStateOf<String?>(null) }
-    XnCard(padding = 0.dp) {
-        Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.horizontalGradient(listOf(siteColors.deep, Color(0xFF1450B4)))))
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
-            Avatar(
-                w.avatarUrl,
-                w.fullName,
-                96.dp,
-                Modifier.offset(y = (-48).dp).border(4.dp, MaterialTheme.colorScheme.surface, CircleShape),
-            )
-            Column(Modifier.offset(y = (-36).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(w.fullName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    if (w.isVerified) VerifiedIcon(size = 20.dp)
-                }
-                Text(ref.tradeName(w.mainTradeId, lang).ifEmpty { stringResource(R.string.workers_noTrade) },
-                    style = MaterialTheme.typography.titleSmall, color = siteColors.accentText)
-                RatingStars(w.avgRating, lang, count = w.reviewCount)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (w.locationId != null) MetaItem(Lucide.MapPin, ref.locationName(w.locationId, lang))
-                    MetaItem(Lucide.Briefcase, pluralStringResource(R.plurals.workers_yearsExp, w.yearsExperience, w.yearsExperience))
-                }
-                Spacer(Modifier.height(8.dp))
-                val onChat: (() -> Unit)? = if (startChat.busy) null else ({ startChat.start(w.id, null) })
-                ContactActions(w.fullName, isMe, viewer, contact, favourite, onToggleFavourite, actions, onChat)
-            }
-            Column(Modifier.offset(y = (-20).dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Section(stringResource(R.string.workers_about)) {
-                    Text(w.bio.ifBlank { stringResource(R.string.workers_noBio) }, style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                val secondary = w.tradeIds.filter { it != w.mainTradeId }
-                if (secondary.isNotEmpty()) {
-                    Section(stringResource(R.string.workers_otherTrades)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            secondary.forEach { Pill(ref.tradeName(it, lang), Tone.Muted) }
-                        }
-                    }
-                }
-                Section(stringResource(R.string.workers_portfolio)) {
-                    if (detail.extras.portfolioPhotos.isEmpty()) {
-                        Text(stringResource(R.string.workers_noPortfolio), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        PhotoGrid(detail.extras.portfolioPhotos) { photo = it }
-                    }
-                }
-                RateCard(detail, viewer != null && !isMe, contact) { Intents.dial(context, it) }
-                if (detail.extras.certificates.isNotEmpty()) Certificates(detail)
-                Text(stringResource(R.string.workers_memberSince, Formatters.monthYear(w.createdAt, lang)), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-    photo?.let { PhotoViewer(it) { photo = null } }
-}
-
-@Suppress("LongParameterList")
-@Composable
-private fun ContactActions(
-    name: String,
-    isMe: Boolean,
-    viewer: AuthState.SignedIn?,
-    contact: ContactInfo?,
-    favourite: Boolean?,
-    onToggleFavourite: () -> Unit,
-    actions: WorkerDetailActions,
-    onChat: (() -> Unit)?,
+    onFavourite: () -> Unit,
+    nav: Navigator,
 ) {
     val context = LocalContext.current
-    val extra = siteColors
-    when {
-        isMe -> OutlinedButton(onClick = actions.editProfile, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.nav_editProfile), modifier = Modifier.padding(start = 6.dp))
-        }
-        viewer?.profile?.role == Role.Employer -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            val wa = contact?.whatsapp?.takeIf { it.isNotBlank() } ?: contact?.phone?.takeIf { it.isNotBlank() }
-            val waText = stringResource(R.string.workers_waText, name)
-            Button(
-                onClick = { onChat?.invoke() },
-                enabled = onChat != null,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Icon(Lucide.MessageCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.workers_message), modifier = Modifier.padding(start = 6.dp))
-            }
-            if (wa != null) {
-                Button(
-                    onClick = { Intents.open(context, whatsappLink(wa, waText).toUri()) },
-                    colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text(stringResource(R.string.app_whatsapp)) }
-            }
-            if (favourite != null) {
-                IconToggleButton(checked = favourite, onCheckedChange = { onToggleFavourite() }) {
-                    Icon(
-                        if (favourite) Lucide.HeartFilled else Lucide.Heart,
-                        contentDescription = stringResource(if (favourite) R.string.favourites_remove else R.string.favourites_add),
-                        tint = if (favourite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-        viewer == null -> Button(
-            onClick = actions.login,
-            colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
-            modifier = Modifier.heightIn(min = 48.dp),
-        ) { Text(stringResource(R.string.workers_loginToContact)) }
-        else -> Unit
-    }
-}
-
-@Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        content()
-    }
-}
-
-private const val GRID_COLUMNS = 3
-
-@Composable
-private fun PhotoGrid(photos: List<String>, onOpen: (String) -> Unit) {
-    val description = stringResource(R.string.app_enlargePhoto)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        photos.chunked(GRID_COLUMNS).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { url ->
-                    AsyncImage(
-                        model = url,
-                        contentDescription = description,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { onOpen(url) },
-                    )
-                }
-                repeat(GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-fun PhotoViewer(url: String, onClose: () -> Unit) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AsyncImage(
-                model = url,
-                contentDescription = stringResource(R.string.workers_portfolioPhoto),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize(),
+    val isMe = auth.user?.userId == worker.id
+    XnCard(Modifier.padding(top = 40.dp), padding = 24.dp, filled = false) {
+        Text(stringResource(R.string.workers_dailyRate), style = MaterialTheme.typography.bodySmall, color = siteColors.mutedText)
+        if (worker.dailyRate != null) {
+            Text(
+                amountText(money(worker.dailyRate, currentLanguage()), stringResource(R.string.common_perDay), MaterialTheme.typography.headlineSmall),
+                style = MaterialTheme.typography.headlineMedium.merge(TabularFigures), modifier = Modifier.padding(top = 4.dp),
             )
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Lucide.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White)
-            }
-        }
-    }
-}
-
-@Composable
-private fun RateCard(detail: WorkerDetail, showPhone: Boolean, contact: ContactInfo?, onCall: (String) -> Unit) {
-    val w = detail.summary
-    val lang = currentLanguage()
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(stringResource(R.string.workers_dailyRate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            w.dailyRate?.let { money(it, lang, perDay = true) } ?: stringResource(R.string.workers_rateOnRequest),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        AvailabilityBadge(w.availability)
-        val phone = contact?.phone?.takeIf { it.isNotBlank() }
-        if (showPhone && phone != null) {
-            TextButton(onClick = { onCall(phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Lucide.Phone, contentDescription = stringResource(R.string.app_call), modifier = Modifier.size(18.dp))
-                Text(phone, modifier = Modifier.padding(start = 6.dp), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
-            }
-        }
-    }
-}
-
-@Composable
-private fun Certificates(detail: WorkerDetail) {
-    val extra = siteColors
-    Column(
-        Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Lucide.Award, contentDescription = null, tint = extra.accent, modifier = Modifier.size(18.dp))
-            Text(stringResource(R.string.workers_certificates), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        }
-        detail.extras.certificates.forEach { c ->
-            Column {
-                Text(c.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                val sub = listOfNotNull(c.issuer?.takeIf { it.isNotBlank() }, c.year?.toString()).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Reviews(reviews: Loadable<List<Review>>, onRetry: () -> Unit) {
-    val lang = currentLanguage()
-    val extra = siteColors
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Lucide.Star, contentDescription = null, tint = extra.accent)
-        Text(stringResource(R.string.reviews_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-            modifier = Modifier.semantics { heading() })
-    }
-    when (reviews) {
-        Loadable.Loading -> CardSkeletons(count = 1)
-        is Loadable.Failed -> ErrorState(onRetry, error = reviews.error)
-        is Loadable.Ready -> if (reviews.value.isEmpty()) {
-            EmptyState(stringResource(R.string.reviews_empty), icon = Lucide.Star)
         } else {
-            reviews.value.forEach { r ->
-                XnCard {
-                    Row {
-                        Avatar(r.employer?.avatarUrl, r.employer?.fullName ?: "?", 36.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(r.employer?.fullName.orEmpty(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.weight(1f))
-                                Text(Formatters.date(r.createdAt, lang), style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            RatingStars(r.rating.toDouble(), lang)
-                            r.job?.title?.takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (r.comment.isNotBlank()) Text(r.comment, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
+            Text(stringResource(R.string.workers_rateOnRequest), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = 4.dp))
+        }
+        AvailabilityBadge(worker.availability, Modifier.padding(top = 8.dp))
+        val full = Modifier.fillMaxWidth()
+        when {
+            isMe -> XnButton(
+                stringResource(R.string.nav_editProfile), { nav.open(ProfileEditRoute) }, full.padding(top = 20.dp),
+                kind = ButtonKind.Outline, icon = Lucide.Pencil,
+            )
+            auth.role == Role.Employer -> Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                EmployerActions(worker, contact, favourite, onFavourite, nav)
             }
+            auth == AuthState.SignedOut -> XnButton(
+                stringResource(R.string.workers_loginToContact), { nav.open(LoginRoute(next = "/workers/${worker.id}")) }, full.padding(top = 20.dp),
+                kind = ButtonKind.Accent, size = ButtonSize.Large,
+            )
+        }
+        val phone = contact?.phone?.takeIf { it.isNotBlank() && !isMe }
+        if (phone != null) {
+            val call = stringResource(R.string.app_call) + " " + phone
+            Hairline(Modifier.padding(top = 16.dp))
+            Row(
+                full.clickable(role = SemanticsRole.Button) { Intents.dial(context, phone) }.semantics { contentDescription = call }.heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                Icon(Lucide.Phone, contentDescription = null, tint = siteColors.primary, modifier = Modifier.size(16.dp))
+                Text(
+                    phone, color = siteColors.primary,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium, textDirection = TextDirection.Ltr),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmployerActions(worker: WorkerSummary, contact: ContactInfo?, favourite: Boolean?, onFavourite: () -> Unit, nav: Navigator) {
+    val context = LocalContext.current
+    val chat = rememberStartChat(nav)
+    val full = Modifier.fillMaxWidth()
+    XnButton(
+        stringResource(R.string.workers_message), { chat.start(worker.id, null) }, full,
+        kind = ButtonKind.Accent, icon = Lucide.MessageCircle, loading = chat.busy,
+    )
+    val number = contact?.whatsapp?.takeIf { it.isNotBlank() } ?: contact?.phone?.takeIf { it.isNotBlank() }
+    if (number != null) {
+        val hello = stringResource(R.string.workers_waText, worker.fullName)
+        XnButton(
+            stringResource(R.string.app_whatsapp), { Intents.open(context, whatsappLink(number, hello).toUri()) }, full,
+            kind = ButtonKind.Outline, icon = WhatsAppIcon, iconTint = siteColors.success,
+        )
+    }
+    if (favourite != null) {
+        XnButton(
+            stringResource(if (favourite) R.string.favourites_remove else R.string.favourites_add), onFavourite, full, kind = ButtonKind.Ghost,
+            icon = if (favourite) Lucide.HeartFilled else Lucide.Heart, iconTint = if (favourite) siteColors.primary else siteColors.foreground,
+        )
+    }
+}
+
+private const val BODY = 0.85f
+
+@Composable
+private fun About(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) {
+    val others = worker.tradeIds.filter { it != worker.mainTradeId }.map { ref.tradeName(it, lang) }.filter { it.isNotEmpty() }
+    Column {
+        SectionTitle(stringResource(R.string.workers_about))
+        Text(
+            worker.bio.ifBlank { stringResource(R.string.workers_noBio) },
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 27.sp),
+            color = siteColors.foreground.copy(alpha = BODY),
+            modifier = Modifier.padding(top = 12.dp),
+        )
+        if (others.isNotEmpty()) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = siteColors.mutedText)) {
+                        append(stringResource(R.string.workers_otherTrades) + if (lang == AppLanguage.FR) "\u00a0: " else ": ")
+                    }
+                    append(others.joinToString(", "))
+                },
+                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Portfolio(extras: Loaded<WorkerExtras>, onRetry: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf<Int?>(null) }
+    val photos = extras.value?.portfolioPhotos
+    Column {
+        SectionTitle(stringResource(R.string.workers_portfolio), Modifier.padding(bottom = 16.dp))
+        when {
+            photos == null && extras.loading -> SkeletonBox(Modifier.fillMaxWidth().height(200.dp))
+            photos == null -> ErrorState(onRetry, error = extras.error)
+            photos.isEmpty() -> Quiet(stringResource(R.string.workers_noPortfolio))
+            else -> PhotoGrid(photos, onOpen = { open = it })
+        }
+    }
+    open?.let { first -> if (photos != null) PhotoViewer(photos, first.coerceAtMost(photos.lastIndex)) { open = null } }
+}
+
+@Composable
+private fun Quiet(text: String) = Text(text, style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText)
+
+@Composable
+private fun Certificates(certificates: List<Certificate>) {
+    Column {
+        SectionTitle(stringResource(R.string.workers_certificates), Modifier.padding(bottom = 16.dp))
+        RowList(certificates, lineInset = 0.dp) { c ->
+            FlowRow(
+                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(c.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.padding(end = 24.dp))
+                Text(dotted(c.issuer, c.year?.toString()), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Reviews(reviews: Loaded<List<Review>>, onRetry: () -> Unit) {
+    val lang = currentLanguage()
+    val list = reviews.value
+    Column {
+        SectionTitle(stringResource(R.string.reviews_title), Modifier.padding(bottom = 16.dp))
+        when {
+            list == null && reviews.loading -> SkeletonBox(Modifier.fillMaxWidth().height(96.dp))
+            list == null -> ErrorState(onRetry, error = reviews.error)
+            list.isEmpty() -> Quiet(stringResource(R.string.reviews_empty))
+            else -> RowList(list, lineInset = 0.dp) { ReviewRow(it, lang) }
+        }
+    }
+}
+
+@Composable
+private fun ReviewRow(review: Review, lang: AppLanguage) {
+    val small = MaterialTheme.typography.bodyMedium
+    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp)) {
+        Text(review.employer?.fullName.orEmpty().ifBlank { stringResource(R.string.common_someone) }, style = MaterialTheme.typography.titleSmall)
+        Text(Formatters.date(review.createdAt, lang), style = small, color = siteColors.mutedText, modifier = Modifier.padding(top = 2.dp))
+        RatingStars(review.rating.toDouble(), lang, Modifier.padding(top = 12.dp))
+        if (review.comment.isNotBlank()) Text(review.comment, style = MaterialTheme.typography.reading, modifier = Modifier.padding(top = 6.dp))
+        review.job?.title?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = small, color = siteColors.mutedText, modifier = Modifier.padding(top = 6.dp))
         }
     }
 }

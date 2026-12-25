@@ -54,3 +54,8 @@ fun typography(arabic: Boolean): Typography {
         labelSmall = text(11, 16, FontWeight.Medium), // bottom bar
     )
 }
+
+/** The website's larger text under section titles, its wide lines for longer texts, and the slightly smaller text for figures and links. */
+val Typography.lead: TextStyle get() = bodyLarge.copy(fontSize = 18.sp, lineHeight = 29.sp)
+val Typography.reading: TextStyle get() = bodyLarge.copy(lineHeight = 26.sp)
+val Typography.compact: TextStyle get() = bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp)

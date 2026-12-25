@@ -121,7 +121,7 @@ object Formatters {
 
     private fun relative(fmt: RelativeDateTimeFormatter, unit: RelativeDateTimeFormatter.RelativeUnit, amount: Long): String {
         if (amount == 0L) return fmt.format(RelativeDateTimeFormatter.Direction.PLAIN, RelativeDateTimeFormatter.AbsoluteUnit.NOW)
-        // numeric: "auto" says "yesterday" / "last week" for ±1 day, week, month, year
+        // numeric: "auto" says "yesterday" / "last week" for one day, week, month, year
         val absolute = when (unit) {
             RelativeDateTimeFormatter.RelativeUnit.DAYS -> RelativeDateTimeFormatter.AbsoluteUnit.DAY
             RelativeDateTimeFormatter.RelativeUnit.WEEKS -> RelativeDateTimeFormatter.AbsoluteUnit.WEEK
@@ -129,13 +129,17 @@ object Formatters {
             RelativeDateTimeFormatter.RelativeUnit.YEARS -> RelativeDateTimeFormatter.AbsoluteUnit.YEAR
             else -> null
         }
-        if (absolute != null && abs(amount) == 1L) {
-            val dir = if (amount < 0) RelativeDateTimeFormatter.Direction.LAST else RelativeDateTimeFormatter.Direction.NEXT
-            return fmt.format(dir, absolute)
-        }
         val dir = if (amount < 0) RelativeDateTimeFormatter.Direction.LAST else RelativeDateTimeFormatter.Direction.NEXT
-        return fmt.format(abs(amount).toDouble(), dir, unit)
+        val word = when {
+            absolute == null -> null
+            abs(amount) == 1L -> fmt.format(dir, absolute)
+            // French and Arabic also have a word for two days ago; English does not
+            amount == TWO_AGO -> fmt.format(RelativeDateTimeFormatter.Direction.LAST_2, absolute)
+            else -> null
+        }
+        return word ?: fmt.format(abs(amount).toDouble(), dir, unit)
     }
 
     private const val DATE_LENGTH = 10
+    private const val TWO_AGO = -2L
 }

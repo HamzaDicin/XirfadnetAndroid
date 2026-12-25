@@ -131,8 +131,6 @@ data class WorkerExtras(
 @Serializable
 data class ContactInfo(val phone: String? = null, val whatsapp: String? = null)
 
-data class WorkerDetail(val summary: WorkerSummary, val extras: WorkerExtras)
-
 @Serializable
 data class ReviewAuthor(@SerialName("full_name") val fullName: String = "", @SerialName("avatar_url") val avatarUrl: String? = null)
 

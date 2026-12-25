@@ -11,7 +11,6 @@ import com.xirfadnet.app.data.model.Review
 import com.xirfadnet.app.data.model.Tender
 import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.model.TradeCount
-import com.xirfadnet.app.data.model.WorkerDetail
 import com.xirfadnet.app.data.model.WorkerExtras
 import com.xirfadnet.app.data.model.WorkerSummary
 import com.xirfadnet.app.data.supabase.toAppError
@@ -21,8 +20,6 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import javax.inject.Inject
@@ -46,12 +43,14 @@ private const val REVIEWS_LIMIT = 50L
 /** The website strips these characters before building the PostgREST `or` filter. */
 fun sanitizeSearch(q: String): String = q.replace(Regex("[%,()]"), " ").trim()
 
+@Serializable
 data class JobFilter(val q: String = "", val tradeId: Int? = null, val locationId: Int? = null, val pay: PayType? = null) {
     val isActive: Boolean get() = q.isNotBlank() || tradeId != null || locationId != null || pay != null
 }
 
 enum class WorkerSort { Rating, Experience, RateLow, Newest }
 
+@Serializable
 data class WorkerFilter(
     val tradeId: Int? = null,
     val locationId: Int? = null,
@@ -67,6 +66,7 @@ data class WorkerFilter(
 }
 
 /** [status] null means every status (the web's "all"). */
+@Serializable
 data class TenderFilter(val tradeId: Int? = null, val locationId: Int? = null, val status: TenderStatus? = TenderStatus.Open) {
     val isActive: Boolean get() = tradeId != null || locationId != null || status != TenderStatus.Open
 }
@@ -74,7 +74,7 @@ data class TenderFilter(val tradeId: Int? = null, val locationId: Int? = null, v
 private fun mapError(e: Throwable) = e.toAppError()
 
 @Singleton
-class JobsRepository @Inject constructor(private val supabase: SupabaseClient) {
+class JobsRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen = Seen()) {
     /** Open, approved jobs, newest first (Jobs.tsx). */
     suspend fun page(filter: JobFilter, offset: Int, limit: Int): AppResult<Page<Job>> = runCatchingApp(::mapError) {
         val search = sanitizeSearch(filter.q)
@@ -96,7 +96,7 @@ class JobsRepository @Inject constructor(private val supabase: SupabaseClient) {
             order("created_at", Order.DESCENDING)
             range(offset.toLong(), (offset + limit - 1).toLong())
         }
-        Page(result.decodeList<Job>(), result.countOrNull() ?: 0)
+        Page(result.decodeList<Job>().also(seen.jobs::add), result.countOrNull() ?: 0)
     }
 
     suspend fun latest(): AppResult<List<Job>> = runCatchingApp(::mapError) {
@@ -107,7 +107,7 @@ class JobsRepository @Inject constructor(private val supabase: SupabaseClient) {
             }
             order("created_at", Order.DESCENDING)
             limit(HOME_LIMIT)
-        }.decodeList<Job>()
+        }.decodeList<Job>().also(seen.jobs::add)
     }
 
     /** One job; null when it does not exist or RLS hides it (e.g. not approved and not the owner). */
@@ -120,7 +120,7 @@ class JobsRepository @Inject constructor(private val supabase: SupabaseClient) {
 private data class FavouriteRow(@SerialName("employer_id") val employerId: String, @SerialName("worker_id") val workerId: String)
 
 @Singleton
-class WorkersRepository @Inject constructor(private val supabase: SupabaseClient) {
+class WorkersRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen = Seen()) {
     suspend fun page(filter: WorkerFilter, offset: Int, limit: Int): AppResult<Page<WorkerSummary>> = runCatchingApp(::mapError) {
         val result = supabase.from("worker_directory").select(Columns.ALL) {
             count(Count.EXACT)
@@ -144,7 +144,7 @@ class WorkersRepository @Inject constructor(private val supabase: SupabaseClient
             order("id", Order.ASCENDING)
             range(offset.toLong(), (offset + limit - 1).toLong())
         }
-        Page(result.decodeList<WorkerSummary>(), result.countOrNull() ?: 0)
+        Page(result.decodeList<WorkerSummary>().also(seen.workers::add), result.countOrNull() ?: 0)
     }
 
     /** Verified first, then best rated (Home.tsx "featured"). */
@@ -154,18 +154,18 @@ class WorkersRepository @Inject constructor(private val supabase: SupabaseClient
             order("avg_rating", Order.DESCENDING)
             order("review_count", Order.DESCENDING)
             limit(HOME_LIMIT)
-        }.decodeList<WorkerSummary>()
+        }.decodeList<WorkerSummary>().also(seen.workers::add)
     }
 
-    suspend fun detail(id: String): AppResult<WorkerDetail?> = runCatchingApp(::mapError) {
-        coroutineScope {
-            val summary = async { supabase.from("worker_directory").select(Columns.ALL) { filter { eq("id", id) } }.decodeSingleOrNull<WorkerSummary>() }
-            val extras = async {
-                supabase.from("worker_profiles").select(Columns.list("portfolio_photos", "certificates")) { filter { eq("id", id) } }
-                    .decodeSingleOrNull<WorkerExtras>()
-            }
-            summary.await()?.let { WorkerDetail(it, extras.await() ?: WorkerExtras()) }
-        }
+    /** One worker as in the directory; null when there is none or the account is not active. */
+    suspend fun worker(id: String): AppResult<WorkerSummary?> = runCatchingApp(::mapError) {
+        supabase.from("worker_directory").select(Columns.ALL) { filter { eq("id", id) } }.decodeSingleOrNull<WorkerSummary>()
+    }
+
+    /** Pictures of the worker's jobs and certificates. */
+    suspend fun extras(id: String): AppResult<WorkerExtras> = runCatchingApp(::mapError) {
+        supabase.from("worker_profiles").select(Columns.list("portfolio_photos", "certificates")) { filter { eq("id", id) } }
+            .decodeSingleOrNull<WorkerExtras>() ?: WorkerExtras()
     }
 
     /** Phone and WhatsApp. Call only for signed-in users: anonymous visitors have no grant on these columns. */
@@ -208,7 +208,7 @@ class WorkersRepository @Inject constructor(private val supabase: SupabaseClient
 }
 
 @Singleton
-class TendersRepository @Inject constructor(private val supabase: SupabaseClient) {
+class TendersRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen = Seen()) {
     suspend fun page(filter: TenderFilter, offset: Int, limit: Int): AppResult<Page<Tender>> = runCatchingApp(::mapError) {
         val result = supabase.from("tenders").select(Columns.raw(Selects.TENDER_PUBLIC)) {
             count(Count.EXACT)
@@ -221,7 +221,7 @@ class TendersRepository @Inject constructor(private val supabase: SupabaseClient
             order("created_at", Order.DESCENDING)
             range(offset.toLong(), (offset + limit - 1).toLong())
         }
-        Page(result.decodeList<Tender>(), result.countOrNull() ?: 0)
+        Page(result.decodeList<Tender>().also(seen.tenders::add), result.countOrNull() ?: 0)
     }
 
     suspend fun latestOpen(): AppResult<List<Tender>> = runCatchingApp(::mapError) {
@@ -232,7 +232,7 @@ class TendersRepository @Inject constructor(private val supabase: SupabaseClient
             }
             order("created_at", Order.DESCENDING)
             limit(HOME_TENDERS)
-        }.decodeList<Tender>()
+        }.decodeList<Tender>().also(seen.tenders::add)
     }
 }
 
@@ -242,7 +242,7 @@ class StatsRepository @Inject constructor(private val supabase: SupabaseClient) 
         supabase.postgrest.rpc("public_stats").decodeAs<PublicStats>()
     }
 
-    suspend fun tradeCounts(): AppResult<Map<Int, TradeCount>> = runCatchingApp(::mapError) {
-        supabase.postgrest.rpc("trade_job_counts").decodeList<TradeCount>().associateBy { it.tradeId }
+    suspend fun tradeCounts(): AppResult<List<TradeCount>> = runCatchingApp(::mapError) {
+        supabase.postgrest.rpc("trade_job_counts").decodeList<TradeCount>()
     }
 }
