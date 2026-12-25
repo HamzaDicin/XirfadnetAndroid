@@ -53,6 +53,9 @@ class AdminTendersScreenTest : AdminScreenTest() {
         text("4 quotes · 19 Dec 2026", part = true).assertIsDisplayed()
         shown("Open", "Awarded", "Paint a house")
         assertEquals("the tab and the first call", 2, count("Awaiting approval"))
+        tenders.value = loaded(awarded)
+        compose.waitForIdle()
+        gone("Posted without an account")
     }
 
     @Test fun `the buttons are those of what can still be done`() {

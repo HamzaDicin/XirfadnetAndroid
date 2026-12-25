@@ -2,47 +2,14 @@ package com.xirfadnet.app.ui.admin
 
 import androidx.annotation.StringRes
 import com.xirfadnet.app.R
-import com.xirfadnet.app.data.model.DocKind
 import com.xirfadnet.app.data.model.DocStatus
-import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.ReportReason
 import com.xirfadnet.app.data.model.ReportStatus
-import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.model.TenderStatus
 
-/** The website's t(`roles.${x}`), t(`jobStatus.${x}`)… as resource ids. */
+/** The website's t(`docStatus.${x}`), t(`regions.${x}`)… as resource ids. */
 object AdminLabels {
     /** NamedManager.tsx REGIONS, in the website's order. */
     val REGIONS = listOf("djibouti_ville", "balbala", "arta", "ali_sabieh", "dikhil", "tadjourah", "obock")
-
-    @StringRes
-    fun role(r: Role): Int = when (r) {
-        Role.Worker -> R.string.roles_worker
-        Role.Employer -> R.string.roles_employer
-        Role.Admin -> R.string.roles_admin
-    }
-
-    @StringRes
-    fun jobStatus(s: JobStatus): Int = when (s) {
-        JobStatus.Open -> R.string.jobStatus_open
-        JobStatus.Filled -> R.string.jobStatus_filled
-        JobStatus.Closed -> R.string.jobStatus_closed
-        JobStatus.Completed -> R.string.jobStatus_completed
-    }
-
-    @StringRes
-    fun tenderStatus(s: TenderStatus): Int = when (s) {
-        TenderStatus.Open -> R.string.tenderStatus_open
-        TenderStatus.Awarded -> R.string.tenderStatus_awarded
-        TenderStatus.Closed -> R.string.tenderStatus_closed
-    }
-
-    @StringRes
-    fun docKind(k: DocKind): Int = when (k) {
-        DocKind.Id -> R.string.docKind_id
-        DocKind.Certificate -> R.string.docKind_certificate
-        DocKind.CompanyRegistration -> R.string.docKind_company_registration
-    }
 
     @StringRes
     fun docStatus(s: DocStatus): Int = when (s) {

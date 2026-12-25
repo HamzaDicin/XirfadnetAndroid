@@ -1,8 +1,6 @@
 package com.xirfadnet.app.data.db
 
 import com.xirfadnet.app.core.load.Saved
-import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.data.messaging.Unsent
 import com.xirfadnet.app.data.model.AdminDocument
 import com.xirfadnet.app.data.model.AdminReport
@@ -59,13 +57,6 @@ private class JsonCopy<T>(
 @Singleton
 class UserCache @Inject constructor(private val dao: UserCacheDao, private val json: Json) {
     fun of(userId: String) = UserCopies(dao, json, "$PREFIX$userId:")
-
-    /** Runs [fetch]; saves a success, and answers a network failure with the saved copy when there is one. */
-    suspend fun <T> load(copy: Saved<T>, fetch: suspend () -> AppResult<T>): AppResult<T> =
-        when (val r = fetch()) {
-            is AppResult.Success -> r.also { copy.write(it.value) }
-            is AppResult.Failure -> if (r.error.kind == ErrorKind.Network) copy.read()?.let { AppResult.Success(it) } ?: r else r
-        }
 
     /** Called on sign-out: the next person on this phone starts empty. */
     suspend fun clear() = dao.deletePrefix(PREFIX)

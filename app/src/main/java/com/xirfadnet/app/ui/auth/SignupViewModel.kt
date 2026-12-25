@@ -1,7 +1,6 @@
 package com.xirfadnet.app.ui.auth
 
 import android.net.Uri
-import androidx.compose.material.icons.outlined.Phone
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel

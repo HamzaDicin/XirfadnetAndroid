@@ -83,8 +83,17 @@ class AdminSiteTest : AdminPageTest() {
         page.save()
         runCurrent()
         assertEquals(R.string.app_adminNamesRequired, page.editing.state.value.error?.id())
+        val asked = server.requests // the page opened again below has a server of its own
+        fun added() = asked.filter { it.method == HttpMethod.Post }.map { it.sent }
+        assertEquals(0, added().size)
         page.editing.edit { it.copy(nameAr = "دهان") }
         assertEquals("Peintre", handle.reopened().let { AdminNamedViewModel(it, tools, repository { rows() }) }.editing.state.value.form?.nameFr)
+        page.save()
+        page.save()
+        advanceTimeBy(4.seconds)
+        assertTrue(added().single(), "\"sort_order\":3" in added().single() && "\"slug\":\"painter\"" in added().single())
+        assertNull(page.editing.state.value.form)
+        assertEquals(listOf(R.string.common_saved), open.said.map { it.id() })
     }
 
     @Test fun `a trade is saved once, and the page says so`() = runTest {

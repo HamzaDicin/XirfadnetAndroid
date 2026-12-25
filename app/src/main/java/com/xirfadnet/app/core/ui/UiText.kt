@@ -27,8 +27,6 @@ sealed interface UiText {
 
 private fun resolved(args: List<Any>, context: Context): Array<Any> = args.map { (it as? UiText)?.resolve(context) ?: it }.toTypedArray()
 
-fun uiText(@StringRes id: Int): UiText = UiText.Res(id)
-
 @Composable
 @ReadOnlyComposable
 fun UiText.asString(): String = when (this) {

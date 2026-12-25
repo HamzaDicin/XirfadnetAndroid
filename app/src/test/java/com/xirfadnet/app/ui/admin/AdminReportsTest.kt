@@ -49,7 +49,11 @@ class AdminReportsTest : AdminPageTest() {
     private val AdminReportsViewModel.shown get() = reports.value.items
 
     @Test fun `a resolved report is sent once with its note, and then leaves the tab`() = runTest {
-        val open = reports { if (it.changes) done().also { delay(5.seconds) } else rows(report("r1"), report("r2")) }
+        val open = reports { request ->
+            if (request.changes) return@reports done().also { delay(5.seconds) }
+            if (asked("reports").size > 1) delay(20.seconds)
+            rows(report("r1"), report("r2"))
+        }
         val page = open.model
         page.note("r1", " Called them ")
         val report = page.shown.first()
@@ -59,6 +63,7 @@ class AdminReportsTest : AdminPageTest() {
         assertEquals(listOf(ReportStatus.Resolved, ReportStatus.Open), page.shown.map { it.status })
         advanceTimeBy(6.seconds)
         assertEquals(listOf("""{"status":"resolved","admin_note":"Called them"}"""), changed("reports"))
+        assertEquals(listOf("r2"), page.shown.map { it.id })
         assertEquals("the note was sent", emptyMap<String, String>(), page.notes.value)
         assertEquals(listOf(R.string.admin_reports_updated), open.said.map { it.id() })
     }

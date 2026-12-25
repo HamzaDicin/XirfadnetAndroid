@@ -22,7 +22,7 @@ class ChartMathTest {
     }
 
     @Test fun `a curve goes through its values and never swings beyond them`() {
-        val values = listOf(2f, 9f, 7f, 5f, 3f, 3f, 10f, 0f, 0f, 1f, 1f, 8f)
+        val values = listOf(2f, 9f, 7f, 5f, 3f, 3f, 10f, 0f, 0f, 1f, 1f, 8f, 9f, 40f, 41f, 42f, 12f, 11f, 0f)
         val slopes = slopes(values)
         assertEquals(values.size, slopes.size)
         for (i in 0 until values.lastIndex) {

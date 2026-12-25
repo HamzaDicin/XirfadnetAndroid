@@ -16,7 +16,6 @@ import com.xirfadnet.app.testing.id
 import com.xirfadnet.app.testing.reopened
 import com.xirfadnet.app.testing.sent
 import io.ktor.client.request.HttpRequestData
-import io.ktor.http.HttpMethod
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -47,7 +46,11 @@ class AdminJobsTest : AdminPageTest() {
     private val AdminJobsViewModel.ids get() = jobs.value.items.map { it.id }
 
     @Test fun `an approved job says so at once, and leaves the list of those that wait for it`() = runTest {
-        val open = jobs { if (it.changes) done().also { delay(5.seconds) } else rows(job("j1"), job("j2")) }
+        val open = jobs { request ->
+            if (request.changes) return@jobs done().also { delay(5.seconds) }
+            if (asked("jobs").size > 2) delay(20.seconds)
+            rows(job("j1"), job("j2"))
+        }
         val page = open.model
         page.approval(false)
         runCurrent()
@@ -58,6 +61,7 @@ class AdminJobsTest : AdminPageTest() {
         page.setApproved(page.jobs.value.items.first(), false)
         advanceTimeBy(6.seconds)
         assertEquals(listOf("""{"is_approved":true}"""), changed("jobs"))
+        assertEquals(listOf("j2"), page.ids)
         assertEquals(listOf(R.string.admin_jobs_approvedToast), open.said.map { it.id() })
     }
 
@@ -66,6 +70,7 @@ class AdminJobsTest : AdminPageTest() {
         val open = jobs { if (it.changes) done().also { closed = true } else rows(job("j1", status = if (closed) "closed" else "open")) }
         open.model.close(open.model.jobs.value.items.single())
         runCurrent()
+        assertEquals(listOf("""{"status":"closed"}"""), changed("jobs"))
         assertEquals(JobStatus.Closed, open.model.jobs.value.items.single().status)
         assertEquals(UiText.Res(R.string.myJobs_statusChanged, listOf(UiText.Res(R.string.jobStatus_closed))), open.said.single())
     }
@@ -86,13 +91,19 @@ class AdminJobsTest : AdminPageTest() {
     }
 
     @Test fun `a deleted job goes at once`() = runTest {
-        val open = jobs { if (it.changes) done().also { delay(5.seconds) } else rows(job("j1"), job("j2"), total = 2) }
+        var deleted = 0
+        val open = jobs {
+            if (!it.changes) return@jobs rows(job("j1"), job("j2"), total = 2)
+            delay(5.seconds)
+            deleted++
+            done()
+        }
         open.model.delete(open.model.jobs.value.items.first())
         runCurrent()
-        assertEquals(listOf("j2"), open.model.ids)
+        assertEquals(listOf("j2") to 0, open.model.ids to deleted)
         open.leave()
         advanceTimeBy(6.seconds)
-        assertEquals("also when the page is left", 1, server.requests.count { it.method == HttpMethod.Delete })
+        assertEquals("also when the page is left", 1, deleted)
     }
 
     @Test fun `the first jobs are there from the last time`() = runTest {

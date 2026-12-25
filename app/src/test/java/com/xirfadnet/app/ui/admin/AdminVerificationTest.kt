@@ -191,9 +191,11 @@ class AdminVerificationTest : AdminPageTest() {
         advanceTimeBy(3.seconds)
         assertEquals("p2", page.preview.value?.document?.id)
         assertTrue(page.preview.value?.content is Preview.Picture)
+        page.view(first)
+        runCurrent()
         page.closePreview()
         advanceTimeBy(10.seconds)
-        assertNull(page.preview.value)
+        assertNull("nothing opens by itself", page.preview.value)
     }
 
     @Test fun `a document that was just looked at is not downloaded again`() = runTest {

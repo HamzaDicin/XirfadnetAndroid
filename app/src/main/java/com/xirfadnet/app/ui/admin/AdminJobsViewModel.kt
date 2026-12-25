@@ -31,9 +31,6 @@ import javax.inject.Inject
 /** AdminJobs.tsx jobEmployer(): the company name first, then the person's name. */
 fun JobEmployer?.adminName(): String = this?.employerProfile?.companyName?.takeIf { it.isNotBlank() } ?: this?.fullName.orEmpty()
 
-/** Approval filter of AdminJobs.tsx: any, pending, approved. */
-enum class Approval(val value: Boolean?) { Any(null), Pending(false), Approved(true) }
-
 /** A job, and what is being changed about it. */
 @Serializable
 data class EditedJob(val id: String, val edit: AdminJobEdit)

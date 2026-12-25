@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,15 +44,6 @@ import com.xirfadnet.app.ui.theme.siteColors
 /** The app language of the current configuration (follows per-app locale changes). */
 @Composable
 fun currentLanguage(): AppLanguage = AppLanguage.fromTag(ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language)
-
-/** An icon with a short text next to it, in quiet grey. */
-@Composable
-fun MetaItem(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = siteColors.mutedText)
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
-    }
-}
 
 /** When something happened, in small grey letters. */
 @Composable
