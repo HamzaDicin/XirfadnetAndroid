@@ -11,6 +11,7 @@ import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.result.toError
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.user
@@ -308,6 +309,16 @@ class ProfilePagesTest {
         runCurrent()
         assertEquals(listOf(address("1.webp"), address("3.webp")), page.photos.value)
         assertEquals(listOf(Txt.profile_photosAdded(1), UiText.Res(R.string.errors_fileType)), said)
+    }
+
+    @Test fun `the next pictures wait when the server cannot answer`() = runTest {
+        coEvery { uploads.upload(Bucket.Portfolio, "w1", any()) } returns AppResult.Failure(ErrorKind.Unavailable.toError())
+        val page = page()
+        val said = said(page.messages)
+        page.addPhotos(listOf(picture(2), picture(3)))
+        runCurrent()
+        coVerify(exactly = 1) { uploads.upload(any(), any(), any()) }
+        assertEquals(listOf(UiText.Res(R.string.errors_generic)), said)
     }
 
     @Test fun `there is room for twelve pictures, with those on their way`() = runTest {

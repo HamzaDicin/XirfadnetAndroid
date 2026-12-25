@@ -21,7 +21,7 @@ object PhoneClock : AbstractLongTimeSource(DurationUnit.MILLISECONDS) {
 
 /**
  * When to load: as the website, what a page shows is loaded again when the page is opened and it is older than
- * [FRESH_FOR]; also when it was changed, or when it is missing and the network comes back.
+ * [FRESH_FOR]; also when it was changed, or when it is missing and the network or the server comes back.
  */
 internal class LoadTimes(
     private val online: StateFlow<Boolean>,
@@ -53,7 +53,7 @@ internal class LoadTimes(
     /** Calls [load] whenever it is needed while somebody looks ([viewers] > 0). */
     suspend fun watch(viewers: StateFlow<Int>, load: () -> Unit) {
         viewers.map { it > 0 }.distinctUntilChanged().collectLatest { shown ->
-            if (shown) merge(changes.versions(topics), online.drop(1).filter { it }).collect { if (isOld()) load() }
+            if (shown) merge(changes.versions(topics), online.drop(1).filter { it }, changes.returns.drop(1)).collect { if (isOld()) load() }
         }
     }
 

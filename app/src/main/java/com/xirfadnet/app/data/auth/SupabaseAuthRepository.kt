@@ -114,7 +114,7 @@ class SupabaseAuthRepository @Inject constructor(
             }
         }
 
-    private fun AppResult<*>.isRefused() = this is AppResult.Failure && error.kind != ErrorKind.Network
+    private fun AppResult<*>.isRefused() = this is AppResult.Failure && !error.kind.isTemporary
 
     override suspend fun sendPasswordReset(email: String): AppResult<Unit> = runCatchingApp(Throwable::toAppError) {
         supabase.auth.resetPasswordForEmail(email.trim(), redirectUrl = "${config.siteUrl}/reset-password")

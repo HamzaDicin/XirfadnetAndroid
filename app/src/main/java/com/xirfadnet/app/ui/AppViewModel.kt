@@ -52,7 +52,12 @@ class AppViewModel @Inject constructor(
     /** The public website address, for share links. */
     val siteUrl: String = config.siteUrl
     val authState: StateFlow<AuthState> = auth.state
-    val theme: StateFlow<ThemeMode> = prefs.theme.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.System)
+
+    /** The colours the user has chosen; null until they are read from the phone. */
+    val theme: StateFlow<ThemeMode?> = prefs.theme.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The first page can be drawn, for the right user and in the right colours; the splash screen stays until then. */
+    val isReady: Boolean get() = theme.value != null && (!isConfigured || authState.value != AuthState.Loading)
 
     val language: AppLanguage get() = languages.current()
 

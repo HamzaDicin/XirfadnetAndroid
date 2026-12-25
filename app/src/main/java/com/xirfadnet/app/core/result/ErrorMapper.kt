@@ -7,7 +7,14 @@ enum class ErrorKind {
     InvalidCredentials, PhoneTaken, InvalidPhone, WeakPassword, InvalidName, RateLimited, EmailTaken,
     EmailNotConfirmed, JobNotOpen, ReviewNotAllowed, Suspended, InvalidParticipants, AdminOwnerOnly,
     CannotDeleteSelf, TenderNotOpen, OwnTender, TenderRateLimited, Spam, Duplicate, Forbidden,
-    FileTooLarge, FileType, NotFound, Network, Generic,
+    FileTooLarge, FileType, NotFound, Network,
+
+    /** The server was reached, but it, or a gateway on the way, cannot answer at the moment. */
+    Unavailable,
+    Generic, ;
+
+    /** Nothing was refused: the same may well succeed later. */
+    val isTemporary: Boolean get() = this == Network || this == Unavailable
 }
 
 /**
@@ -79,6 +86,7 @@ object ErrorMapper {
         ErrorKind.FileType -> R.string.errors_fileType
         ErrorKind.NotFound -> R.string.notFound_title
         ErrorKind.Network -> R.string.errors_network
+        ErrorKind.Unavailable -> R.string.errors_generic
         ErrorKind.Generic -> R.string.errors_generic
     }
 

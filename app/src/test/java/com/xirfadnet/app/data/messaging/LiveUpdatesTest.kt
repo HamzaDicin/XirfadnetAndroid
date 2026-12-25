@@ -149,8 +149,10 @@ class LiveUpdatesTest {
         advanceTimeBy(1.seconds)
         val before = changes.version(setOf(Topic.Messages))
         val requests = server.requests.size
+        val returns = changes.returns.value
         live.connected()
         advanceTimeBy(1.seconds)
+        assertEquals("other pages ask for what they are missing", returns + 1, changes.returns.value)
         assertEquals(before + 1, changes.version(setOf(Topic.Messages)))
         assertEquals(2, server.requests.size - requests)
     }

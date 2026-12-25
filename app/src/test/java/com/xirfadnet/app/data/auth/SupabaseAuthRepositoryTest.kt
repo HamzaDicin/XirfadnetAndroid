@@ -250,6 +250,19 @@ class SupabaseAuthRepositoryTest {
         assertEquals(ErrorKind.EmailTaken, (auth.signUpEmployer(employer) as AppResult.Failure).error.kind)
     }
 
+    @Test fun `nobody is told that a number or an e-mail is taken while the server cannot say whose it is`() = runTest(timeout = 5.seconds) {
+        val auth = repository(null) { request ->
+            when {
+                request.url.encodedPath.endsWith("/token") -> json("""{"message":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable)
+                request.url.encodedPath.endsWith("/phone-account") -> json("""{"error":"phone_taken"}""", HttpStatusCode.Conflict)
+                else -> json("""{"code":"user_already_exists","message":"User already registered"}""", HttpStatusCode.UnprocessableEntity)
+            }
+        }
+        val worker = auth.signUpWorker("Ali Hassan", "77 12 34 56", "secret123", AppLanguage.FR)
+        assertEquals(ErrorKind.Unavailable, (worker as AppResult.Failure).error.kind)
+        assertEquals(ErrorKind.Unavailable, (auth.signUpEmployer(employer) as AppResult.Failure).error.kind)
+    }
+
     @Test fun `a phone number used by someone else is still refused`() = runTest(timeout = 5.seconds) {
         val auth = repository(null) { json("""{"error":"phone_taken"}""", HttpStatusCode.Conflict) }
         val r = auth.signUpWorker("Ali Hassan", "77 12 34 56", "secret123", AppLanguage.FR)

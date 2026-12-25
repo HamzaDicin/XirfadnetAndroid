@@ -88,7 +88,7 @@ class Outbox @Inject constructor(
     }
 
     /** The network or the user is back: what could not be sent without a network is sent now. */
-    fun retry() = _unsent.update { list -> list.map { if (it.problem == ErrorKind.Network) it.copy(problem = null) else it } }
+    fun retry() = _unsent.update { list -> list.map { if (it.problem?.isTemporary == true) it.copy(problem = null) else it } }
 
     fun discard(messageId: String) = _unsent.update { list -> list.filterNot { it.message.id == messageId } }
 
@@ -97,7 +97,7 @@ class Outbox @Inject constructor(
         val before = copies.unsent.read().orEmpty()
         _unsent.update { written -> before + written }
         launch { unsent.collect { copies.unsent.write(it) } }
-        retry()
+        launch { changes.returns.collect { retry() } }
         var failures = 0
         while (true) {
             val next = withTimeoutOrNull(pauseAfter(failures)) { unsent.map { it.firstWaiting() }.first { it != null } }
@@ -113,20 +113,20 @@ class Outbox @Inject constructor(
 
     /** How long to wait before trying again by itself. */
     private fun pauseAfter(failures: Int): Duration =
-        if (unsent.value.any { it.problem == ErrorKind.Network }) PAUSES.getOrElse(failures - 1) { Duration.INFINITE } else Duration.INFINITE
+        if (unsent.value.any { it.problem?.isTemporary == true }) PAUSES.getOrElse(failures - 1) { Duration.INFINITE } else Duration.INFINITE
 
     /** Whether the server could be reached. */
     private suspend fun deliver(unsent: Unsent, copies: UserCopies): Boolean {
         val message = unsent.message
         when (val result = messaging.send(message)) {
             is AppResult.Success -> delivered(result.value, copies)
-            is AppResult.Failure -> when (result.error.kind) {
-                ErrorKind.Duplicate -> {
+            is AppResult.Failure -> when {
+                result.error.kind == ErrorKind.Duplicate -> {
                     // It had arrived, only the answer was lost: the open page has to ask for the time it was sent at
                     delivered(message, copies)
                     changes.announce(Topic.Messages)
                 }
-                ErrorKind.Network -> {
+                result.error.kind.isTemporary -> {
                     failed(result.error, unsent) { it.problem == null }
                     return false
                 }

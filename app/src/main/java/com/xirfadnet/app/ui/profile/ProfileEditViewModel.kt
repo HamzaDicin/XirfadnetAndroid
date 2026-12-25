@@ -179,7 +179,7 @@ class ProfileEditViewModel @Inject constructor(
         var added = 0
         var refusal: AppError? = null
         for (picture in pictures) {
-            if (refusal?.kind == ErrorKind.Network) break // the next ones would fail as well
+            if (refusal?.kind?.isTemporary == true) break // the next ones would fail as well
             add(picture).onSuccess { added++ }.onFailure { refusal = it }
         }
         _state.update { it.copy(sending = it.sending - pictures.toSet()) }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -268,12 +269,8 @@ private fun PasswordField(
     frame: @Composable (visible: Boolean, toggle: () -> Unit, input: @Composable () -> Unit) -> Unit,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    val state = rememberTextFieldState(value)
-    val latest by rememberUpdatedState(onValueChange)
-    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { latest(it) } }
-    LaunchedEffect(value) { if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value) }
     BasicSecureTextField(
-        state = state,
+        state = rememberTyped(value, onValueChange),
         modifier = modifier,
         enabled = enabled,
         textStyle = textStyle,
@@ -284,6 +281,35 @@ private fun PasswordField(
         textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
         decorator = { input -> frame(visible, { visible = !visible }, input) },
     )
+}
+
+/**
+ * What is typed in a field whose text belongs to the page. The page gives it back as [value] a moment later, on a slow phone
+ * when there are more letters already: only a text that does not come from here may replace what is in the field.
+ */
+@Composable
+private fun rememberTyped(value: String, onValueChange: (String) -> Unit): TextFieldState {
+    val state = rememberTextFieldState(value)
+    val latest by rememberUpdatedState(onValueChange)
+    val told = remember { ArrayDeque(listOf(value)) } // what the page gave back last, and what it was told since
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            if (text != told.last()) {
+                told.addLast(text)
+                latest(text)
+            }
+        }
+    }
+    LaunchedEffect(value) {
+        if (value in told) {
+            while (told.first() != value) told.removeFirst()
+        } else {
+            told.clear()
+            told.addLast(value)
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    return state
 }
 
 /** A one-line search box with a magnifier, a clear button and "search" on the keyboard. */

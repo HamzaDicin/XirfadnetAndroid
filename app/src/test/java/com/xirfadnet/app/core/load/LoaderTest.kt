@@ -131,6 +131,21 @@ class LoaderTest {
         assertEquals(Loaded("a", loading = false), loader.state.value)
     }
 
+    @Test fun `when the server can be reached again, what failed or is old is loaded without a tap`() = runTest {
+        val loader = loader { n -> if (n == 1) offline else AppResult.Success("$n") }
+        look(loader)
+        changes.connected()
+        runCurrent()
+        assertEquals(Loaded("2", loading = false), loader.state.value)
+        changes.connected()
+        runCurrent()
+        assertEquals("it has just been loaded", 2, fetches)
+        advanceTimeBy(31.seconds)
+        changes.connected()
+        runCurrent()
+        assertEquals("3", loader.state.value.value)
+    }
+
     @Test fun `a change made elsewhere is loaded at once, or when the page is opened again`() = runTest {
         val loader = loader { AppResult.Success("$it") }
         val page = look(loader)

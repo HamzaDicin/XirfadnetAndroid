@@ -2,10 +2,12 @@ package com.xirfadnet.app.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -153,5 +156,65 @@ class ComponentsTest {
 
     @Test fun `parts are joined with a middle dot and empty ones left out`() {
         assertEquals("Balbala · 2 workers", dotted("Balbala", "", null, "2 workers"))
+    }
+
+    /** A password field of a page that gives back what was typed only when the test says so. */
+    private inner class LatePage {
+        val told = mutableListOf<String>()
+        var value by mutableStateOf("")
+
+        @Composable
+        fun Field() = XirfadNetTheme {
+            FormField(value, { told += it }, R.string.fields_password, Modifier.testTag("password"), password = true)
+        }
+
+        fun type(text: String) {
+            compose.onNodeWithTag("password").performTextInput(text)
+            compose.waitForIdle()
+        }
+
+        fun answer(text: String) {
+            value = text
+            compose.waitForIdle()
+        }
+    }
+
+    @Test fun `no letter of a password is lost when it is typed faster than the page follows`() {
+        val page = LatePage()
+        compose.setContent { page.Field() }
+        page.type("a")
+        page.type("b")
+        page.answer("a")
+        page.type("c")
+        page.answer("ab")
+        page.answer("abc")
+        page.type("d")
+        assertEquals(listOf("a", "ab", "abc", "abcd"), page.told)
+    }
+
+    @Test fun `the page can empty its password field, and take a letter back`() {
+        val page = LatePage()
+        compose.setContent { page.Field() }
+        page.type("ab")
+        page.answer("ab")
+        page.answer("")
+        page.type("x")
+        assertEquals("x", page.told.last())
+        page.answer("x")
+        page.answer("y")
+        page.type("z")
+        assertEquals("yz", page.told.last())
+    }
+
+    @Test fun `a password that comes back with the page after Android has closed the app is known to the new page`() {
+        val pages = mutableListOf<LatePage>()
+        val tester = StateRestorationTester(compose)
+        tester.setContent { remember { LatePage().also { pages += it } }.Field() }
+        pages.last().type("ab")
+        pages.last().answer("ab")
+        tester.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+        assertEquals(2, pages.size)
+        assertEquals(listOf("ab"), pages.last().told)
     }
 }

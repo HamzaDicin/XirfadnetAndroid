@@ -148,6 +148,42 @@ class OutboxTest {
         assertEquals(emptyList<String>(), outbox.texts)
     }
 
+    @Test fun `a server that cannot answer at the moment is tried again by itself`() = runTest(timeout = 5.seconds) {
+        val answers = mutableListOf(503 to """{"message":"Service unavailable"}""", 502 to "<html>Bad gateway</html>", 504 to "", 520 to "", 408 to "")
+        val outbox = outbox { answers.removeFirstOrNull()?.let { (status, body) -> json(body, HttpStatusCode.fromValue(status)) } ?: stored(it) }
+        val said = said()
+        outbox.send("c1", "1")
+        outbox.send("c1", "2")
+        advanceTimeBy(1.seconds)
+        assertEquals("the second one would not be taken either", listOf("1"), posts.map { it.text })
+        advanceTimeBy(5.minutes)
+        assertEquals(List(6) { "1" } + "2", posts.map { it.text })
+        assertEquals(emptyList<String>(), outbox.texts)
+        val notice = UiText.Res(R.string.app_messageNotSent, listOf(UiText.Res(R.string.errors_generic)))
+        assertEquals("the internet of the phone is not to blame", listOf(notice), said)
+    }
+
+    @Test fun `what could not be sent leaves as soon as the live connection is back`() = runTest(timeout = 5.seconds) {
+        var network = false
+        val outbox = outbox { if (network) stored(it) else throw IOException("no network") }
+        outbox.send("c1", "1")
+        advanceTimeBy(10.hours)
+        val before = posts.size
+        network = true
+        live.connected()
+        advanceTimeBy(1.seconds)
+        assertEquals(before + 1, posts.size)
+        assertEquals(emptyList<String>(), outbox.texts)
+    }
+
+    @Test fun `a message that makes the server fail is not sent again by itself`() = runTest(timeout = 5.seconds) {
+        val outbox = outbox { json("""{"message":"internal error","code":"XX000"}""", HttpStatusCode.InternalServerError) }
+        outbox.send("c1", "1")
+        advanceTimeBy(10.minutes)
+        assertEquals(1, posts.size)
+        assertEquals(listOf(ErrorKind.Generic), outbox.problems)
+    }
+
     @Test fun `a refused message does not hold back the others and is not sent again by itself`() = runTest(timeout = 5.seconds) {
         var allowed = false
         val outbox = outbox { if (allowed || it.text != "1") stored(it) else refused() }

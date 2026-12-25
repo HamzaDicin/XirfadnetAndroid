@@ -1,5 +1,6 @@
 package com.xirfadnet.app.ui.navigation
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -41,6 +42,7 @@ import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.role
 import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Role
+import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.account.AccountActions
 import com.xirfadnet.app.ui.account.AccountScreen
@@ -115,10 +117,7 @@ fun AppNavHost(
     }
     val pages = remember(appViewModel, navController, say) { Pages(navController, appViewModel, say, signOut) }
 
-    LifecycleResumeEffect(appViewModel) {
-        appViewModel.foreground(true)
-        onPauseOrDispose { appViewModel.foreground(false) }
-    }
+    ForegroundEffect(appViewModel::foreground)
     AccountEffect(appViewModel.authState, navController, byItself = { !leaving }) { leaving = false }
     DeepLinkEffect(deepLink, appViewModel.authState, navController, onDeepLinkHandled)
     ShowToasts(appViewModel.notices, say)
@@ -313,7 +312,7 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
     accountPage<ProfileEditRoute>(pages) { nav, user -> ProfileEditScreen(user, nav) }
     accountPage<AccountRoute>(pages) { nav, user ->
         val theme by pages.app.theme.collectAsStateWithLifecycle()
-        AccountScreen(user, pages.app.language, theme, AccountActions(pages.app::setLanguage, pages.app::setTheme, pages.signOut), nav)
+        AccountScreen(user, pages.app.language, theme ?: ThemeMode.System, AccountActions(pages.app::setLanguage, pages.app::setTheme, pages.signOut), nav)
     }
     accountPage<MyApplicationsRoute>(pages) { nav, _ -> MyApplicationsScreen(nav) }
     accountPage<MyJobsRoute>(pages) { nav, _ -> MyJobsScreen(nav) }
@@ -340,6 +339,16 @@ private fun NavGraphBuilder.adminPages(pages: Pages) {
     adminPage<AdminNamedRoute>(pages) { nav, _ -> AdminNamedScreen(nav) }
     adminPage<AdminInboxRoute>(pages) { nav, _ -> AdminInboxScreen(nav) }
     adminPage<AdminSettingsRoute>(pages) { nav, _ -> AdminSettingsScreen(nav) }
+}
+
+/** Tells whether the app is on screen. Nobody has left when the screen is only built anew: in another language, or turned. */
+@Composable
+internal fun ForegroundEffect(onChange: (Boolean) -> Unit) {
+    val activity = LocalActivity.current
+    LifecycleResumeEffect(onChange) {
+        onChange(true)
+        onPauseOrDispose { if (activity?.isChangingConfigurations != true) onChange(false) }
+    }
 }
 
 /**

@@ -13,12 +13,15 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import kotlin.time.Duration.Companion.minutes
@@ -31,9 +34,10 @@ class AppViewModelTest {
     private val online = MutableStateFlow(true)
     private val reference: ReferenceRepository = mockk(relaxed = true)
     private val outbox: Outbox = mockk(relaxed = true)
+    private var prefs = CompletableDeferred(ThemeMode.System)
     private val app by lazy {
         AppViewModel(
-            auth, mockk { every { theme } returns flowOf(ThemeMode.System) }, mockk(relaxed = true), reference, mockk(relaxed = true), outbox,
+            auth, mockk { every { theme } returns flow { emit(prefs.await()) } }, mockk(relaxed = true), reference, mockk(relaxed = true), outbox,
             mockk { every { online } returns this@AppViewModelTest.online }, SupabaseConfig("https://example.com", "anon", "https://xirfadnet.com"), Notices(),
         )
     }
@@ -63,6 +67,22 @@ class AppViewModelTest {
         app.foreground(false)
         app.foreground(true)
         assertEquals("nothing is missing", 1, auth.refreshes)
+    }
+
+    @Test fun `the first page waits for the colours the user has chosen, or it would flash up in others`() = runTest {
+        auth.user()
+        prefs = CompletableDeferred()
+        assertFalse(app.isReady)
+        prefs.complete(ThemeMode.Dark)
+        assertTrue(app.isReady)
+        assertEquals(ThemeMode.Dark, app.theme.value)
+    }
+
+    @Test fun `the first page waits until it is known who is logged in`() = runTest {
+        auth.state.value = AuthState.Loading
+        assertFalse(app.isReady)
+        auth.state.value = AuthState.SignedOut
+        assertTrue(app.isReady)
     }
 
     @Test fun `messages that could not be sent are sent when the network or the user comes back`() = runTest {

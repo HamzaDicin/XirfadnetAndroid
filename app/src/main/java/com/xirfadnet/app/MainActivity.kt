@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xirfadnet.app.core.i18n.LanguageManager
-import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.navigation.AppNavHost
 import com.xirfadnet.app.ui.navigation.IncomingLink
@@ -33,12 +33,12 @@ class MainActivity : AppCompatActivity() {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         languages.onActivityCreated()
-        splash.setKeepOnScreenCondition { appViewModel.isConfigured && appViewModel.authState.value == AuthState.Loading }
+        splash.setKeepOnScreenCondition { !appViewModel.isReady }
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val theme by appViewModel.theme.collectAsStateWithLifecycle()
-            XirfadNetTheme(theme) {
+            XirfadNetTheme(theme ?: ThemeMode.System) {
                 SystemBars()
                 if (!appViewModel.isConfigured) {
                     SetupScreen()

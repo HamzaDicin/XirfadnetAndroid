@@ -134,6 +134,7 @@ class LiveUpdates @Inject constructor(
 
     /** The connection is there. What happened before is not told, and may have come after the pages were loaded. */
     fun connected() {
+        changes.connected()
         news.trySend(setOf(Topic.Messages, Topic.Inbox, Topic.Notifications))
     }
 
