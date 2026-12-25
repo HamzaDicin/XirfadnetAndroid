@@ -42,10 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.core.load.Changes
+import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.data.auth.AuthRepository
-import com.xirfadnet.app.data.messaging.LiveEvent
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.NotificationsRepository
 import com.xirfadnet.app.data.model.AppNotification
@@ -63,6 +64,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -80,12 +82,13 @@ class NotificationsViewModel @Inject constructor(
     auth: AuthRepository,
     private val repository: NotificationsRepository,
     private val live: LiveUpdates,
+    changes: Changes,
 ) : SignedInViewModel(auth) {
     private val _state = MutableStateFlow(NotificationsState())
     val state: StateFlow<NotificationsState> = _state.asStateFlow()
 
     init {
-        viewModelScope.launch { live.events.collect { if (it is LiveEvent.Notifications) load() } }
+        viewModelScope.launch { changes.versions(setOf(Topic.Notifications)).drop(1).collect { load() } }
     }
 
     /** First page again (the website shows the last 100; the app pages through all of them). */

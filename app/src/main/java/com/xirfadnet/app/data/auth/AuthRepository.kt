@@ -12,7 +12,8 @@ sealed interface AuthState {
 
     /**
      * [login] is what the user signs in with: the phone number for worker accounts (the
-     * internal login address is never exposed) or the e-mail. [isAdmin] comes from is_admin().
+     * internal login address is never exposed) or the e-mail. [profile] is null until it has been loaded once.
+     * [isAdmin] comes from is_admin(); [adminChecked] is false until that has been answered.
      */
     data class SignedIn(
         val userId: String,
@@ -20,6 +21,7 @@ sealed interface AuthState {
         val isPhoneAccount: Boolean,
         val profile: Profile?,
         val isAdmin: Boolean,
+        val adminChecked: Boolean = true,
     ) : AuthState
 }
 
@@ -48,9 +50,16 @@ interface AuthRepository {
     suspend fun sendPasswordReset(email: String): AppResult<Unit>
     suspend fun updatePassword(password: String): AppResult<Unit>
 
-    /** Signs in from the fragment of a password-recovery link; true when it held a valid session. */
-    suspend fun importRecoveryFragment(fragment: String): Boolean
+    /**
+     * Signs in from the fragment of a password-recovery link: true when it held a valid session, false when the
+     * link is not valid (any more). A failure (no network…) says nothing about the link: it can be tried again.
+     */
+    suspend fun importRecoveryFragment(fragment: String): AppResult<Boolean>
+
+    /** Loads the profile and the admin rights again; what cannot be loaded stays as it was. */
     suspend fun refreshProfile()
     suspend fun saveLanguage(language: AppLanguage)
+
+    /** Signs out at once, also without a network. */
     suspend fun signOut()
 }

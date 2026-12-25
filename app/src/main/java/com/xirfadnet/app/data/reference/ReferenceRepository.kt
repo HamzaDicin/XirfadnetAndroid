@@ -15,12 +15,17 @@ import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
 
 /** Trades and locations with name look-ups (the website's useNames()). */
 data class ReferenceData(val trades: List<Trade> = emptyList(), val locations: List<Location> = emptyList()) {
@@ -49,26 +54,44 @@ class ReferenceRepository @Inject constructor(
         row?.let { runCatching { json.decodeFromString(SiteSettings.serializer(), it.json) }.getOrNull() }
     }
 
-    suspend fun refresh(): AppResult<Unit> = runCatchingApp({ it.toAppError() }) {
-        val trades = supabase.from("trades").select {
-            filter { eq("is_active", true) }
-            order("sort_order", Order.ASCENDING)
-            order("id", Order.ASCENDING)
-        }.decodeList<Trade>()
-        val locations = supabase.from("locations").select {
-            filter { eq("is_active", true) }
-            order("sort_order", Order.ASCENDING)
-            order("id", Order.ASCENDING)
-        }.decodeList<Location>()
-        val settings = supabase.from("site_settings").select { filter { eq("id", 1) } }.decodeSingleOrNull<SiteSettings>()
-        dao.replaceTrades(trades.map(TradeEntity::of))
-        dao.replaceLocations(locations.map(LocationEntity::of))
-        if (settings != null) {
-            dao.putJson(CachedJson(SETTINGS_KEY, json.encodeToString(SiteSettings.serializer(), settings), System.currentTimeMillis()))
+    /** Loads the three lists until each of them has arrived; what cannot be loaded stays as it was. */
+    suspend fun keepCurrent() {
+        for (pause in RETRY_PAUSES) {
+            if (refresh()) return
+            delay(pause)
         }
     }
 
+    /** Loads the three lists once; false when something could not be loaded. */
+    suspend fun refresh(): Boolean = coroutineScope {
+        listOf<suspend () -> Unit>(::loadTrades, ::loadLocations, ::loadSettings)
+            .map { load -> async { runCatchingApp({ it.toAppError() }) { load() } is AppResult.Success } }
+            .awaitAll().all { it }
+    }
+
+    private suspend fun loadTrades() = dao.replaceTrades(
+        supabase.from("trades").select {
+            filter { eq("is_active", true) }
+            order("sort_order", Order.ASCENDING)
+            order("id", Order.ASCENDING)
+        }.decodeList<Trade>().map(TradeEntity::of),
+    )
+
+    private suspend fun loadLocations() = dao.replaceLocations(
+        supabase.from("locations").select {
+            filter { eq("is_active", true) }
+            order("sort_order", Order.ASCENDING)
+            order("id", Order.ASCENDING)
+        }.decodeList<Location>().map(LocationEntity::of),
+    )
+
+    private suspend fun loadSettings() {
+        val settings = supabase.from("site_settings").select { filter { eq("id", 1) } }.decodeSingleOrNull<SiteSettings>() ?: return
+        dao.putJson(CachedJson(SETTINGS_KEY, json.encodeToString(SiteSettings.serializer(), settings), System.currentTimeMillis()))
+    }
+
     private companion object {
+        val RETRY_PAUSES = listOf(5, 10, 20, 40, 60, 120).map { it.seconds }
         const val SETTINGS_KEY = "site_settings"
     }
 }

@@ -30,6 +30,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.headersOf
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -59,7 +60,8 @@ class AdminRepositoryTest {
             }
             install(Postgrest)
         }
-        return AdminRepository(client, PhoneAccountApi(SupabaseConfig("https://example.supabase.co", "anon", "https://xirfadnet.com"), json))
+        val config = SupabaseConfig("https://example.supabase.co", "anon", "https://xirfadnet.com")
+        return AdminRepository(client, PhoneAccountApi(config, json, MockEngine { error("unused") }, mockk()))
     }
 
     private fun HttpRequestData.query(): String = java.net.URLDecoder.decode(url.encodedQuery, "UTF-8")

@@ -30,6 +30,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelsTest {
@@ -159,7 +160,32 @@ class AuthViewModelsTest {
 
     @Test fun `reset password is invalid without a session`() = runTest(main.dispatcher) {
         val vm = ResetPasswordViewModel(SavedStateHandle(), auth)
-        advanceTimeBy(ResetPasswordViewModel.SESSION_WAIT_MS + 1)
+        assertEquals(ResetPhase.Invalid, vm.state.value.phase)
+    }
+
+    @Test fun `a recovery link on a slow connection is waited for, not called invalid`() = runTest(main.dispatcher) {
+        auth.recoveryDelay = 40.seconds
+        val vm = ResetPasswordViewModel(SavedStateHandle(mapOf("fragment" to "access_token=a&refresh_token=b")), auth)
+        advanceTimeBy(39.seconds)
+        assertEquals(ResetPhase.Waiting, vm.state.value.phase)
+        advanceTimeBy(2.seconds)
+        assertEquals(ResetPhase.Ready, vm.state.value.phase)
+        assertEquals(listOf("access_token=a&refresh_token=b"), auth.fragments)
+    }
+
+    @Test fun `a recovery link opened without a network can be tried again`() = runTest(main.dispatcher) {
+        auth.recoveryResult = FakeAuthRepository.failure("network")
+        val vm = ResetPasswordViewModel(SavedStateHandle(mapOf("fragment" to "access_token=a&refresh_token=b")), auth)
+        assertEquals(ResetPhase.Failed, vm.state.value.phase)
+        auth.recoveryResult = AppResult.Success(true)
+        vm.open()
+        assertEquals(ResetPhase.Ready, vm.state.value.phase)
+    }
+
+    @Test fun `an ended recovery link is called invalid even when someone is signed in`() = runTest(main.dispatcher) {
+        auth.user("someone else")
+        auth.recoveryResult = AppResult.Success(false)
+        val vm = ResetPasswordViewModel(SavedStateHandle(mapOf("fragment" to "error_code=otp_expired")), auth)
         assertEquals(ResetPhase.Invalid, vm.state.value.phase)
     }
 

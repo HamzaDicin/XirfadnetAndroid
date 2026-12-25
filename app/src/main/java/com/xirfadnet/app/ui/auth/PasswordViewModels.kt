@@ -3,13 +3,12 @@ package com.xirfadnet.app.ui.auth
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
+import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.validation.Validators
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
-import com.xirfadnet.app.ui.navigation.ResetPasswordRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +16,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class ForgotUiState(
@@ -53,10 +51,12 @@ class ForgotPasswordViewModel @Inject constructor(private val auth: AuthReposito
     }
 }
 
-enum class ResetPhase { Waiting, Ready, Invalid }
+/** [Failed]: the link could not be checked (no network…); it can be tried again. */
+enum class ResetPhase { Waiting, Ready, Invalid, Failed }
 
 data class NewPasswordUiState(
     val phase: ResetPhase = ResetPhase.Waiting,
+    val linkError: AppError? = null,
     val password: String = "",
     val confirm: String = "",
     val passwordError: Int? = null,
@@ -75,15 +75,27 @@ class ResetPasswordViewModel @Inject constructor(
     private val _state = MutableStateFlow(NewPasswordUiState())
     val state: StateFlow<NewPasswordUiState> = _state.asStateFlow()
 
+    private val fragment = savedState.get<String>(FRAGMENT)
+
     init {
-        val fragment = runCatching { savedState.toRoute<ResetPasswordRoute>().fragment }.getOrNull()
+        open()
+    }
+
+    /** Opens the session of the recovery link; without a link, whoever is signed in chooses a new password. */
+    fun open() {
+        _state.update { it.copy(phase = ResetPhase.Waiting, linkError = null) }
         viewModelScope.launch {
-            if (!fragment.isNullOrBlank()) auth.importRecoveryFragment(fragment)
-            // Like the website: wait a few seconds for the recovery session, then call the link invalid.
-            val signedIn = withTimeoutOrNull(SESSION_WAIT_MS) {
-                auth.state.first { it is AuthState.SignedIn || (it is AuthState.SignedOut && fragment.isNullOrBlank()) }
+            val opened = if (fragment.isNullOrBlank()) {
+                AppResult.Success(auth.state.first { it != AuthState.Loading } is AuthState.SignedIn)
+            } else {
+                auth.importRecoveryFragment(fragment)
             }
-            _state.update { it.copy(phase = if (signedIn is AuthState.SignedIn) ResetPhase.Ready else ResetPhase.Invalid) }
+            _state.update {
+                when (opened) {
+                    is AppResult.Success -> it.copy(phase = if (opened.value) ResetPhase.Ready else ResetPhase.Invalid)
+                    is AppResult.Failure -> it.copy(phase = ResetPhase.Failed, linkError = opened.error)
+                }
+            }
         }
     }
 
@@ -108,7 +120,8 @@ class ResetPasswordViewModel @Inject constructor(
         }
     }
 
-    companion object {
-        const val SESSION_WAIT_MS = 4_000L
+    private companion object {
+        /** The property of ResetPasswordRoute. */
+        const val FRAGMENT = "fragment"
     }
 }

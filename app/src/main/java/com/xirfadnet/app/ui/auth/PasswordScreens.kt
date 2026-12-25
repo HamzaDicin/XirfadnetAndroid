@@ -27,6 +27,7 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.core.ui.asString
 import com.xirfadnet.app.ui.components.AuthCard
 import com.xirfadnet.app.ui.components.ErrorBanner
+import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.LoadingButton
@@ -78,6 +79,7 @@ fun ResetPasswordRoute(onDone: () -> Unit, onRequestNewLink: () -> Unit, viewMod
     AuthCard(title = stringResource(R.string.auth_resetTitle)) {
         when (state.phase) {
             ResetPhase.Waiting -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            ResetPhase.Failed -> ErrorState(viewModel::open, error = state.linkError)
             ResetPhase.Invalid -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.auth_resetInvalid), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(16.dp))

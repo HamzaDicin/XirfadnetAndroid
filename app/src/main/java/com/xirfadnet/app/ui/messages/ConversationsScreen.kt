@@ -33,14 +33,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.xirfadnet.app.core.load.Changes
+import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.ui.Loadable
 import com.xirfadnet.app.core.ui.toLoadable
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.db.UserCache
-import com.xirfadnet.app.data.messaging.LiveEvent
-import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.MessagingRepository
 import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.Inbox
@@ -58,6 +58,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -67,7 +68,7 @@ data class ConversationsState(val userId: String? = null, val inbox: Loadable<In
 class ConversationsViewModel @Inject constructor(
     auth: AuthRepository,
     private val messaging: MessagingRepository,
-    live: LiveUpdates,
+    changes: Changes,
     private val cache: UserCache,
 ) : SignedInViewModel(auth) {
     private val _state = MutableStateFlow(ConversationsState())
@@ -75,7 +76,7 @@ class ConversationsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            live.events.collect { if (it is LiveEvent.NewMessage || it is LiveEvent.Conversations) load() }
+            changes.versions(setOf(Topic.Inbox)).drop(1).collect { load() }
         }
     }
 

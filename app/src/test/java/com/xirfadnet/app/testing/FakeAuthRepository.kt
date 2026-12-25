@@ -7,7 +7,11 @@ import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.EmployerSignup
 import com.xirfadnet.app.data.auth.SignupOutcome
+import com.xirfadnet.app.data.model.Profile
+import com.xirfadnet.app.data.model.Role
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Duration
 
 /** In-memory [AuthRepository] that records calls and answers with preset results. */
 class FakeAuthRepository : AuthRepository {
@@ -18,6 +22,8 @@ class FakeAuthRepository : AuthRepository {
     var employerResult: AppResult<SignupOutcome> = AppResult.Success(SignupOutcome.SignedIn)
     var resetResult: AppResult<Unit> = AppResult.Success(Unit)
     var updateResult: AppResult<Unit> = AppResult.Success(Unit)
+    var recoveryResult: AppResult<Boolean> = AppResult.Success(true)
+    var recoveryDelay = Duration.ZERO
 
     val signIns = mutableListOf<Pair<String, String>>()
     val workerSignups = mutableListOf<List<Any>>()
@@ -26,6 +32,11 @@ class FakeAuthRepository : AuthRepository {
     val passwords = mutableListOf<String>()
     val fragments = mutableListOf<String>()
     val languages = mutableListOf<AppLanguage>()
+
+    /** Somebody is signed in. */
+    fun user(id: String = "u1", role: Role = Role.Worker, admin: Boolean = false) {
+        state.value = AuthState.SignedIn(id, "77 12 34 56", isPhoneAccount = true, profile = Profile(id, role, "Ali Hassan"), isAdmin = admin)
+    }
 
     override suspend fun signIn(login: String, password: String): AppResult<Unit> {
         signIns += login to password
@@ -52,9 +63,10 @@ class FakeAuthRepository : AuthRepository {
         return updateResult
     }
 
-    override suspend fun importRecoveryFragment(fragment: String): Boolean {
+    override suspend fun importRecoveryFragment(fragment: String): AppResult<Boolean> {
         fragments += fragment
-        return fragment.contains("access_token")
+        delay(recoveryDelay)
+        return recoveryResult
     }
 
     override suspend fun refreshProfile() = Unit

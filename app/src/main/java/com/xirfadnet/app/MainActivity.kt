@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.xirfadnet.app.core.i18n.LanguageManager
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.navigation.AppNavHost
@@ -18,16 +19,19 @@ import com.xirfadnet.app.ui.navigation.IncomingLink
 import com.xirfadnet.app.ui.setup.SetupScreen
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /** The only activity. AppCompat so the per-app language also works below Android 13. */
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
+    @Inject lateinit var languages: LanguageManager
     private val appViewModel: AppViewModel by viewModels()
     private var pendingDeepLink by mutableStateOf<IncomingLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        languages.onActivityCreated()
         splash.setKeepOnScreenCondition { appViewModel.isConfigured && appViewModel.authState.value == AuthState.Loading }
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)

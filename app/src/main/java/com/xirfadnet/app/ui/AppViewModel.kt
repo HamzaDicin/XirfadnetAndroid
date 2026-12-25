@@ -6,7 +6,6 @@ import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.LanguageManager
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
-import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.prefs.PreferencesRepository
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.core.network.Connectivity
@@ -16,7 +15,6 @@ import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.UnreadCounts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,7 +34,6 @@ class AppViewModel @Inject constructor(
     private val live: LiveUpdates,
     connectivity: Connectivity,
     config: SupabaseConfig,
-    private val userCache: UserCache,
 ) : ViewModel() {
     val isConfigured: Boolean = config.isConfigured
 
@@ -50,7 +47,7 @@ class AppViewModel @Inject constructor(
 
     val language: AppLanguage get() = languages.current()
 
-    val online: StateFlow<Boolean> = connectivity.online.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), true)
+    val online: StateFlow<Boolean> = connectivity.online
     val settings: StateFlow<SiteSettings?> = reference.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     /** Unread messages and notifications for the Messages tab and the bell. */
@@ -61,7 +58,6 @@ class AppViewModel @Inject constructor(
         if (!isConfigured) return
         if (visible) {
             live.start()
-            live.refresh()
         } else {
             live.stop()
         }
@@ -74,13 +70,9 @@ class AppViewModel @Inject constructor(
 
     init {
         if (isConfigured) {
-            // The offline copies of the user's lists are removed as soon as nobody is signed in.
-            viewModelScope.launch {
-                auth.state.filter { it == AuthState.SignedOut }.collect { userCache.clear() }
-            }
             // Trades, locations and site settings: refreshed at start and whenever the network comes back.
             viewModelScope.launch {
-                connectivity.online.distinctUntilChanged().filter { it }.collect { reference.refresh() }
+                connectivity.online.filter { it }.collect { reference.keepCurrent() }
             }
         }
     }

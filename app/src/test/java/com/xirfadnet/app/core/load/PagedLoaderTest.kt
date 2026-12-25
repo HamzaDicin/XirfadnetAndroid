@@ -1,0 +1,177 @@
+package com.xirfadnet.app.core.load
+
+import com.xirfadnet.app.core.result.AppError
+import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.model.Page
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+
+/** A list that is loaded page by page, with a filter. */
+class PagedLoaderTest {
+    private val online = MutableStateFlow(true)
+    private val changes = Changes()
+    private val offline = AppResult.Failure(AppError(ErrorKind.Network, UiText.Raw("offline")))
+
+    private data class Request(val filter: String, val offset: Int, val limit: Int)
+
+    private val requests = mutableListOf<Request>()
+    private val copies = mutableMapOf<String, List<String>>()
+
+    /** The rows on the "server", per filter. */
+    private val rows = mutableMapOf("" to (1..45).map { "job$it" }, "mason" to listOf("job3", "job7"))
+    private var pause: suspend (Request) -> Unit = {}
+
+    private fun TestScope.loader() = PagedLoader(
+        scope = backgroundScope,
+        online = online,
+        changes = changes,
+        topics = setOf(Topic.Jobs),
+        filter = "",
+        saved = { filter ->
+            object : Saved<List<String>> {
+                override suspend fun read() = copies[filter]
+                override suspend fun write(value: List<String>) {
+                    copies[filter] = value
+                }
+            }
+        },
+        pageSize = 20,
+        key = { it },
+        clock = testScheduler.timeSource,
+        worker = StandardTestDispatcher(testScheduler),
+    ) { filter, offset, limit ->
+        val request = Request(filter, offset, limit)
+        requests += request
+        pause(request)
+        val all = rows.getValue(filter)
+        if (online.value) AppResult.Success(Page(all.drop(offset).take(limit), all.size.toLong())) else offline
+    }
+
+    private fun TestScope.look(loader: PagedLoader<String, String>): Job = backgroundScope.launch { loader.state.collect {} }.also { runCurrent() }
+
+    @Test fun `pages follow each other until the end`() = runTest {
+        val loader = loader()
+        look(loader)
+        assertEquals(20 to 45L, loader.state.value.items.size to loader.state.value.total)
+        assertFalse(loader.state.value.end)
+        repeat(2) {
+            loader.more()
+            runCurrent()
+        }
+        assertEquals(rows[""], loader.state.value.items)
+        assertTrue(loader.state.value.end)
+        loader.more()
+        runCurrent()
+        assertEquals("nothing is asked for after the end", 3, requests.size)
+    }
+
+    @Test fun `a row that moved to the next page is not shown twice, and none is skipped`() = runTest {
+        val loader = loader()
+        look(loader)
+        rows[""] = listOf("new") + rows.getValue("")
+        loader.more()
+        runCurrent()
+        val items = loader.state.value.items
+        assertEquals("a repeated row would stop the app", items.distinct(), items)
+        assertEquals((1..39).map { "job$it" }, items)
+    }
+
+    @Test fun `a page that fails can be asked for again and the list stays`() = runTest {
+        val loader = loader()
+        look(loader)
+        online.value = false
+        loader.more()
+        runCurrent()
+        assertEquals(offline.error, loader.state.value.moreError)
+        assertEquals(20, loader.state.value.items.size)
+        online.value = true
+        loader.more()
+        runCurrent()
+        assertEquals(null to 40, loader.state.value.moreError to loader.state.value.items.size)
+    }
+
+    @Test fun `the saved first page is shown while the server is still answering`() = runTest {
+        copies[""] = listOf("job1", "job2")
+        pause = { delay(10.seconds) }
+        val loader = loader()
+        look(loader)
+        assertEquals(listOf("job1", "job2"), loader.state.value.items)
+        assertTrue(loader.state.value.loading)
+        advanceTimeBy(11.seconds)
+        assertEquals(20, loader.state.value.items.size)
+        assertEquals(20, copies[""]?.size)
+    }
+
+    @Test fun `without a network the list stays and the error is known`() = runTest {
+        copies[""] = listOf("job1")
+        online.value = false
+        val loader = loader()
+        look(loader)
+        assertEquals(listOf("job1"), loader.state.value.items)
+        assertEquals(offline.error, loader.state.value.error)
+        online.value = true
+        runCurrent()
+        assertEquals("loaded without a tap", 20, loader.state.value.items.size)
+    }
+
+    @Test fun `the last filter wins, whatever the order of the answers`() = runTest {
+        pause = { if (it.filter == "") delay(20.seconds) else delay(1.seconds) }
+        val loader = loader()
+        look(loader)
+        loader.show("mason")
+        advanceTimeBy(30.seconds)
+        assertEquals(listOf("job3", "job7"), loader.state.value.items)
+        assertEquals(2L, loader.state.value.total)
+        assertTrue(loader.state.value.end)
+    }
+
+    @Test fun `going back to a filter shows its list at once`() = runTest {
+        val loader = loader()
+        look(loader)
+        loader.show("mason")
+        runCurrent()
+        pause = { delay(20.seconds) }
+        loader.show("")
+        runCurrent()
+        assertEquals(20, loader.state.value.items.size)
+        assertEquals(45L, loader.state.value.total)
+    }
+
+    @Test fun `coming back later refreshes all that was loaded, in one request`() = runTest {
+        val loader = loader()
+        val page = look(loader)
+        loader.more()
+        runCurrent()
+        page.cancel()
+        advanceTimeBy(40.seconds)
+        look(loader)
+        assertEquals(Request("", 0, 40), requests.last())
+        assertEquals("the place in the list is kept", 40, loader.state.value.items.size)
+    }
+
+    @Test fun `asking for more twice sends one request`() = runTest {
+        val loader = loader()
+        look(loader)
+        pause = { delay(5.seconds) }
+        loader.more()
+        loader.more()
+        runCurrent()
+        assertTrue(loader.state.value.loadingMore)
+        advanceTimeBy(6.seconds)
+        assertEquals(2, requests.size)
+    }
+}

@@ -118,9 +118,8 @@ class ChatViewModel @Inject constructor(
     }
 
     private fun concerns(e: LiveEvent): Boolean = when (e) {
-        is LiveEvent.NewMessage -> e.conversationId == null || e.conversationId == conversationId
-        LiveEvent.Conversations -> true
-        LiveEvent.Notifications -> false
+        is LiveEvent.NewMessage -> e.message.conversationId == conversationId
+        LiveEvent.Reconnected -> true
     }
 
     fun load() {

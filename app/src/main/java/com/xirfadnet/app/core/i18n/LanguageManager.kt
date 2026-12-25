@@ -11,17 +11,22 @@ import javax.inject.Singleton
  */
 @Singleton
 class LanguageManager @Inject constructor() {
-    fun current(): AppLanguage {
-        val locales = AppCompatDelegate.getApplicationLocales()
-        return if (locales.isEmpty) AppLanguage.DEFAULT else AppLanguage.fromTag(locales[0]?.toLanguageTag())
-    }
+    /** AppCompat can only answer while an activity exists; this is what it last said. */
+    @Volatile private var language = AppLanguage.DEFAULT
 
-    /** Called once at start-up: applies French when the user never chose a language. */
-    fun ensureDefault() {
-        if (AppCompatDelegate.getApplicationLocales().isEmpty) set(AppLanguage.DEFAULT)
+    fun current(): AppLanguage = language
+
+    /**
+     * Reads the chosen language, or applies French when there is none. Must be called by the activity once it is
+     * created: before that AppCompat does not know the choice yet, and setting French would replace it.
+     */
+    fun onActivityCreated() {
+        val chosen = AppCompatDelegate.getApplicationLocales()
+        if (chosen.isEmpty) set(AppLanguage.DEFAULT) else language = AppLanguage.fromTag(chosen[0]?.toLanguageTag())
     }
 
     fun set(language: AppLanguage) {
+        this.language = language
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(language.code))
     }
 }

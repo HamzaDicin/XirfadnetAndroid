@@ -1,0 +1,174 @@
+package com.xirfadnet.app.core.load
+
+import com.xirfadnet.app.core.result.AppError
+import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.ui.UiText
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/** One thing a page loads: shown from the phone first, refreshed while someone looks at it, never lost to an error. */
+class LoaderTest {
+    private val online = MutableStateFlow(true)
+    private val changes = Changes()
+    private val offline = AppResult.Failure(AppError(ErrorKind.Network, UiText.Raw("offline")))
+    private val refused = AppResult.Failure(AppError(ErrorKind.Forbidden, UiText.Raw("no")))
+
+    private class Copy(var value: String? = null) : Saved<String> {
+        override suspend fun read() = value
+        override suspend fun write(value: String) {
+            this.value = value
+        }
+    }
+
+    private var fetches = 0
+
+    private fun TestScope.loader(saved: Copy? = null, seen: String? = null, fetch: suspend (Int) -> AppResult<String>) = Loader(
+        scope = backgroundScope,
+        online = online,
+        changes = changes,
+        topics = setOf(Topic.Jobs),
+        saved = saved,
+        seen = seen,
+        clock = testScheduler.timeSource,
+        worker = StandardTestDispatcher(testScheduler),
+    ) { fetch(++fetches) }
+
+    /** Someone opens the page; cancel the job to leave it. */
+    private fun TestScope.look(loader: Loader<String>): Job = backgroundScope.launch { loader.state.collect {} }.also { runCurrent() }
+
+    @Test fun `nothing is loaded before someone looks`() = runTest {
+        loader { AppResult.Success("a") }
+        advanceTimeBy(1.minutes)
+        assertEquals(0, fetches)
+    }
+
+    @Test fun `the saved copy is shown while the server is still answering, then replaced and saved`() = runTest {
+        val copy = Copy("old")
+        val loader = loader(copy) {
+            delay(8.seconds)
+            AppResult.Success("new")
+        }
+        look(loader)
+        assertEquals(Loaded("old", loading = true), loader.state.value)
+        advanceTimeBy(9.seconds)
+        assertEquals(Loaded("new", loading = false), loader.state.value)
+        assertEquals("new", copy.value)
+    }
+
+    @Test fun `what the list already showed is there at once`() = runTest {
+        val loader = loader(seen = "from the list") {
+            delay(8.seconds)
+            AppResult.Success("new")
+        }
+        assertEquals("from the list", loader.state.value.value)
+        look(loader)
+        advanceTimeBy(9.seconds)
+        assertEquals("new", loader.state.value.value)
+    }
+
+    @Test fun `a failed refresh keeps what is shown and says what went wrong`() = runTest {
+        val loader = loader { n -> if (n == 1) AppResult.Success("a") else offline }
+        look(loader)
+        loader.refresh()
+        runCurrent()
+        assertEquals(Loaded("a", loading = false, error = offline.error), loader.state.value)
+    }
+
+    @Test fun `a saved copy is not shown to someone the server refuses`() = runTest {
+        val loader = loader(Copy("old")) { refused }
+        look(loader)
+        assertEquals(Loaded(null, loading = false, error = refused.error), loader.state.value)
+    }
+
+    @Test fun `coming back to the page loads again only what is older than half a minute`() = runTest {
+        val loader = loader { AppResult.Success("$it") }
+        look(loader).cancel()
+        advanceTimeBy(10.seconds)
+        look(loader).cancel()
+        assertEquals(1, fetches)
+        advanceTimeBy(31.seconds)
+        look(loader)
+        assertEquals("2", loader.state.value.value)
+    }
+
+    @Test fun `coming back after a failure tries again at once`() = runTest {
+        val loader = loader { n -> if (n == 1) offline else AppResult.Success("a") }
+        look(loader).cancel()
+        look(loader)
+        assertEquals(Loaded("a", loading = false), loader.state.value)
+    }
+
+    @Test fun `when the network comes back, what failed is loaded without a tap`() = runTest {
+        val loader = loader { if (online.value) AppResult.Success("a") else offline }
+        online.value = false
+        look(loader)
+        assertEquals(offline.error, loader.state.value.error)
+        online.value = true
+        runCurrent()
+        assertEquals(Loaded("a", loading = false), loader.state.value)
+    }
+
+    @Test fun `a change made elsewhere is loaded at once, or when the page is opened again`() = runTest {
+        val loader = loader { AppResult.Success("$it") }
+        val page = look(loader)
+        changes.announce(Topic.Jobs)
+        runCurrent()
+        assertEquals("2", loader.state.value.value)
+        changes.announce(Topic.Inbox)
+        runCurrent()
+        assertEquals("another topic changes nothing here", 2, fetches)
+        page.cancel()
+        changes.announce(Topic.Jobs)
+        runCurrent()
+        assertEquals(2, fetches)
+        look(loader)
+        assertEquals("3", loader.state.value.value)
+    }
+
+    @Test fun `an answer from before a change does not replace the one after it`() = runTest {
+        val loader = loader { n ->
+            delay(if (n == 1) 20.seconds else 1.seconds)
+            AppResult.Success("$n")
+        }
+        look(loader)
+        changes.announce(Topic.Jobs)
+        advanceTimeBy(30.seconds)
+        assertEquals("2", loader.state.value.value)
+    }
+
+    @Test fun `asking twice while loading sends one request`() = runTest {
+        val loader = loader {
+            delay(5.seconds)
+            AppResult.Success("a")
+        }
+        look(loader)
+        loader.refresh()
+        loader.refresh()
+        advanceTimeBy(10.seconds)
+        assertEquals(1, fetches)
+    }
+
+    @Test fun `a change shown before the server confirms it is kept and saved`() = runTest {
+        val copy = Copy()
+        val loader = loader(copy) { AppResult.Success("a") }
+        look(loader)
+        loader.update { "$it!" }
+        runCurrent()
+        assertEquals("a!", loader.state.value.value)
+        assertEquals("a!", copy.value)
+        assertNull(loader.state.value.error)
+    }
+}

@@ -28,7 +28,6 @@ import com.xirfadnet.app.data.model.TenderTab
 import com.xirfadnet.app.data.supabase.toAppError
 import com.xirfadnet.app.data.tenders.TENDER_AUTH_COLS
 import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -109,14 +108,12 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     }
 
     suspend fun setPassword(userId: String, password: String): AppResult<Unit> = runCatchingApp(::mapError) {
-        phoneAccount.adminSetPassword(token(), userId, password)
+        phoneAccount.adminSetPassword(userId, password)
     }
 
     suspend fun createWorker(fullName: String, phone: String, password: String, lang: String): AppResult<Unit> = runCatchingApp(::mapError) {
-        phoneAccount.adminCreate(token(), phone, password, fullName, lang)
+        phoneAccount.adminCreate(phone, password, fullName, lang)
     }
-
-    private fun token(): String = requireNotNull(supabase.auth.currentAccessTokenOrNull()) { "forbidden" }
 
     // --- verification ---
 

@@ -1,9 +1,11 @@
 package com.xirfadnet.app.data.auth
 
 import com.xirfadnet.app.data.supabase.PhoneAccountException
+import com.xirfadnet.app.data.supabase.SessionKeeper
+import com.xirfadnet.app.data.supabase.SessionRequests
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -28,8 +30,15 @@ import javax.inject.Singleton
 class PhoneAccountApi @Inject constructor(
     private val config: SupabaseConfig,
     private val json: Json,
+    private val engine: HttpClientEngine,
+    private val keeper: SessionKeeper,
 ) {
-    private val http by lazy { HttpClient(OkHttp) { expectSuccess = false } }
+    private val http by lazy {
+        HttpClient(engine) {
+            expectSuccess = false
+            install(SessionRequests(keeper))
+        }
+    }
 
     suspend fun signUp(phone: String, password: String, fullName: String, lang: String) {
         call(
@@ -43,8 +52,8 @@ class PhoneAccountApi @Inject constructor(
         )
     }
 
-    /** Owner only: creates a phone worker account. [accessToken] is the admin's session token. */
-    suspend fun adminCreate(accessToken: String, phone: String, password: String, fullName: String, lang: String) {
+    /** Owner only: creates a phone worker account. */
+    suspend fun adminCreate(phone: String, password: String, fullName: String, lang: String) {
         call(
             buildJsonObject {
                 put("action", "admin_create")
@@ -53,27 +62,25 @@ class PhoneAccountApi @Inject constructor(
                 put("full_name", fullName)
                 put("lang", lang)
             },
-            accessToken,
         )
     }
 
     /** Owner only: sets a new password for [userId]. */
-    suspend fun adminSetPassword(accessToken: String, userId: String, password: String) {
+    suspend fun adminSetPassword(userId: String, password: String) {
         call(
             buildJsonObject {
                 put("action", "admin_set_password")
                 put("user_id", userId)
                 put("password", password)
             },
-            accessToken,
         )
     }
 
-    /** As supabase.functions.invoke: the session token when signed in, the anon key otherwise. */
-    private suspend fun call(body: JsonObject, accessToken: String? = null): JsonObject {
+    /** As supabase.functions.invoke: with the anon key, which [SessionRequests] replaces by the session token when signed in. */
+    private suspend fun call(body: JsonObject): JsonObject {
         val response = http.post("${config.url.trimEnd('/')}/functions/v1/phone-account") {
             header("apikey", config.anonKey)
-            header("Authorization", "Bearer ${accessToken ?: config.anonKey}")
+            header("Authorization", "Bearer ${config.anonKey}")
             contentType(ContentType.Application.Json)
             setBody(body.toString())
         }
