@@ -37,12 +37,13 @@ object ImageCompressor {
         return sample
     }
 
-    fun compress(input: ByteArray, maxDim: Int, maxBytes: Long): ByteArray {
+    /** Null when [input] is no picture that this phone can read. */
+    fun compress(input: ByteArray, maxDim: Int, maxBytes: Long): ByteArray? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(input, 0, input.size, bounds)
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "not an image" }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxDim) }
-        val decoded = requireNotNull(BitmapFactory.decodeByteArray(input, 0, input.size, opts)) { "not an image" }
+        val decoded = BitmapFactory.decodeByteArray(input, 0, input.size, opts) ?: return null
         var bitmap = rotate(decoded, orientation(input))
         var dim = maxDim
         while (true) {

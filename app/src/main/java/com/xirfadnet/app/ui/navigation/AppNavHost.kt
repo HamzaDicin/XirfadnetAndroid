@@ -80,7 +80,6 @@ import com.xirfadnet.app.ui.messages.ChatScreen
 import com.xirfadnet.app.ui.messages.ConversationsScreen
 import com.xirfadnet.app.ui.notifications.NotificationTarget
 import com.xirfadnet.app.ui.notifications.NotificationsScreen
-import com.xirfadnet.app.ui.profile.ProfileEditActions
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
 import com.xirfadnet.app.ui.tenders.MyTendersActions
 import com.xirfadnet.app.ui.tenders.MyTendersScreen
@@ -326,15 +325,7 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
             else -> DashboardScreen(user, nav)
         }
     }
-    accountPage<ProfileEditRoute>(pages) { nav, _ ->
-        ProfileEditScreen(
-            ProfileEditActions(
-                viewPublic = { nav.open(WorkerDetailRoute(it)) },
-                verification = { nav.open(VerificationRoute) },
-                message = nav::say,
-            ),
-        )
-    }
+    accountPage<ProfileEditRoute>(pages) { nav, user -> ProfileEditScreen(user, nav) }
     accountPage<AccountRoute>(pages) { nav, user ->
         val theme by pages.app.theme.collectAsStateWithLifecycle()
         AccountScreen(user, pages.app.language, theme, AccountActions(pages.app::setLanguage, pages.app::setTheme, pages.signOut), nav)
@@ -344,7 +335,7 @@ private fun NavGraphBuilder.dashboardPages(pages: Pages) {
     accountPage<JobFormRoute>(pages) { nav, user -> JobFormScreen(user.profile?.isSuspended == true, nav) }
     accountPage<ApplicantsRoute>(pages) { nav, _ -> ApplicantsScreen(nav) }
     accountPage<FavouritesRoute>(pages) { nav, _ -> FavouritesScreen(nav) }
-    accountPage<VerificationRoute>(pages) { nav, _ -> VerificationScreen(onMessage = nav::say) }
+    accountPage<VerificationRoute>(pages) { nav, _ -> VerificationScreen(nav) }
 }
 
 private fun NavGraphBuilder.messagePages(pages: Pages) {

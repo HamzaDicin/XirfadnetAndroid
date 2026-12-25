@@ -12,6 +12,8 @@
     "removeFile": "إزالة الملف",
     "call": "اتصال",
     "enlargePhoto": "تكبير الصورة",
+    "deletePhoto": "حذف هذه الصورة؟",
+    "deleteDocument": "حذف هذا المستند؟",
     "none": "—",
     "favourite": "مفضّل",
     "loadMoreError": "تعذّر تحميل المزيد من النتائج.",

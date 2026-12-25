@@ -11,6 +11,7 @@ import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.Role
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlin.time.Duration
 
 /** In-memory [AuthRepository] that records calls and answers with preset results. */
@@ -38,7 +39,8 @@ class FakeAuthRepository : AuthRepository {
 
     /** Somebody is signed in. */
     fun user(id: String = "u1", role: Role = Role.Worker, admin: Boolean = false) {
-        state.value = AuthState.SignedIn(id, "77 12 34 56", isPhoneAccount = true, profile = Profile(id, role, "Ali Hassan"), isAdmin = admin)
+        val profile = Profile(id, role, "Ali Hassan", phone = "77123456")
+        state.value = AuthState.SignedIn(id, "77 12 34 56", isPhoneAccount = true, profile = profile, isAdmin = admin)
     }
 
     override suspend fun signIn(login: String, password: String): AppResult<Unit> {
@@ -75,6 +77,9 @@ class FakeAuthRepository : AuthRepository {
     override suspend fun refreshProfile() {
         refreshes++
     }
+
+    override suspend fun profileChanged(change: (Profile) -> Profile) =
+        state.update { if (it is AuthState.SignedIn) it.copy(profile = it.profile?.let(change)) else it }
 
     override suspend fun saveLanguage(language: AppLanguage) {
         languages += language

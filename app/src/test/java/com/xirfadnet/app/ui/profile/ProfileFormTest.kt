@@ -1,6 +1,7 @@
 package com.xirfadnet.app.ui.profile
 
 import com.xirfadnet.app.R
+import com.xirfadnet.app.data.model.Availability
 import com.xirfadnet.app.data.model.EmployerType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -44,6 +45,21 @@ class ProfileFormTest {
         assertEquals("CAP", input.certificates.single().title)
         assertNull(input.certificates.single().issuer)
         assertEquals(2019, input.certificates.single().year)
+    }
+
+    @Test fun `what was not changed follows the profile, what was changed stays`() {
+        val before = validWorker.copy(secondary = listOf(3), certificates = listOf(CertificateDraft("CAP")))
+        val now = ProfileForm(
+            "Ahmed Omar", "+253 77 65 43 21", "+253 77 00 00 00", locationId = 4, mainTradeId = 5, secondary = listOf(3, 7), years = "6", dailyRate = "8000",
+            availability = Availability.Busy, bio = "Roofs", certificates = emptyList(), employerType = EmployerType.Company, companyName = "ACME",
+            description = "Roads",
+        )
+        assertEquals("nothing was changed", now, before.rebased(before, now))
+        val other = ProfileForm(
+            "Ali", "21350000", "77111111", 9, 8, listOf(1), "1", "1", Availability.Busy, "b", listOf(CertificateDraft("BEP")), EmployerType.Company, "c", "d",
+        )
+        assertEquals("everything was changed", other, other.rebased(before, now.copy(availability = Availability.Available)))
+        assertEquals(now.copy(bio = "Walls"), before.copy(bio = "Walls").rebased(before, now))
     }
 
     @Test fun `company name is required only for companies`() {

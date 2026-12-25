@@ -12,6 +12,8 @@
     "removeFile": "Remove the file",
     "call": "Call",
     "enlargePhoto": "Enlarge photo",
+    "deletePhoto": "Delete this photo?",
+    "deleteDocument": "Delete this document?",
     "none": "—",
     "favourite": "Favourite",
     "loadMoreError": "Couldn't load more results.",

@@ -27,10 +27,11 @@ import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.core.ui.kept
 import com.xirfadnet.app.data.auth.user
+import com.xirfadnet.app.data.model.DocKind
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.profile.ProfileRepository
 import com.xirfadnet.app.data.profile.RegistrationDocuments
+import com.xirfadnet.app.data.profile.VerificationRepository
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.MainDispatcherRule
 import com.xirfadnet.app.testing.NoNavigator
@@ -63,12 +64,12 @@ class SignupTest {
 
     private val auth = FakeAuthRepository()
     private val languages = mockk<LanguageManager> { every { current() } returns AppLanguage.FR }
-    private val profiles = mockk<ProfileRepository>()
+    private val documents = mockk<VerificationRepository>()
     private val changes = Changes()
     private val notices = Notices()
 
     private fun page(handle: SavedStateHandle = SavedStateHandle(), scope: CoroutineScope = CoroutineScope(main.dispatcher)) =
-        SignupViewModel(handle, auth, languages, RegistrationDocuments(auth, profiles, changes, notices, scope), mockk(relaxed = true))
+        SignupViewModel(handle, auth, languages, RegistrationDocuments(auth, documents, changes, notices, scope), mockk(relaxed = true))
 
     private fun SignupViewModel.fillCompany() {
         onRole(Role.Employer)
@@ -82,18 +83,18 @@ class SignupTest {
     }
 
     @Test fun `a company goes on at once, its document is sent meanwhile`() {
-        coEvery { profiles.sendRegistrationDocument(any(), any()) } coAnswers { awaitCancellation() }
+        coEvery { documents.submit(any(), any(), any(), any()) } coAnswers { awaitCancellation() }
         val page = page()
         page.fillCompany()
         page.onDocument("content://files/1".toUri())
         auth.user("e1", Role.Employer)
         page.submit()
         assertTrue(page.state.value.signedIn)
-        coVerify { profiles.sendRegistrationDocument("e1", "content://files/1".toUri()) }
+        coVerify { documents.submit("e1", DocKind.CompanyRegistration, "content://files/1".toUri(), "") }
     }
 
     @Test fun `the user is told when the document could not be sent, wherever they are by then`() = runTest(main.dispatcher) {
-        coEvery { profiles.sendRegistrationDocument(any(), any()) } returns FakeAuthRepository.failure("network")
+        coEvery { documents.submit(any(), any(), any(), any()) } returns FakeAuthRepository.failure("network")
         val told = mutableListOf<UiText>()
         backgroundScope.launch { notices.messages.toList(told) }
         val page = page()

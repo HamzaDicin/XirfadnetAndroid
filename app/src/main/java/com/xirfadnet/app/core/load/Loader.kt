@@ -120,9 +120,9 @@ class Loader<T : Any>(
     }
 
     /** Shows a [change] that the server has confirmed already, or told in another way. */
-    fun update(change: (T) -> T) {
+    suspend fun update(change: (T) -> T) {
         confirm(change)
-        scope.launch(worker) { known.value?.let { saved?.write(it) } }
+        withContext(worker) { known.value?.let { saved?.write(it) } }
     }
 
     private fun confirm(change: (T) -> T) {

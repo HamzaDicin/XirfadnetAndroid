@@ -1,200 +1,208 @@
 package com.xirfadnet.app.ui.profile
 
 import android.net.Uri
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Txt
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.core.load.Topic
+import com.xirfadnet.app.core.load.WHILE_SHOWN
+import com.xirfadnet.app.core.load.finish
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.result.onFailure
+import com.xirfadnet.app.core.result.onSuccess
 import com.xirfadnet.app.core.ui.UiText
-import com.xirfadnet.app.core.ui.uiText
-import com.xirfadnet.app.data.auth.AuthRepository
-import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.core.ui.kept
+import com.xirfadnet.app.data.auth.role
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Role
+import com.xirfadnet.app.data.model.WorkerProfileData
+import com.xirfadnet.app.data.model.with
 import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.reference.ReferenceData
-import com.xirfadnet.app.data.reference.ReferenceRepository
-import com.xirfadnet.app.R
+import com.xirfadnet.app.ui.PageTools
+import com.xirfadnet.app.ui.account.AccountViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
 data class ProfileEditState(
-    val loading: Boolean = true,
-    val loadError: AppError? = null,
-    val userId: String = "",
-    val role: Role = Role.Worker,
-    val avatarUrl: String? = null,
-    val form: ProfileForm = ProfileForm(),
-    val saved: ProfileForm = ProfileForm(),
+    /** Null until the profile is there. */
+    val form: ProfileForm? = null,
+    /** Something is typed that is not saved. */
+    val changed: Boolean = false,
     val errors: Map<String, Int> = emptyMap(),
     val saving: Boolean = false,
-    val avatarBusy: Boolean = false,
-    val portfolio: List<String> = emptyList(),
-    val portfolioBusy: Boolean = false,
+    /** The new picture of the user while it is sent. */
+    val avatar: Uri? = null,
+    /** Pictures of the work while they are sent. */
+    val sending: List<Uri> = emptyList(),
+    /** The pictures that were sent from this page, by the address they have now: they need not be loaded from there. */
+    val picked: Map<String, Uri> = emptyMap(),
 ) {
-    /** The website enables "Save changes" only when the form is dirty. */
-    val dirty: Boolean get() = form != saved
+    /** Where the picture with this address is shown from. */
+    fun shown(url: String): String = picked[url]?.toString() ?: url
 }
 
+/**
+ * The user's own profile (ProfileEdit.tsx). What is typed stays until it is saved, also when the profile is loaded again
+ * meanwhile or when Android closes the app. Pictures are saved at once, as on the website.
+ */
 @HiltViewModel
 class ProfileEditViewModel @Inject constructor(
-    private val auth: AuthRepository,
+    handle: SavedStateHandle,
+    private val tools: PageTools,
     private val profiles: ProfileRepository,
-    reference: ReferenceRepository,
-) : ViewModel() {
+) : AccountViewModel(tools) {
+    /** What is typed, and the profile it was typed over (null until that is known). */
+    @Serializable
+    private data class Typed(val form: ProfileForm = ProfileForm(), val before: ProfileForm? = null)
+
+    private val isWorker = tools.auth.state.value.role == Role.Worker
+    private val worker = load(Topic.Profile, saved = copies.workerProfile) { profiles.worker(userId) }
+    private val employer = load(Topic.Profile, saved = copies.employerProfile) { profiles.employer(userId) }
+
+    private val typed = handle.kept("form", Typed(), Typed.serializer())
     private val _state = MutableStateFlow(ProfileEditState())
     val state: StateFlow<ProfileEditState> = _state.asStateFlow()
-    private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 4)
 
-    /** Snackbar texts (saved, photo updated, errors). */
-    val messages: SharedFlow<UiText> = _messages.asSharedFlow()
-    val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
+    /** What only workers or only employers have. */
+    val details: StateFlow<Loaded<Any>> = if (isWorker) worker.state else employer.state
+
+    /** The pictures of a worker's work. */
+    val photos: StateFlow<List<String>> = worker.state.map { it.value?.profile?.portfolioPhotos.orEmpty() }.stateIn(viewModelScope, WHILE_SHOWN, emptyList())
+    private val oneByOne = Mutex()
 
     init {
-        load()
+        show()
+        viewModelScope.launch { combine(tools.auth.state, details) { _, _ -> }.collect { follow() } }
     }
 
-    fun load() {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, loadError = null) }
-            val me = auth.state.first { it !is AuthState.Loading } as? AuthState.SignedIn ?: return@launch
-            val profile = me.profile ?: run {
-                auth.refreshProfile()
-                (auth.state.value as? AuthState.SignedIn)?.profile
-            } ?: return@launch
-            val loaded = if (profile.role == Role.Worker) {
-                when (val r = profiles.worker(me.userId)) {
-                    is AppResult.Failure -> Result.failure<Pair<ProfileForm, List<String>>>(LoadFailure(r.error))
-                    is AppResult.Success -> Result.success(ProfileForm.ofWorker(profile, r.value) to r.value.profile.portfolioPhotos)
-                }
-            } else {
-                when (val r = profiles.employer(me.userId)) {
-                    is AppResult.Failure -> Result.failure(LoadFailure(r.error))
-                    is AppResult.Success -> Result.success(ProfileForm.ofEmployer(profile, r.value) to emptyList())
-                }
-            }
-            loaded.fold(
-                onSuccess = { (form, photos) ->
-                    _state.value = ProfileEditState(
-                        loading = false,
-                        userId = me.userId,
-                        role = profile.role,
-                        avatarUrl = profile.avatarUrl,
-                        form = form,
-                        saved = form,
-                        portfolio = photos,
-                    )
-                },
-                onFailure = { e -> _state.update { it.copy(loading = false, loadError = (e as LoadFailure).error) } },
-            )
+    fun refresh() = if (isWorker) worker.refresh() else employer.refresh()
+
+    // --- the form
+
+    /** The profile as it is now; null as long as a part of it is missing. */
+    private fun profile(): ProfileForm? = tools.auth.state.value.user?.profile?.let { profile ->
+        if (isWorker) {
+            worker.state.value.value?.let { ProfileForm.ofWorker(profile, it) }
+        } else {
+            employer.state.value.value?.let { ProfileForm.ofEmployer(profile, it) }
         }
     }
 
-    private class LoadFailure(val error: AppError) : Exception()
-
-    fun edit(transform: (ProfileForm) -> ProfileForm) = _state.update { s ->
-        val next = transform(s.form)
-        // re-validate only fields that already show an error, so typing clears them
-        val errors = if (s.errors.isEmpty()) s.errors else validate(s.role, next).filterKeys { it in s.errors }
-        s.copy(form = next, errors = errors)
+    /** The form shows the profile as it is now, but for what the user has changed. */
+    private fun follow() {
+        val now = profile()
+        if (now != null && !_state.value.saving) {
+            typed.update { Typed(if (it.before == null) now else it.form.rebased(it.before, now), now) }
+        }
+        show()
     }
 
-    private fun validate(role: Role, form: ProfileForm) = if (role == Role.Worker) form.validateWorker() else form.validateEmployer()
-
-    fun addCertificate() = edit { f ->
-        if (f.certificates.size >= ProfileRules.CERTIFICATES_MAX) f else f.copy(certificates = f.certificates + CertificateDraft())
+    private fun show() {
+        val (form, before) = typed.value
+        if (before == null) return
+        _state.update { it.copy(form = form, changed = form != before, errors = if (it.errors.isEmpty()) it.errors else form.mistakes()) }
     }
 
-    fun removeCertificate(index: Int) = edit { f -> f.copy(certificates = f.certificates.filterIndexed { i, _ -> i != index }) }
+    private fun ProfileForm.mistakes() = if (isWorker) validateWorker() else validateEmployer()
 
-    fun toggleSecondary(tradeId: Int) = edit { f ->
-        f.copy(secondary = if (tradeId in f.secondary) f.secondary - tradeId else f.secondary + tradeId)
+    fun edit(change: (ProfileForm) -> ProfileForm) {
+        typed.update { it.copy(form = change(it.form)) }
+        show()
     }
 
     fun save() {
-        val s = _state.value
-        if (s.saving || s.loading) return
-        val errors = validate(s.role, s.form)
-        _state.update { it.copy(errors = errors) }
-        if (errors.isNotEmpty()) return
-        viewModelScope.launch {
-            _state.update { it.copy(saving = true) }
-            val r = if (s.role == Role.Worker) profiles.saveWorker(s.userId, s.form.toWorkerInput()) else profiles.saveEmployer(s.userId,
-                s.form.toEmployerInput())
-            when (r) {
-                is AppResult.Success -> {
-                    _state.update { it.copy(saving = false, saved = it.form) }
-                    _messages.tryEmit(uiText(R.string.common_saved))
-                    auth.refreshProfile()
-                }
-                is AppResult.Failure -> {
-                    _state.update { it.copy(saving = false) }
-                    _messages.tryEmit(r.error.message)
-                }
-            }
-        }
+        val (form, before) = typed.value
+        if (before == null || _state.value.saving) return
+        val errors = form.mistakes()
+        _state.update { it.copy(errors = errors, saving = errors.isEmpty()) }
+        if (errors.isEmpty()) finish { send(form, before) }
     }
+
+    private suspend fun send(form: ProfileForm, before: ProfileForm) {
+        val result = if (isWorker) {
+            val input = form.toWorkerInput()
+            worker.change({ it.with(input) }) { profiles.saveWorker(userId, input, before.toWorkerInput()) }
+        } else {
+            val input = form.toEmployerInput()
+            employer.change({ it.with(input) }) { profiles.saveEmployer(userId, input, before.toEmployerInput()) }
+        }
+        result.onSuccess {
+            typed.update { it.copy(before = form) } // something else may be typed by now
+            tools.auth.profileChanged { it.with(form.personal()) }
+        }
+        _state.update { it.copy(saving = false) }
+        follow()
+        result.tell(UiText.Res(R.string.common_saved), Topic.Profile)
+    }
+
+    // --- pictures
 
     fun changeAvatar(uri: Uri) {
-        val s = _state.value
-        if (s.avatarBusy) return
-        viewModelScope.launch {
-            _state.update { it.copy(avatarBusy = true) }
-            when (val r = profiles.changeAvatar(s.userId, uri, s.avatarUrl)) {
-                is AppResult.Success -> {
-                    _state.update { it.copy(avatarBusy = false, avatarUrl = r.value) }
-                    _messages.tryEmit(uiText(R.string.profile_photoUpdated))
-                    auth.refreshProfile()
-                }
-                is AppResult.Failure -> {
-                    _state.update { it.copy(avatarBusy = false) }
-                    _messages.tryEmit(r.error.message)
-                }
+        if (_state.value.avatar != null) return
+        _state.update { it.copy(avatar = uri) }
+        finish {
+            val result = profiles.changeAvatar(userId, uri, tools.auth.state.value.user?.profile?.avatarUrl).onSuccess { url ->
+                _state.update { it.copy(picked = it.picked + (url to uri)) }
+                tools.auth.profileChanged { it.copy(avatarUrl = url) }
             }
+            _state.update { it.copy(avatar = null) }
+            result.tell(UiText.Res(R.string.profile_photoUpdated), Topic.Profile)
         }
     }
 
+    /** Sends pictures of the work, as many as there is room for. */
     fun addPhotos(uris: List<Uri>) {
-        val s = _state.value
-        if (s.portfolioBusy || uris.isEmpty()) return
-        viewModelScope.launch {
-            _state.update { it.copy(portfolioBusy = true) }
-            when (val r = profiles.addPortfolio(s.userId, s.portfolio, uris)) {
-                is AppResult.Success -> {
-                    val added = r.value.size - s.portfolio.size
-                    _state.update { it.copy(portfolioBusy = false, portfolio = r.value) }
-                    _messages.tryEmit(Txt.profile_photosAdded(added))
-                }
-                is AppResult.Failure -> {
-                    _state.update { it.copy(portfolioBusy = false) }
-                    _messages.tryEmit(r.error.message)
-                }
-            }
+        val sending = _state.value.sending
+        val shown = worker.state.value.value?.profile?.portfolioPhotos ?: return
+        val chosen = (uris.distinct() - sending.toSet()).take(maxOf(0, ProfileRepository.MAX_PORTFOLIO - shown.size - sending.size))
+        _state.update { it.copy(sending = sending + chosen) }
+        if (chosen.isNotEmpty()) finish { oneByOne.withLock { send(chosen) } }
+    }
+
+    /** One after the other, so that those that were sent stay when the connection is lost. */
+    private suspend fun send(pictures: List<Uri>) {
+        var added = 0
+        var refusal: AppError? = null
+        for (picture in pictures) {
+            if (refusal?.kind == ErrorKind.Network) break // the next ones would fail as well
+            add(picture).onSuccess { added++ }.onFailure { refusal = it }
+        }
+        _state.update { it.copy(sending = it.sending - pictures.toSet()) }
+        if (added > 0) AppResult.Success(added).tell(Txt.profile_photosAdded(added), Topic.Profile)
+        refusal?.let { messages.show(it.message) }
+    }
+
+    private suspend fun add(picture: Uri): AppResult<List<String>> = when (val sent = profiles.uploadPhoto(userId, picture)) {
+        is AppResult.Failure -> sent
+        is AppResult.Success -> {
+            val url = sent.value
+            _state.update { it.copy(sending = it.sending - picture, picked = it.picked + (url to picture)) }
+            changePhotos({ it - url + url }) { profiles.addPhoto(userId, url) }
         }
     }
 
     fun removePhoto(url: String) {
-        val s = _state.value
-        viewModelScope.launch {
-            when (val r = profiles.removePortfolio(s.userId, s.portfolio, url)) {
-                is AppResult.Success -> _state.update { it.copy(portfolio = r.value) }
-                is AppResult.Failure -> _messages.tryEmit(r.error.message)
-            }
-        }
+        finish { changePhotos({ it - url }) { profiles.removePhoto(userId, url) }.onFailure { messages.show(it.message) }.announce(Topic.Profile) }
     }
 
-    private companion object {
-        const val STOP_MS = 5_000L
-    }
+    /** Shows a [change] of the pictures at once, and then those the server has. */
+    private suspend fun changePhotos(change: (List<String>) -> List<String>, send: suspend () -> AppResult<List<String>>) =
+        worker.change({ it.withPhotos(change(it.profile.portfolioPhotos)) }, send).onSuccess { now -> worker.update { it.withPhotos(now) } }
 }
+
+private fun WorkerProfileData.withPhotos(photos: List<String>) = copy(profile = profile.copy(portfolioPhotos = photos))

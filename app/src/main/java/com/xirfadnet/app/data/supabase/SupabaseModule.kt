@@ -22,6 +22,7 @@ import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.github.jan.supabase.storage.Storage
+import io.github.jan.supabase.storage.resumable.MemoryResumableCache
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.serialization.json.Json
@@ -109,7 +110,10 @@ internal fun buildSupabaseClient(
         timeout = ANSWER_TIMEOUT
         maxRetries = READ_RETRIES
     }
-    install(Storage) { transferTimeout = UPLOAD_TIMEOUT }
+    install(Storage) {
+        transferTimeout = UPLOAD_TIMEOUT
+        resumable { cache = MemoryResumableCache() } // not used; the default opens a preferences file for every request
+    }
     install(Realtime)
     install(Functions)
 }.also(keeper::attach)

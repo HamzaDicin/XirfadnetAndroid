@@ -58,4 +58,6 @@ fun typography(arabic: Boolean): Typography {
 /** The website's larger text under section titles, its wide lines for longer texts, and the slightly smaller text for figures and links. */
 val Typography.lead: TextStyle get() = bodyLarge.copy(fontSize = 18.sp, lineHeight = 29.sp)
 val Typography.reading: TextStyle get() = bodyLarge.copy(lineHeight = 26.sp)
+/** Hints, times and other small print. */
+val Typography.note: TextStyle get() = labelMedium.copy(fontWeight = FontWeight.Normal)
 val Typography.compact: TextStyle get() = bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp)

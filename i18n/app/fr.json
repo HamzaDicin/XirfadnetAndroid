@@ -12,6 +12,8 @@
     "removeFile": "Retirer le fichier",
     "call": "Appeler",
     "enlargePhoto": "Agrandir la photo",
+    "deletePhoto": "Supprimer cette photo ?",
+    "deleteDocument": "Supprimer ce document ?",
     "none": "—",
     "favourite": "Favori",
     "loadMoreError": "Impossible de charger la suite.",

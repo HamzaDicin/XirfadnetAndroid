@@ -1,6 +1,5 @@
 package com.xirfadnet.app.data.work
 
-import android.net.Uri
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.runCatchingApp
 import com.xirfadnet.app.data.market.Seen
@@ -10,16 +9,12 @@ import com.xirfadnet.app.data.model.Application
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.Availability
 import com.xirfadnet.app.data.model.ContactInfo
-import com.xirfadnet.app.data.model.DocKind
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.JobInput
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.MyApplication
 import com.xirfadnet.app.data.model.MyJob
-import com.xirfadnet.app.data.model.VerificationDocument
 import com.xirfadnet.app.data.model.WorkerSummary
-import com.xirfadnet.app.data.storage.Bucket
-import com.xirfadnet.app.data.storage.UploadRepository
 import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -70,14 +65,6 @@ private data class FavouriteId(@SerialName("worker_id") val workerId: String)
 
 @Serializable
 private data class PhoneRow(val id: String, val phone: String? = null, val whatsapp: String? = null)
-
-@Serializable
-private data class DocumentInsert(
-    @SerialName("user_id") val userId: String,
-    val kind: DocKind,
-    @SerialName("file_path") val filePath: String,
-    val note: String,
-)
 
 /** Result of saving a job: its id and whether it is already public (server decides from require_job_approval). */
 data class SavedJob(val id: String, val isApproved: Boolean)
@@ -258,39 +245,6 @@ class DashboardRepository @Inject constructor(private val supabase: SupabaseClie
 
     private companion object {
         const val SUGGESTED_LIMIT = 4L
-    }
-}
-
-/** Verification documents (Verification.tsx). */
-@Singleton
-class VerificationRepository @Inject constructor(
-    private val supabase: SupabaseClient,
-    private val uploads: UploadRepository,
-) {
-    suspend fun mine(userId: String): AppResult<List<VerificationDocument>> = runCatchingApp(::mapError) {
-        supabase.from("verification_documents").select {
-            filter { eq("user_id", userId) }
-            order("created_at", Order.DESCENDING)
-        }.decodeList<VerificationDocument>()
-    }
-
-    suspend fun submit(userId: String, kind: DocKind, uri: Uri, note: String): AppResult<Unit> {
-        val path = when (val r = uploads.upload(Bucket.Documents, userId, uri)) {
-            is AppResult.Failure -> return r
-            is AppResult.Success -> r.value
-        }
-        return runCatchingApp(::mapError) {
-            supabase.from("verification_documents").insert(DocumentInsert(userId, kind, path, note.trim()))
-            if (kind == DocKind.CompanyRegistration) {
-                supabase.from("employer_profiles").update(buildJsonObject { put("registration_doc_path", path) }) { filter { eq("id", userId) } }
-            }
-        }
-    }
-
-    /** Pending documents only (RLS): the row, then the file. */
-    suspend fun delete(doc: VerificationDocument): AppResult<Unit> = runCatchingApp(::mapError) {
-        supabase.from("verification_documents").delete { filter { eq("id", doc.id) } }
-        uploads.removeQuietly(Bucket.Documents, doc.filePath)
     }
 }
 

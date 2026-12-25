@@ -1,302 +1,161 @@
 package com.xirfadnet.app.ui.verification
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.UiText
-import com.xirfadnet.app.core.ui.toLoadable
-import com.xirfadnet.app.data.auth.AuthRepository
-import com.xirfadnet.app.data.model.DocKind
+import com.xirfadnet.app.core.load.Loaded
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.model.DocStatus
-import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.model.VerificationDocument
-import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.storage.UploadRepository
-import com.xirfadnet.app.data.work.VerificationRepository
+import com.xirfadnet.app.ui.components.BadgeRow
+import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.CardSkeletons
+import com.xirfadnet.app.ui.components.ConfirmDialog
 import com.xirfadnet.app.ui.components.DocStatusBadge
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
-import com.xirfadnet.app.ui.components.LoadingButton
+import com.xirfadnet.app.ui.components.FileField
+import com.xirfadnet.app.ui.components.FormField
+import com.xirfadnet.app.ui.components.PageHeader
+import com.xirfadnet.app.ui.components.PagePadding
 import com.xirfadnet.app.ui.components.Picker
 import com.xirfadnet.app.ui.components.PickerOption
+import com.xirfadnet.app.ui.components.RefreshFailed
+import com.xirfadnet.app.ui.components.ScrollPage
+import com.xirfadnet.app.ui.components.SectionTitle
+import com.xirfadnet.app.ui.components.TitledCard
+import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
+import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.currentLanguage
-import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.components.dotted
+import com.xirfadnet.app.ui.components.gutter
+import com.xirfadnet.app.ui.components.label
+import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
-import com.xirfadnet.app.ui.work.SignedInViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-data class VerificationState(
-    val kinds: List<DocKind> = emptyList(),
-    val kind: DocKind = DocKind.Id,
-    val file: Uri? = null,
-    val fileName: String? = null,
-    val note: String = "",
-    val busy: Boolean = false,
-    val verified: Boolean = false,
-    val docs: Loadable<List<VerificationDocument>> = Loadable.Loading,
-    val refreshing: Boolean = false,
-)
-
-@HiltViewModel
-class VerificationViewModel @Inject constructor(
-    auth: AuthRepository,
-    private val repository: VerificationRepository,
-    private val profiles: ProfileRepository,
-    private val uploads: UploadRepository,
-) : SignedInViewModel(auth) {
-    private val _state = MutableStateFlow(VerificationState())
-    val state: StateFlow<VerificationState> = _state.asStateFlow()
-
-    init {
-        viewModelScope.launch {
-            val u = user()
-            // Employers: company registration or ID; workers: ID or certificate (Verification.tsx).
-            val kinds = if (u.profile?.role == Role.Employer) listOf(DocKind.CompanyRegistration, DocKind.Id) else listOf(DocKind.Id, DocKind.Certificate)
-            _state.update { it.copy(kinds = kinds, kind = kinds.first()) }
-            loadVerified()
-        }
-        load()
-    }
-
-    private suspend fun loadVerified() {
-        val u = user()
-        val verified = when (u.profile?.role) {
-            Role.Worker -> (profiles.worker(u.userId) as? AppResult.Success)?.value?.profile?.isVerified
-            Role.Employer -> (profiles.employer(u.userId) as? AppResult.Success)?.value?.isVerified
-            else -> null
-        } ?: false
-        _state.update { it.copy(verified = verified) }
-    }
-
-    fun load(pull: Boolean = false) {
-        viewModelScope.launch {
-            _state.update { it.copy(refreshing = pull) }
-            val docs = repository.mine(user().userId).toLoadable()
-            _state.update { it.copy(docs = docs, refreshing = false) }
-            if (pull) loadVerified()
-        }
-    }
-
-    fun setKind(kind: DocKind) = _state.update { it.copy(kind = kind) }
-    fun setNote(note: String) = _state.update { it.copy(note = note.take(NOTE_MAX)) }
-    fun setFile(uri: Uri?) = _state.update { it.copy(file = uri, fileName = uri?.let(uploads::displayName)) }
-
-    fun submit() {
-        val s = _state.value
-        if (s.busy) return
-        val file = s.file ?: return show(UiText.Res(R.string.verification_chooseFile))
-        viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
-            when (val r = repository.submit(user().userId, s.kind, file, s.note)) {
-                is AppResult.Success -> {
-                    show(UiText.Res(R.string.verification_submitted))
-                    _state.update { it.copy(file = null, fileName = null, note = "") }
-                    load()
-                    auth.refreshProfile()
-                }
-                is AppResult.Failure -> show(r.error.message)
-            }
-            _state.update { it.copy(busy = false) }
-        }
-    }
-
-    fun delete(doc: VerificationDocument) {
-        viewModelScope.launch {
-            when (val r = repository.delete(doc)) {
-                is AppResult.Success -> load()
-                is AppResult.Failure -> show(r.error.message)
-            }
-        }
-    }
-
-    private companion object {
-        const val NOTE_MAX = 200
-    }
-}
-
+/** Users send documents that show who they are, and see what became of them (Verification.tsx). */
 @Composable
-private fun kindLabel(kind: DocKind): String = stringResource(
-    when (kind) {
-        DocKind.Id -> R.string.docKind_id
-        DocKind.Certificate -> R.string.docKind_certificate
-        DocKind.CompanyRegistration -> R.string.docKind_company_registration
-    },
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun VerificationScreen(onMessage: (String) -> Unit, viewModel: VerificationViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    LaunchedEffect(viewModel) { viewModel.messages.collect { onMessage(it.resolve(context)) } }
-    PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxSize()) {
-            item { PageTitle(stringResource(R.string.verification_title), stringResource(R.string.verification_subtitle)) }
-            if (state.verified) item { VerifiedBanner() }
-            item { UploadCard(state, viewModel) }
-            item {
-                Text(stringResource(R.string.verification_myDocs), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(top = 8.dp).semantics { heading() })
-            }
-            when (val d = state.docs) {
-                Loadable.Loading -> item { CardSkeletons(count = 2) }
-                is Loadable.Failed -> item { ErrorState({ viewModel.load() }, error = d.error) }
-                is Loadable.Ready -> if (d.value.isEmpty()) {
-                    item { EmptyState(stringResource(R.string.verification_noDocs), icon = Lucide.FileText) }
-                } else {
-                    items(d.value, key = { it.id }) { DocumentRow(it) { viewModel.delete(it) } }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun VerifiedBanner() {
-    val extra = siteColors
-    Row(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(extra.success.copy(alpha = 0.1f)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Lucide.BadgeCheck, contentDescription = null, tint = extra.success, modifier = Modifier.size(24.dp))
-        Spacer(Modifier.width(12.dp))
-        Text(stringResource(R.string.verification_verified), color = extra.success, fontWeight = FontWeight.Medium)
-    }
-}
-
-@Composable
-private fun UploadCard(state: VerificationState, viewModel: VerificationViewModel) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) viewModel.setFile(uri) }
-    XnCard(padding = 20.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.ShieldCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.verification_uploadTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(start = 8.dp))
-        }
-        Text(stringResource(R.string.verification_uploadDesc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        if (state.kinds.isNotEmpty()) {
-            Picker(stringResource(R.string.verification_docType), state.kinds.map { PickerOption(it, kindLabel(it)) }, state.kind, viewModel::setKind,
-                Modifier.fillMaxWidth())
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.verification_file), style = MaterialTheme.typography.labelLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { launcher.launch(arrayOf("image/*", "application/pdf")) }) {
-                Icon(Lucide.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.app_chooseFile), modifier = Modifier.padding(start = 6.dp))
-            }
-            if (state.file != null) {
-                Text(state.fileName.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                IconButton(onClick = { viewModel.setFile(null) }) { Icon(Lucide.Close, contentDescription = stringResource(R.string.app_removeFile)) }
-            }
-        }
-        Text(stringResource(R.string.verification_fileHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = state.note,
-            onValueChange = viewModel::setNote,
-            label = { Text(stringResource(R.string.verification_note)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(12.dp))
-        LoadingButton(
-            stringResource(R.string.verification_submit),
-            onClick = viewModel::submit,
-            loading = state.busy,
-            accent = true,
-            enabled = state.file != null,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.verification_privacy), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun DocumentRow(doc: VerificationDocument, onDelete: () -> Unit) {
-    val lang = currentLanguage()
-    XnCard {
-        Row(verticalAlignment = Alignment.Top) {
-            Icon(
-                Lucide.FileText,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+fun VerificationScreen(nav: Navigator, viewModel: VerificationViewModel = hiltViewModel()) {
+    val documents by viewModel.documents.collectAsStateWithLifecycle()
+    val verified by viewModel.verified.collectAsStateWithLifecycle()
+    var delete by rememberSaveable { mutableStateOf<String?>(null) }
+    ShowToasts(viewModel.messages, nav::say)
+    ScrollPage(documents.loading, viewModel::refresh, padding = PagePadding) {
+        Column(Modifier.gutter()) {
+            PageHeader(stringResource(R.string.verification_title), description = stringResource(R.string.verification_subtitle))
+            if (verified) VerifiedNote(Modifier.padding(bottom = 24.dp))
+            DocumentCard(viewModel)
+            SectionTitle(
+                stringResource(R.string.verification_myDocs), Modifier.padding(top = 32.dp, bottom = 12.dp), MaterialTheme.typography.titleLarge,
             )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(kindLabel(doc.kind), fontWeight = FontWeight.Medium)
-                    DocStatusBadge(doc.status)
-                }
-                Text(
-                    Formatters.date(doc.createdAt, lang) + (doc.note?.takeIf(String::isNotBlank)?.let { " · $it" } ?: ""),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (doc.status == DocStatus.Rejected && !doc.rejectionReason.isNullOrBlank()) {
-                    Text(stringResource(R.string.verification_reason, doc.rejectionReason), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
-                }
+            MyDocuments(documents, viewModel::refresh) { delete = it.id }
+        }
+    }
+    documents.value?.find { it.id == delete }?.let { document ->
+        ConfirmDialog(
+            stringResource(R.string.app_deleteDocument), stringResource(document.kind.label), stringResource(R.string.common_delete),
+            onConfirm = {
+                delete = null
+                viewModel.delete(document)
+            },
+            onDismiss = { delete = null }, destructive = true,
+        )
+    }
+}
+
+@Composable
+private fun VerifiedNote(modifier: Modifier = Modifier) = Row(
+    modifier.fillMaxWidth().border(1.dp, siteColors.border, MaterialTheme.shapes.medium).padding(20.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    Icon(Lucide.BadgeCheck, contentDescription = null, tint = siteColors.success, modifier = Modifier.size(24.dp))
+    Text(stringResource(R.string.verification_verified), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+}
+
+/** What the user is about to send. */
+@Composable
+private fun DocumentCard(viewModel: VerificationViewModel) {
+    val form by viewModel.form.collectAsStateWithLifecycle()
+    val sending by viewModel.sending.collectAsStateWithLifecycle()
+    TitledCard(
+        stringResource(R.string.verification_uploadTitle), subtitle = stringResource(R.string.verification_uploadDesc), icon = Lucide.ShieldCheck,
+    ) {
+        Picker(
+            stringResource(R.string.verification_docType), viewModel.kinds.map { PickerOption(it, stringResource(it.label)) }, form.kind,
+            viewModel::choose, Modifier.fillMaxWidth(), enabled = !sending,
+        )
+        FileField(R.string.verification_file, form.name, viewModel::choose, hint = R.string.verification_fileHint, enabled = !sending)
+        FormField(form.note, viewModel::note, R.string.verification_note, enabled = !sending)
+        XnButton(
+            stringResource(R.string.verification_submit), viewModel::submit, kind = ButtonKind.Accent, icon = Lucide.Upload,
+            loading = sending, enabled = form.file != null,
+        )
+        Text(stringResource(R.string.verification_privacy), style = MaterialTheme.typography.note, color = siteColors.mutedText)
+    }
+}
+
+@Composable
+private fun MyDocuments(documents: Loaded<List<VerificationDocument>>, onRetry: () -> Unit, onDelete: (VerificationDocument) -> Unit) {
+    val rows = documents.value
+    if (rows == null) {
+        if (documents.error != null && !documents.loading) ErrorState(onRetry, error = documents.error) else CardSkeletons(count = 2)
+        return
+    }
+    documents.error?.let { RefreshFailed(it, onRetry, Modifier.padding(bottom = 16.dp)) }
+    if (rows.isEmpty()) EmptyState(stringResource(R.string.verification_noDocs), icon = Lucide.FileText)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        rows.forEach { document -> key(document.id) { DocumentRow(document) { onDelete(document) } } }
+    }
+}
+
+@Composable
+private fun DocumentRow(document: VerificationDocument, onDelete: () -> Unit) = XnCard(padding = 16.dp) {
+    val quiet = siteColors.mutedText
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(Lucide.FileText, contentDescription = null, tint = quiet, modifier = Modifier.padding(top = 2.dp).size(20.dp))
+        Column(Modifier.weight(1f)) {
+            BadgeRow {
+                Text(stringResource(document.kind.label), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                DocStatusBadge(document.status)
             }
-            if (doc.status == DocStatus.Pending) {
-                IconButton(onClick = onDelete) { Icon(Lucide.Trash, contentDescription = stringResource(R.string.common_delete)) }
+            Text(
+                dotted(Formatters.date(document.createdAt, currentLanguage()), document.note),
+                style = MaterialTheme.typography.note, color = quiet,
+            )
+            document.rejectionReason?.takeIf { document.status == DocStatus.Rejected && it.isNotBlank() }?.let { reason ->
+                Text(
+                    stringResource(R.string.verification_reason, reason), Modifier.padding(top = 4.dp),
+                    color = siteColors.danger, style = MaterialTheme.typography.bodyMedium,
+                )
             }
         }
+        // The database lets nobody take back a document that was decided on
+        if (document.status == DocStatus.Pending) XnIconButton(Lucide.Trash, stringResource(R.string.common_delete), onDelete, iconSize = 16.dp)
     }
 }

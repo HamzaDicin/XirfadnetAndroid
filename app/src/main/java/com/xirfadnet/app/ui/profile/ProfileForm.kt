@@ -1,5 +1,6 @@
 package com.xirfadnet.app.ui.profile
 
+import com.xirfadnet.app.R
 import com.xirfadnet.app.core.validation.Validators
 import com.xirfadnet.app.data.model.Availability
 import com.xirfadnet.app.data.model.Certificate
@@ -9,8 +10,8 @@ import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.PersonalInput
 import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.WorkerInput
-import com.xirfadnet.app.data.profile.WorkerProfileData
-import com.xirfadnet.app.R
+import com.xirfadnet.app.data.model.WorkerProfileData
+import kotlinx.serialization.Serializable
 
 /** Limits of ProfileEdit.tsx (zod schemas) and the SQL checks. */
 object ProfileRules {
@@ -26,9 +27,11 @@ object ProfileRules {
     const val CERTIFICATES_MAX = 20
 }
 
+@Serializable
 data class CertificateDraft(val title: String = "", val issuer: String = "", val year: String = "")
 
 /** Everything the profile form edits, as text fields hold it. Compared with the loaded copy to enable "Save". */
+@Serializable
 data class ProfileForm(
     val fullName: String = "",
     val phone: String = "",
@@ -50,7 +53,7 @@ data class ProfileForm(
     companion object {
         fun ofWorker(p: Profile, w: WorkerProfileData) = base(p).copy(
             mainTradeId = w.profile.mainTradeId,
-            secondary = w.secondaryTradeIds,
+            secondary = w.secondaryTradeIds.sorted(),
             years = w.profile.yearsExperience.toString(),
             dailyRate = w.profile.dailyRate?.toString().orEmpty(),
             availability = w.profile.availability,
@@ -71,6 +74,20 @@ data class ProfileForm(
             locationId = p.locationId,
         )
     }
+
+    /** What was changed in this form since [before], on top of the profile as it is [now]. */
+    fun rebased(before: ProfileForm, now: ProfileForm): ProfileForm {
+        fun <V> of(field: (ProfileForm) -> V): V = field(if (field(this) == field(before)) now else this)
+        return ProfileForm(
+            fullName = of { it.fullName }, phone = of { it.phone }, whatsapp = of { it.whatsapp }, locationId = of { it.locationId },
+            mainTradeId = of { it.mainTradeId }, secondary = of { it.secondary }, years = of { it.years }, dailyRate = of { it.dailyRate },
+            availability = of { it.availability }, bio = of { it.bio }, certificates = of { it.certificates },
+            employerType = of { it.employerType }, companyName = of { it.companyName }, description = of { it.description },
+        )
+    }
+
+    /** Chooses another trade, or takes it away again. */
+    fun toggled(trade: Int) = copy(secondary = (if (trade in secondary) secondary - trade else secondary + trade).sorted())
 
     /** Field key → message resource. Certificate keys are "cert.<index>.title" and "cert.<index>.year". */
     fun validateWorker(): Map<String, Int> = buildMap {
@@ -100,12 +117,11 @@ data class ProfileForm(
         Validators.optionalPhone(whatsapp)?.let { into["whatsapp"] = it }
     }
 
-    private fun personal() = PersonalInput(fullName.trim(), phone.trim(), whatsapp.trim().ifEmpty { null }, locationId)
+    fun personal() = PersonalInput(fullName.trim(), phone.trim(), whatsapp.trim().ifEmpty { null }, locationId)
 
-    /** Call only when [validateWorker] is empty. */
     fun toWorkerInput() = WorkerInput(
         personal = personal(),
-        mainTradeId = requireNotNull(mainTradeId),
+        mainTradeId = mainTradeId,
         secondaryTradeIds = secondary.filter { it != mainTradeId },
         yearsExperience = years.trim().toIntOrNull() ?: 0,
         bio = bio.trim(),

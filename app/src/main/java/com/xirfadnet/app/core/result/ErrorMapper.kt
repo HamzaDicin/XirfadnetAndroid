@@ -82,8 +82,8 @@ object ErrorMapper {
         ErrorKind.Generic -> R.string.errors_generic
     }
 
-    fun error(message: String?, code: String? = null): AppError {
-        val k = kind(message, code)
-        return AppError(k, UiText.Res(messageRes(k)))
-    }
+    fun error(message: String?, code: String? = null): AppError = kind(message, code).toError()
 }
+
+/** An error of this kind, with its message. */
+fun ErrorKind.toError() = AppError(this, UiText.Res(ErrorMapper.messageRes(this)))

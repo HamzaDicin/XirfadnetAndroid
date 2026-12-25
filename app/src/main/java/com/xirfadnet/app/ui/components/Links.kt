@@ -22,10 +22,10 @@ import com.xirfadnet.app.ui.theme.siteColors
 
 /** The look of a link inside a sentence. */
 @Composable
-fun linkLook(underline: Boolean = false): TextLinkStyles = TextLinkStyles(
+fun linkLook(underline: Boolean = false, weight: FontWeight = if (underline) FontWeight.Medium else FontWeight.SemiBold): TextLinkStyles = TextLinkStyles(
     SpanStyle(
         color = siteColors.primary,
-        fontWeight = if (underline) FontWeight.Medium else FontWeight.SemiBold,
+        fontWeight = weight,
         textDecoration = if (underline) TextDecoration.Underline else null,
     ),
 )

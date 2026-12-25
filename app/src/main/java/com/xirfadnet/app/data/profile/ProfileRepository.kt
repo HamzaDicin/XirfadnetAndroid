@@ -3,13 +3,16 @@ package com.xirfadnet.app.data.profile
 import android.net.Uri
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.map
+import com.xirfadnet.app.core.result.onSuccess
 import com.xirfadnet.app.core.result.runCatchingApp
+import com.xirfadnet.app.data.model.Certificate
 import com.xirfadnet.app.data.model.EmployerInput
 import com.xirfadnet.app.data.model.EmployerProfile
-import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.PersonalInput
 import com.xirfadnet.app.data.model.WorkerInput
 import com.xirfadnet.app.data.model.WorkerProfile
+import com.xirfadnet.app.data.model.WorkerProfileData
 import com.xirfadnet.app.data.storage.Bucket
 import com.xirfadnet.app.data.storage.StoragePaths
 import com.xirfadnet.app.data.storage.UploadRepository
@@ -19,13 +22,12 @@ import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import javax.inject.Inject
@@ -35,18 +37,14 @@ import javax.inject.Singleton
 private data class TradeLink(@SerialName("worker_id") val workerId: String, @SerialName("trade_id") val tradeId: Int)
 
 @Serializable
-private data class DocumentRow(@SerialName("user_id") val userId: String, val kind: String, @SerialName("file_path") val filePath: String)
+private data class Portfolio(@SerialName("portfolio_photos") val photos: List<String> = emptyList())
 
-@Serializable
-data class WorkerProfileData(val profile: WorkerProfile, val secondaryTradeIds: List<Int>)
-
-/** The signed-in user's own profile: reads and writes exactly what ProfileEdit.tsx does. */
+/**
+ * The signed-in user's own profile (ProfileEdit.tsx). Only what was changed is sent: the page may show the copy on this
+ * phone, and the rest may have been changed on the website since.
+ */
 @Singleton
-class ProfileRepository @Inject constructor(
-    private val supabase: SupabaseClient,
-    private val uploads: UploadRepository,
-    private val json: Json,
-) {
+class ProfileRepository @Inject constructor(private val supabase: SupabaseClient, private val uploads: UploadRepository) {
     private fun mapError(e: Throwable): AppError = e.toAppError()
 
     suspend fun worker(userId: String): AppResult<WorkerProfileData> = runCatchingApp(::mapError) {
@@ -63,120 +61,113 @@ class ProfileRepository @Inject constructor(
         supabase.from("employer_profiles").select { filter { eq("id", userId) } }.decodeSingle<EmployerProfile>()
     }
 
-    private suspend fun savePersonal(userId: String, p: PersonalInput) {
-        supabase.from("profiles").update(
-            buildJsonObject {
-                put("full_name", p.fullName.trim())
-                put("phone", p.phone.trim())
-                put("whatsapp", p.whatsapp?.trim()?.ifEmpty { null }?.let(::JsonPrimitive) ?: JsonNull)
-                put("location_id", p.locationId?.let(::JsonPrimitive) ?: JsonNull)
-            },
-        ) { filter { eq("id", userId) } }
-    }
-
-    /** Profile, worker profile, then secondary trades by delete-all + insert (main trade excluded), as on the website. */
-    suspend fun saveWorker(userId: String, input: WorkerInput): AppResult<Unit> = runCatchingApp(::mapError) {
-        savePersonal(userId, input.personal)
-        supabase.from("worker_profiles").update(
-            buildJsonObject {
-                put("main_trade_id", input.mainTradeId)
-                put("years_experience", input.yearsExperience)
-                put("bio", input.bio.trim())
-                put("daily_rate", input.dailyRate?.let(::JsonPrimitive) ?: JsonNull)
-                put("availability", input.availability.name.lowercase())
-                put(
-                    "certificates",
-                    buildJsonArray {
-                        input.certificates.forEach { c ->
-                            add(
-                                buildJsonObject {
-                                    put("title", c.title.trim())
-                                    c.issuer?.trim()?.takeIf { it.isNotEmpty() }?.let { put("issuer", it) }
-                                    put("year", c.year?.let(::JsonPrimitive) ?: JsonNull)
-                                },
-                            )
-                        }
-                    },
-                )
-            },
-        ) { filter { eq("id", userId) } }
-        val secondary = input.secondaryTradeIds.filter { it != input.mainTradeId }.distinct()
-        supabase.from("worker_trades").delete { filter { eq("worker_id", userId) } }
-        if (secondary.isNotEmpty()) supabase.from("worker_trades").insert(secondary.map { TradeLink(userId, it) })
-    }
-
-    suspend fun saveEmployer(userId: String, input: EmployerInput): AppResult<Unit> = runCatchingApp(::mapError) {
-        savePersonal(userId, input.personal)
-        supabase.from("employer_profiles").update(
-            buildJsonObject {
-                put("employer_type", if (input.employerType == EmployerType.Company) "company" else "individual")
-                put("company_name", input.companyName?.trim()?.takeIf { input.employerType == EmployerType.Company }?.let(::JsonPrimitive) ?: JsonNull)
-                put("description", input.description.trim())
-            },
-        ) { filter { eq("id", userId) } }
-    }
-
-    /** Uploads a new avatar, saves its URL, then deletes the previous file. Returns the new URL. */
-    suspend fun changeAvatar(userId: String, uri: Uri, oldUrl: String?): AppResult<String> {
-        val path = when (val r = uploads.upload(Bucket.Avatars, userId, uri)) {
-            is AppResult.Failure -> return r
-            is AppResult.Success -> r.value
+    /** Saves what is different from [before]. */
+    suspend fun saveWorker(userId: String, input: WorkerInput, before: WorkerInput): AppResult<Unit> = runCatchingApp(::mapError) {
+        coroutineScope {
+            launch { save("profiles", userId, input.personal.row(), before.personal.row()) }
+            launch { save("worker_profiles", userId, input.row(), before.row()) }
+            launch { addTrades(userId, input.otherTrades - before.otherTrades.toSet()) }
+            launch { removeTrades(userId, before.otherTrades - input.otherTrades.toSet()) }
         }
-        val url = uploads.publicUrl(Bucket.Avatars, path)
-        val saved = runCatchingApp(::mapError) {
-            supabase.from("profiles").update(buildJsonObject { put("avatar_url", url) }) { filter { eq("id", userId) } }
+    }
+
+    /** Saves what is different from [before]. */
+    suspend fun saveEmployer(userId: String, input: EmployerInput, before: EmployerInput): AppResult<Unit> = runCatchingApp(::mapError) {
+        coroutineScope {
+            launch { save("profiles", userId, input.personal.row(), before.personal.row()) }
+            launch { save("employer_profiles", userId, input.row(), before.row()) }
         }
-        if (saved is AppResult.Failure) return saved
-        oldUrl?.let { StoragePaths.pathFromPublicUrl(it, Bucket.Avatars) }?.let { uploads.removeQuietly(Bucket.Avatars, it) }
-        return AppResult.Success(url)
     }
 
-    private suspend fun savePortfolio(userId: String, photos: List<String>) {
-        supabase.from("worker_profiles").update(
-            buildJsonObject { put("portfolio_photos", json.parseToJsonElement(json.encodeToString(photos))) },
-        ) { filter { eq("id", userId) } }
+    private suspend fun save(table: String, userId: String, now: JsonObject, before: JsonObject) {
+        val changed = JsonObject(now.filter { (column, value) -> value != before[column] })
+        if (changed.isNotEmpty()) supabase.from(table).update(changed) { filter { eq("id", userId) } }
     }
 
-    /** Uploads up to the free slots (max [MAX_PORTFOLIO]) and appends their URLs. Returns the new list. */
-    suspend fun addPortfolio(userId: String, current: List<String>, uris: List<Uri>): AppResult<List<String>> {
-        val room = (MAX_PORTFOLIO - current.size).coerceAtLeast(0)
-        val urls = mutableListOf<String>()
-        for (uri in uris.take(room)) {
-            when (val r = uploads.upload(Bucket.Portfolio, userId, uri)) {
-                is AppResult.Failure -> return r
-                is AppResult.Success -> urls += uploads.publicUrl(Bucket.Portfolio, r.value)
+    private suspend fun addTrades(userId: String, trades: List<Int>) {
+        if (trades.isNotEmpty()) supabase.from("worker_trades").upsert(trades.map { TradeLink(userId, it) }) { ignoreDuplicates = true }
+    }
+
+    private suspend fun removeTrades(userId: String, trades: List<Int>) {
+        if (trades.isEmpty()) return
+        supabase.from("worker_trades").delete {
+            filter {
+                eq("worker_id", userId)
+                isIn("trade_id", trades)
             }
         }
-        val next = current + urls
-        return runCatchingApp(::mapError) {
-            savePortfolio(userId, next)
-            next
-        }
     }
 
-    suspend fun removePortfolio(userId: String, current: List<String>, url: String): AppResult<List<String>> {
-        val next = current - url
-        return runCatchingApp(::mapError) {
-            savePortfolio(userId, next)
-            StoragePaths.pathFromPublicUrl(url, Bucket.Portfolio)?.let { uploads.removeQuietly(Bucket.Portfolio, it) }
-            next
-        }
-    }
-
-    /** Company registration document sent at sign-up (Signup.tsx): file, verification row, profile path. */
-    suspend fun sendRegistrationDocument(userId: String, uri: Uri): AppResult<Unit> {
-        val path = when (val r = uploads.upload(Bucket.Documents, userId, uri)) {
+    /** Uploads a new photo of the user and saves it, then deletes the previous file. Gives the new address. */
+    suspend fun changeAvatar(userId: String, uri: Uri, oldUrl: String?): AppResult<String> {
+        val url = when (val r = uploads.upload(Bucket.Avatars, userId, uri)) {
             is AppResult.Failure -> return r
-            is AppResult.Success -> r.value
+            is AppResult.Success -> uploads.publicUrl(Bucket.Avatars, r.value)
         }
         return runCatchingApp(::mapError) {
-            supabase.from("verification_documents").insert(DocumentRow(userId, "company_registration", path))
-            supabase.from("employer_profiles").update(buildJsonObject { put("registration_doc_path", path) }) { filter { eq("id", userId) } }
+            supabase.from("profiles").update(buildJsonObject { put("avatar_url", url) }) { filter { eq("id", userId) } }
+            oldUrl?.let { deleteFile(Bucket.Avatars, it) }
+            url
         }
+    }
+
+    /** Uploads a picture of the worker's work and gives its address. Nobody sees it before [addPhoto]. */
+    suspend fun uploadPhoto(userId: String, uri: Uri): AppResult<String> =
+        uploads.upload(Bucket.Portfolio, userId, uri).map { uploads.publicUrl(Bucket.Portfolio, it) }
+
+    /** Shows an uploaded picture after the others; gives them all. */
+    suspend fun addPhoto(userId: String, url: String): AppResult<List<String>> = changePortfolio(userId) { it - url + url }
+
+    /** Takes a picture away and deletes its file; gives those that are left. */
+    suspend fun removePhoto(userId: String, url: String): AppResult<List<String>> =
+        changePortfolio(userId) { it - url }.onSuccess { deleteFile(Bucket.Portfolio, url) }
+
+    /** The list is kept as a whole on the server, so the [change] is made to the one that is there now. */
+    private suspend fun changePortfolio(userId: String, change: (List<String>) -> List<String>): AppResult<List<String>> = runCatchingApp(::mapError) {
+        val now = supabase.from("worker_profiles").select(Columns.list("portfolio_photos")) { filter { eq("id", userId) } }.decodeSingle<Portfolio>().photos
+        change(now).also { next ->
+            if (next != now) {
+                val row = buildJsonObject { put("portfolio_photos", JsonArray(next.map(::JsonPrimitive))) }
+                supabase.from("worker_profiles").update(row) { filter { eq("id", userId) } }
+            }
+        }
+    }
+
+    private fun deleteFile(bucket: Bucket, url: String) {
+        StoragePaths.pathFromPublicUrl(url, bucket)?.let { uploads.removeLater(bucket, it) }
     }
 
     companion object {
         const val MAX_PORTFOLIO = 12
-        const val MAX_CERTIFICATES = 20
     }
+}
+
+// What the tables keep of a form, exactly as ProfileEdit.tsx writes it
+
+private fun PersonalInput.row() = buildJsonObject {
+    put("full_name", fullName)
+    put("phone", phone)
+    put("whatsapp", whatsapp)
+    put("location_id", locationId)
+}
+
+private fun WorkerInput.row() = buildJsonObject {
+    put("main_trade_id", mainTradeId)
+    put("years_experience", yearsExperience)
+    put("bio", bio)
+    put("daily_rate", dailyRate)
+    put("availability", availability.name.lowercase())
+    put("certificates", JsonArray(certificates.map { it.row() }))
+}
+
+private fun Certificate.row() = buildJsonObject {
+    put("title", title)
+    issuer?.let { put("issuer", it) }
+    put("year", year)
+}
+
+private fun EmployerInput.row() = buildJsonObject {
+    put("employer_type", employerType.name.lowercase())
+    put("company_name", companyName)
+    put("description", description)
 }

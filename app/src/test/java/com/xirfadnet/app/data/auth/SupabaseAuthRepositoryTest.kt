@@ -107,6 +107,31 @@ class SupabaseAuthRepositoryTest {
         assertTrue(auth.user.isAdmin)
     }
 
+    @Test fun `a change of the profile shows at once and is there the next time`() = runTest(timeout = 5.seconds) {
+        val auth = repository(session("t", 50.minutes)) { account(it) }
+        runCurrent()
+        server.requests.clear()
+        auth.profileChanged { it.copy(fullName = "Ali Omar") }
+        assertEquals("Ali Omar", auth.user.profile?.fullName)
+        assertEquals("Ali Omar", cache.of("u1").profile.read()?.fullName)
+        assertEquals("nothing is asked for again", emptyList<HttpRequestData>(), server.requests)
+    }
+
+    @Test fun `an answer from before a change does not undo it`() = runTest(timeout = 5.seconds) {
+        cache.of("u1").profile.write(Profile("u1", Role.Worker, "Ali Hassan"))
+        val auth = repository(session("t", 50.minutes)) { request ->
+            delay(4.seconds)
+            account(request)
+        }
+        advanceTimeBy(1.seconds)
+        auth.profileChanged { it.copy(fullName = "Ali Omar") }
+        advanceTimeBy(5.seconds)
+        assertEquals("Ali Omar", auth.user.profile?.fullName)
+        assertEquals("Ali Omar", cache.of("u1").profile.read()?.fullName)
+        auth.refreshProfile()
+        assertEquals("what is asked for after it counts", "Ali Hassan", auth.user.profile?.fullName)
+    }
+
     @Test fun `signing in is done once the server has said yes, and asks for the profile once`() = runTest(timeout = 5.seconds) {
         val auth = repository(null) { request ->
             if (request.url.encodedPath.endsWith("/token")) {

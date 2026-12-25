@@ -15,8 +15,9 @@ import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.PublicStats
 import com.xirfadnet.app.data.model.Tender
 import com.xirfadnet.app.data.model.TradeCount
+import com.xirfadnet.app.data.model.VerificationDocument
+import com.xirfadnet.app.data.model.WorkerProfileData
 import com.xirfadnet.app.data.model.WorkerSummary
-import com.xirfadnet.app.data.profile.WorkerProfileData
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
@@ -64,6 +65,7 @@ class UserCopies internal constructor(private val dao: UserCacheDao, private val
     val profile: Saved<Profile> = copy("profile", Profile.serializer())
     val workerProfile: Saved<WorkerProfileData> = copy("workerProfile", WorkerProfileData.serializer())
     val employerProfile: Saved<EmployerProfile> = copy("employerProfile", EmployerProfile.serializer())
+    val documents: Saved<List<VerificationDocument>> = copy("documents", ListSerializer(VerificationDocument.serializer()))
     val myJobs: Saved<List<MyJob>> = copy("myJobs", ListSerializer(MyJob.serializer()))
     val myApplications: Saved<List<MyApplication>> = copy("myApplications", ListSerializer(MyApplication.serializer()))
     val favourites: Saved<List<WorkerSummary>> = copy("favourites", ListSerializer(WorkerSummary.serializer()))

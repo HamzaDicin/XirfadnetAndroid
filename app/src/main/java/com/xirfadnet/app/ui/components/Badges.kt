@@ -34,6 +34,7 @@ import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.data.model.ApplicationStatus
 import com.xirfadnet.app.data.model.Availability
+import com.xirfadnet.app.data.model.DocKind
 import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.Role as UserRole
@@ -212,6 +213,14 @@ fun ApplicationStatusBadge(value: ApplicationStatus) = Pill(
         ApplicationStatus.Rejected -> Tone.Danger
     },
 )
+
+@get:StringRes
+val DocKind.label: Int
+    get() = when (this) {
+        DocKind.Id -> R.string.docKind_id
+        DocKind.Certificate -> R.string.docKind_certificate
+        DocKind.CompanyRegistration -> R.string.docKind_company_registration
+    }
 
 @Composable
 fun DocStatusBadge(value: DocStatus) {

@@ -8,6 +8,7 @@ import com.xirfadnet.app.core.result.onSuccess
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.user
+import com.xirfadnet.app.data.model.DocKind
 import com.xirfadnet.app.data.supabase.ApplicationScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
@@ -26,7 +27,7 @@ import kotlin.time.Duration.Companion.seconds
 @Singleton
 class RegistrationDocuments @Inject constructor(
     private val auth: AuthRepository,
-    private val profiles: ProfileRepository,
+    private val documents: VerificationRepository,
     private val changes: Changes,
     private val notices: Notices,
     @param:ApplicationScope private val scope: CoroutineScope,
@@ -34,7 +35,7 @@ class RegistrationDocuments @Inject constructor(
     fun send(file: Uri) {
         scope.launch {
             val user = withTimeoutOrNull(LOGIN_WAIT) { auth.state.mapNotNull { it.user }.first() } ?: return@launch
-            profiles.sendRegistrationDocument(user.userId, file)
+            documents.submit(user.userId, DocKind.CompanyRegistration, file)
                 .onSuccess { changes.announce(Topic.Documents) }
                 .onFailure { notices.messages.show(it.message) }
         }

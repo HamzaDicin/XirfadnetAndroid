@@ -3,15 +3,22 @@ package com.xirfadnet.app.data.storage
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.result.runCatchingApp
+import com.xirfadnet.app.core.result.toError
+import com.xirfadnet.app.data.supabase.ApplicationScope
 import com.xirfadnet.app.data.supabase.toAppError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.storage.storage
 import io.ktor.http.ContentType
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.net.URLDecoder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +33,12 @@ enum class Bucket(val id: String, val maxBytes: Long, val maxDim: Int) {
 }
 
 private const val MB = 1024.0 * 1024.0
+
+/** The most the server takes for a document. Pictures are made smaller than that. */
+private const val MAX_FILE = 5 * 1024 * 1024
+
+/** A larger picture may not fit into the memory of a phone. */
+private const val MAX_PICTURE = 50 * 1024 * 1024
 private const val CACHE_SECONDS = 31_536_000
 private const val RANDOM_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789"
 private const val RANDOM_LENGTH = 6
@@ -55,21 +68,24 @@ object StoragePaths {
             }
 }
 
+/** A file that would not be taken; the user need not wait until it is sent to know. */
+private class Refused(val kind: ErrorKind) : Exception()
+
 /** Uploads picked files; images are compressed to WebP first, other files (PDF) are sent as they are. */
 @Singleton
 class UploadRepository @Inject constructor(
     private val supabase: SupabaseClient,
     @param:ApplicationContext private val context: Context,
+    @param:ApplicationScope private val scope: CoroutineScope,
 ) {
     /** Uploads [uri] and returns its storage path. */
-    suspend fun upload(bucket: Bucket, userId: String, uri: Uri): AppResult<String> = runCatchingApp({ it.toAppError() }) {
-        val resolver = context.contentResolver
-        val mime = resolver.getType(uri).orEmpty()
-        val raw = withContext(Dispatchers.IO) { requireNotNull(resolver.openInputStream(uri)) { "unreadable" }.use { it.readBytes() } }
+    suspend fun upload(bucket: Bucket, userId: String, uri: Uri): AppResult<String> = runCatchingApp(::mapError) {
+        val mime = context.contentResolver.getType(uri).orEmpty()
         val isImage = mime.startsWith("image/")
-        val body = if (isImage) withContext(Dispatchers.Default) { ImageCompressor.compress(raw, bucket.maxDim, bucket.maxBytes) } else raw
-        val ext = if (isImage) "webp" else StoragePaths.extension(displayName(uri), mime)
-        val path = StoragePaths.newPath(userId, ext)
+        val file = withContext(Dispatchers.IO) { read(uri, if (isImage) MAX_PICTURE else MAX_FILE) }
+        val body = if (isImage) withContext(Dispatchers.Default) { ImageCompressor.compress(file, bucket.maxDim, bucket.maxBytes) } else file
+        val path = StoragePaths.newPath(userId, if (isImage) "webp" else StoragePaths.extension(displayName(uri), mime))
+        if (body == null) throw Refused(ErrorKind.FileType)
         supabase.storage.from(bucket.id).upload(path, body) {
             upsert = false
             contentType = if (isImage) ContentType("image", "webp") else ContentType.parse(mime.ifEmpty { "application/octet-stream" })
@@ -78,11 +94,28 @@ class UploadRepository @Inject constructor(
         path
     }
 
+    /** The file, as long as it has no more than [limit] bytes: a larger one might not even fit into the memory. */
+    private fun read(uri: Uri, limit: Int): ByteArray {
+        val file = ByteArrayOutputStream()
+        requireNotNull(context.contentResolver.openInputStream(uri)) { "unreadable" }.use { input ->
+            val part = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val size = input.read(part)
+                if (size < 0) break
+                file.write(part, 0, size)
+                if (file.size() > limit) throw Refused(ErrorKind.FileTooLarge)
+            }
+        }
+        return file.toByteArray()
+    }
+
+    private fun mapError(e: Throwable): AppError = if (e is Refused) e.kind.toError() else e.toAppError()
+
     fun publicUrl(bucket: Bucket, path: String): String = supabase.storage.from(bucket.id).publicUrl(path)
 
-    /** Best effort: a file left behind is harmless, a failed delete must not fail the user's action. */
-    suspend fun removeQuietly(bucket: Bucket, path: String) {
-        runCatchingApp({ it.toAppError() }) { supabase.storage.from(bucket.id).delete(path) }
+    /** Deletes a file that is not used any more. Nobody waits for it, and one that is left behind does no harm. */
+    fun removeLater(bucket: Bucket, path: String) {
+        scope.launch { runCatchingApp(::mapError) { supabase.storage.from(bucket.id).delete(path) } }
     }
 
     fun displayName(uri: Uri): String? = runCatching {

@@ -65,6 +65,9 @@ interface AuthRepository {
 
     /** Loads the profile and the admin rights again; what cannot be loaded stays as it was. */
     suspend fun refreshProfile()
+
+    /** The server has confirmed a [change] of the profile: it shows everywhere at once, without asking for it again. */
+    suspend fun profileChanged(change: (Profile) -> Profile)
     suspend fun saveLanguage(language: AppLanguage)
 
     /** Signs out at once, also without a network. */

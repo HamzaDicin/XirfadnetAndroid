@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.TabularFigures
+import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
 
 /** Space between the edge of the screen and the text, as the website's container. */
@@ -191,23 +194,25 @@ fun StatPanel(stats: List<Stat>, modifier: Modifier = Modifier, compact: Boolean
 private fun StatCell(stat: Stat, compact: Boolean, modifier: Modifier) {
     val c = siteColors
     val click = stat.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(if (compact) 16.dp else 20.dp)) {
+    // A line of text is never less high than its letters need: that is taken from the space around the figure
+    val padding = if (compact) PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 13.dp) else PaddingValues(20.dp)
+    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(padding)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             stat.icon?.let { Icon(it, contentDescription = null, tint = c.mutedText, modifier = Modifier.height(16.dp)) }
             Text(stat.label, style = MaterialTheme.typography.bodyMedium, color = c.mutedText)
         }
         if (stat.value == null) {
-            SkeletonBox(Modifier.padding(top = 10.dp).fillMaxWidth(SKELETON_FIGURE).height(28.dp))
+            SkeletonBox(Modifier.padding(top = 6.dp).fillMaxWidth(SKELETON_FIGURE).height(if (compact) 31.dp else 36.dp))
         } else {
             Text(
                 stat.value,
                 style = MaterialTheme.typography.headlineLarge.merge(TabularFigures)
                     .copy(fontWeight = FontWeight.SemiBold)
                     .let { if (compact) it.copy(fontSize = COMPACT_FIGURE, lineHeight = COMPACT_FIGURE) else it },
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.padding(top = if (compact) 3.dp else 6.dp),
             )
         }
-        stat.sub?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = c.mutedText, modifier = Modifier.padding(top = 4.dp)) }
+        stat.sub?.let { Text(it, style = MaterialTheme.typography.note, color = c.mutedText, modifier = Modifier.padding(top = 4.dp)) }
     }
 }
 
@@ -275,22 +280,26 @@ fun XnCard(
 fun TitledCard(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
+    subtitle: CharSequence? = null,
     note: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color = siteColors.primary,
     action: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) = XnCard(modifier) {
-    SectionHeader(title, Modifier.padding(bottom = 20.dp), subtitle, note, action)
+    SectionHeader(title, Modifier.padding(bottom = 20.dp), subtitle, note, icon, iconTint, action)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
 }
 
-/** Card title with a quiet [note] after it, a [subtitle] under it and an [action] at its end. */
+/** Card title with an [icon] before and a quiet [note] after it, a [subtitle] (with links or without) under it and an [action] at its end. */
 @Composable
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    subtitle: String? = null,
+    subtitle: CharSequence? = null,
     note: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color = siteColors.primary,
     action: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -298,14 +307,22 @@ fun SectionHeader(
             val quiet = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(
                 color = siteColors.mutedText, letterSpacing = MaterialTheme.typography.titleMedium.letterSpacing,
             )
-            Text(
-                buildAnnotatedString {
-                    append(title)
-                    if (note != null) withStyle(quiet) { append(" $note") }
-                },
-                style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() },
-            )
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = Modifier.padding(top = 4.dp)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                icon?.let { Icon(it, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp)) }
+                Text(
+                    buildAnnotatedString {
+                        append(title)
+                        if (note != null) withStyle(quiet) { append(" $note") }
+                    },
+                    style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() },
+                )
+            }
+            subtitle?.let {
+                Text(
+                    it as? AnnotatedString ?: AnnotatedString(it.toString()), Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
+                )
+            }
         }
         action?.invoke()
     }

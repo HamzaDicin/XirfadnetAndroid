@@ -17,7 +17,7 @@ import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.MyApplication
 import com.xirfadnet.app.data.model.WorkerProfile
 import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.profile.WorkerProfileData
+import com.xirfadnet.app.data.model.WorkerProfileData
 import com.xirfadnet.app.data.work.ApplicationsRepository
 import com.xirfadnet.app.data.work.DashboardRepository
 import com.xirfadnet.app.ui.PageTools

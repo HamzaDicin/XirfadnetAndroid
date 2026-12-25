@@ -40,6 +40,7 @@ import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.model.WorkerSummary
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.ui.theme.TabularFigures
+import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
 
 /** The app language of the current configuration (follows per-app locale changes). */
@@ -58,7 +59,7 @@ fun MetaItem(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 /** When something happened, in small grey letters. */
 @Composable
 fun TimeText(text: String, modifier: Modifier = Modifier) =
-    Text(text, modifier, siteColors.mutedText, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal))
+    Text(text, modifier, siteColors.mutedText, style = MaterialTheme.typography.note)
 
 /** Joins the parts that are there with the website's middle dot. */
 fun dotted(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")

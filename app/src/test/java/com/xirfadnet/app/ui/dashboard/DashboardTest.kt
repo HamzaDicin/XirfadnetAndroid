@@ -13,7 +13,7 @@ import com.xirfadnet.app.data.model.MyApplication
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.model.WorkerProfile
 import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.profile.WorkerProfileData
+import com.xirfadnet.app.data.model.WorkerProfileData
 import com.xirfadnet.app.data.supabase.SupabaseModule
 import com.xirfadnet.app.data.work.ApplicationsRepository
 import com.xirfadnet.app.data.work.DashboardRepository
@@ -68,7 +68,7 @@ class DashboardTest {
         auth.user("w1")
         val client = client(answer)
         val page = WorkerDashboardViewModel(
-            pageTools(auth, cache), ProfileRepository(client, mockk(), SupabaseModule.json()), ApplicationsRepository(client),
+            pageTools(auth, cache), ProfileRepository(client, mockk()), ApplicationsRepository(client),
             DashboardRepository(client, Seen()),
             mockk { every { unread } returns MutableStateFlow(UnreadCounts()) },
         )
@@ -142,7 +142,7 @@ class DashboardTest {
             json("""[{"id":"j1","employer_id":"e1","title":"Wall"}]""")
         }
         val page = EmployerDashboardViewModel(
-            pageTools(auth, cache), ProfileRepository(client, mockk(), SupabaseModule.json()), EmployerJobsRepository(client, Seen()),
+            pageTools(auth, cache), ProfileRepository(client, mockk()), EmployerJobsRepository(client, Seen()),
             mockk { every { unread } returns MutableStateFlow(UnreadCounts()) },
         )
         look(page.employer, page.jobs, page.favourites)

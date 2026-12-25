@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -35,6 +36,9 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
     private val lock = Mutex()
+
+    /** Counts the changes made on this phone: an answer that was asked for before one is out of date. */
+    private val changes = AtomicInteger()
     private var loading: Job? = null
 
     /** Brings [state] in line with the session. Also called directly after signing in or out, to have the result at once. */
@@ -81,10 +85,11 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
      * false when something could not be loaded. Admin rights come only from the database's is_admin().
      */
     suspend fun load(userId: String): Boolean = coroutineScope {
+        val before = changes.get()
         val profile = async {
             runCatchingApp(Throwable::toAppError) {
                 supabase.from("profiles").select { filter { eq("id", userId) } }.decodeSingleOrNull<Profile>()
-            }.getOrNull()?.also { keep(it) }
+            }.getOrNull()?.also { if (changes.get() == before) keep(it) }
         }
         val admin = async {
             runCatchingApp(Throwable::toAppError) { supabase.postgrest.rpc("is_admin").decodeAs<Boolean>() }
@@ -93,9 +98,15 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
         listOf(profile.await(), admin.await()).none { it == null }
     }
 
-    suspend fun keep(profile: Profile) {
+    /** The server has confirmed a [change] of the profile. */
+    suspend fun changed(change: (Profile) -> Profile) {
+        changes.incrementAndGet()
+        state.value.user?.profile?.let { keep(change(it)) }
+    }
+
+    private suspend fun keep(profile: Profile) {
         updateUser(profile.id) { it.copy(profile = profile) }
-        if ((state.value as? AuthState.SignedIn)?.userId == profile.id) saved.of(profile.id).profile.write(profile)
+        if (state.value.user?.userId == profile.id) saved.of(profile.id).profile.write(profile)
     }
 
     private fun updateUser(userId: String, change: (AuthState.SignedIn) -> AuthState.SignedIn) =

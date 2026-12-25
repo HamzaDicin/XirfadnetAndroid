@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
 
 internal val FieldHeight = 48.dp
@@ -116,7 +117,7 @@ fun FieldNote(error: String?, hint: String?, modifier: Modifier = Modifier) {
         hint != null -> Text(
             hint,
             color = siteColors.mutedText,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+            style = MaterialTheme.typography.note,
             modifier = modifier,
         )
     }

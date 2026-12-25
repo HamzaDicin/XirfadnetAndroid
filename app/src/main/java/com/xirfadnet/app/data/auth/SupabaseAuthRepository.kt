@@ -9,6 +9,7 @@ import com.xirfadnet.app.core.result.getOrNull
 import com.xirfadnet.app.core.result.runCatchingApp
 import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.model.EmployerType
+import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.supabase.ApplicationScope
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import com.xirfadnet.app.data.supabase.toAppError
@@ -155,6 +156,8 @@ class SupabaseAuthRepository @Inject constructor(
         account.load((state.value as? AuthState.SignedIn ?: return).userId)
     }
 
+    override suspend fun profileChanged(change: (Profile) -> Profile) = account.changed(change)
+
     /** Same as the website: the language goes to profiles.preferred_language and to the auth metadata. */
     override suspend fun saveLanguage(language: AppLanguage) {
         val profile = (state.value as? AuthState.SignedIn)?.profile ?: return
@@ -163,7 +166,7 @@ class SupabaseAuthRepository @Inject constructor(
             supabase.from("profiles").update({ set("preferred_language", language.code) }) {
                 filter { eq("id", profile.id) }
             }
-            account.keep(profile.copy(preferredLanguage = language.code))
+            account.changed { it.copy(preferredLanguage = language.code) }
             supabase.auth.updateUser { data = buildJsonObject { put("lang", language.code) } }
         }
     }

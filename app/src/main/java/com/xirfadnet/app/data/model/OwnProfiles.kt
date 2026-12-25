@@ -19,6 +19,10 @@ data class WorkerProfile(
     @SerialName("review_count") val reviewCount: Int = 0,
 )
 
+/** A worker's own profile with the trades that come after the main one. */
+@Serializable
+data class WorkerProfileData(val profile: WorkerProfile, val secondaryTradeIds: List<Int>)
+
 /** public.employer_profiles as its owner reads it. */
 @Serializable
 data class EmployerProfile(
@@ -35,14 +39,17 @@ data class PersonalInput(val fullName: String, val phone: String, val whatsapp: 
 
 data class WorkerInput(
     val personal: PersonalInput,
-    val mainTradeId: Int,
+    val mainTradeId: Int?,
     val secondaryTradeIds: List<Int>,
     val yearsExperience: Int,
     val bio: String,
     val dailyRate: Long?,
     val availability: Availability,
     val certificates: List<Certificate>,
-)
+) {
+    /** The main trade is never one of the others. */
+    val otherTrades: List<Int> get() = secondaryTradeIds.filter { it != mainTradeId }.distinct()
+}
 
 data class EmployerInput(
     val personal: PersonalInput,
@@ -50,3 +57,18 @@ data class EmployerInput(
     val companyName: String?,
     val description: String,
 )
+
+/** The profile once what was edited is saved. */
+fun Profile.with(input: PersonalInput) =
+    copy(fullName = input.fullName, phone = input.phone, whatsapp = input.whatsapp, locationId = input.locationId)
+
+fun WorkerProfileData.with(input: WorkerInput) = WorkerProfileData(
+    profile.copy(
+        mainTradeId = input.mainTradeId, yearsExperience = input.yearsExperience, bio = input.bio, dailyRate = input.dailyRate,
+        availability = input.availability, certificates = input.certificates,
+    ),
+    input.otherTrades,
+)
+
+fun EmployerProfile.with(input: EmployerInput) =
+    copy(employerType = input.employerType, companyName = input.companyName, description = input.description)

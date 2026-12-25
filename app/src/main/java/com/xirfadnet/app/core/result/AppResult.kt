@@ -32,7 +32,7 @@ fun <T> AppResult<T>.getOrNull(): T? = (this as? AppResult.Success)?.value
 /** For one row: none means that it does not exist, or that this user may not see it. */
 fun <T : Any> AppResult<T?>.orNotFound(): AppResult<T> = when (this) {
     is AppResult.Success -> value?.let { AppResult.Success(it) }
-        ?: AppResult.Failure(AppError(ErrorKind.NotFound, UiText.Res(ErrorMapper.messageRes(ErrorKind.NotFound))))
+        ?: AppResult.Failure(ErrorKind.NotFound.toError())
     is AppResult.Failure -> this
 }
 
