@@ -6,6 +6,10 @@ migrations applied (`init_schema` … `phone_accounts`), the 19 public tables li
 `phone-account` Edge Function deployed (v1, `verify_jwt = false`). **No backend change is needed for any item in
 this document** except the ones marked 🔒 in §7, which wait for your written approval.
 
+**Redesign (2026-12-25).** The look, the texts and the order of the pages now follow the website's "Redesign v3" (`23b5299`).
+Between `97eb10f` and that commit the website's database, functions and rules did not change, and the redesign of the app
+needed no backend change either. Notes in *italics* about a phase describe the state at the end of that phase.
+
 Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's "what to test" list is the on-device check) · **P1…P7** = phase that delivers it · 🔒 = needs your approval.
 
 ---
@@ -29,10 +33,10 @@ Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's 
 | `/terms`, `/privacy` | `public/Legal.tsx` | `LegalScreen(kind)` | all | P2 |
 | `*` | `public/NotFound.tsx` | `NotFoundScreen` (bad deep link) | all | P7 |
 | `/login` | `auth/Login.tsx` | `LoginScreen(next?)` | signed out | P1 |
-| `/signup` | `auth/Signup.tsx` | `SignupScreen(role?)` + `CheckEmailScreen` | signed out | P1 |
-| `/forgot-password` | `auth/ForgotPassword.tsx` | `ForgotPasswordScreen` | signed out | P1 |
-| `/reset-password` | `auth/ResetPassword.tsx` | `ResetPasswordScreen` (App Link) | recovery session | P1 / P7 |
-| `/dashboard` | `dashboard/Dashboard.tsx` | `WorkerDashboardScreen` / `EmployerDashboardScreen` | worker / employer | P3 |
+| `/signup` | `auth/Signup.tsx` | `SignupPage` (`Signup(role?)`), with the "check your e-mail" view | signed out | P1 |
+| `/forgot-password` | `auth/ForgotPassword.tsx` | `ForgotPasswordPage` | signed out | P1 |
+| `/reset-password` | `auth/ResetPassword.tsx` | `ResetPasswordPage` (App Link) | recovery session | P1 / P7 |
+| `/dashboard` | `dashboard/Dashboard.tsx` | `DashboardScreen` (`WorkerDashboard` / `EmployerDashboard`) | worker / employer | P3 |
 | `/dashboard/profile` | `dashboard/ProfileEdit.tsx` | `ProfileEditScreen` | worker, employer | P2 |
 | `/dashboard/verification` | `dashboard/Verification.tsx` | `VerificationScreen` | worker, employer | P3 |
 | `/dashboard/applications` | `dashboard/MyApplications.tsx` | `MyApplicationsScreen` | worker | P3 |
@@ -45,7 +49,7 @@ Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's 
 | `/account` | `dashboard/Account.tsx` | `AccountScreen` | signed in | P1 (basic) / P7 |
 | `/admin` | `admin/Overview.tsx` | `AdminOverviewScreen` | admin | P6 |
 | `/admin/users` | `admin/Users.tsx` | `AdminUsersScreen` + edit / create-worker sheets | admin | P6 |
-| `/admin/verification` | `admin/VerificationQueue.tsx` | `AdminVerificationScreen` + `DocumentPreviewScreen` | admin | P6 |
+| `/admin/verification` | `admin/VerificationQueue.tsx` | `AdminVerificationScreen` + `DocumentPreview` | admin | P6 |
 | `/admin/jobs` | `admin/AdminJobs.tsx` | `AdminJobsScreen` + edit sheet | admin | P6 |
 | `/admin/tenders` | `admin/AdminTenders.tsx` | `AdminTendersScreen` | admin | P6 |
 | `/admin/reports` | `admin/Reports.tsx` | `AdminReportsScreen` | admin | P6 |
@@ -54,19 +58,21 @@ Legend: `[ ]` to do · `[x]` built and covered by unit / UI tests (each phase's 
 | `/admin/inbox` | `admin/Inbox.tsx` | `AdminInboxScreen` | admin | P6 |
 | `/admin/settings` | `admin/SiteSettingsPage.tsx` | `AdminSettingsScreen` | admin | P6 |
 
-Shared web components → Android: `Header` / `MobileNav` → bottom bar + top app bar; `NotificationBell` → bell with badge in
-the top bar; `AnnouncementBanner` → dismissible banner (hidden for the session, as on web); `ReportDialog` → `ReportSheet`;
-`Footer` → links in the About / Account screens; `States.tsx` → `Skeleton`, `EmptyState`, `ErrorState(onRetry)`;
-`Pagination` → Paging 3 (infinite scroll); `Money` → `formatDjf()`; `TradeIcon` → icon map (§5.6).
+Shared web components → Android: `Header` → `SiteHeader` (logo, language, light / dark, bell, account menu); `MobileNav` →
+`BottomBar`; the menu of `AdminApp` → `AdminHeader` + `AdminMenu`; `NotificationBell` → bell with badge in the header, opens the
+list as a page; `AnnouncementBanner` → dismissible banner (hidden for the session, as on web); `ReportDialog` → `ReportSheet`;
+`Footer` → at the end of the home page, and links on the account page; `States.tsx` → `RowSkeletons` / `CardSkeletons`,
+`EmptyState`, `ErrorState(onRetry)`; `Pagination` → more rows as you scroll (`PagedRows`); `Money` → `formatDjf()`;
+`TradeIcon` → `tradeIcon()` (§5.6); dialogs and sheets → `XnSheet`, `ConfirmDialog`.
 
-### Bottom navigation (copied from `MobileNav.tsx`)
+### Bottom navigation (as `MobileNav.tsx`)
 
 | Signed out | Worker / employer | Admin |
 |---|---|---|
 | Home · Jobs · Workers · Tenders · Log in | Home · Jobs · Workers · Tenders · Messages (dot when unread) · Dashboard | Home · Jobs · Workers · Tenders · Admin |
 
-Six items is too many for a 360 dp bar (M3 allows 3–5). Proposal: for workers/employers, **Home · Jobs · Workers ·
-Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the top bar. See question Q3.
+Until the redesign workers and employers had five entries without Tenders (question Q3); since then the bar is the website's.
+It is not shown in a conversation or in the admin area.
 
 ---
 
@@ -102,7 +108,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 - [x] **Worker profile**: full name, phone (required), WhatsApp, location, main trade (required), secondary trades (chips, main excluded; saved by delete-all + insert in `worker_trades`), years 0–60, daily rate 0–1 000 000, availability, bio ≤ 1000, certificates (≤ 20; title 2–120, issuer ≤ 120, year 1950–2100) stored as JSON.
 - [x] **Portfolio**: up to 12 photos, multi-pick, WebP ≤ 0.6 MB / 1600 px, URLs in `worker_profiles.portfolio_photos`, delete removes the file.
 - [x] **Employer profile**: employer type, company name (required for companies, ≤ 160), contact / full name, phone, WhatsApp, location, description ≤ 1000, note + link to Verification for companies. *P2: the Verification link opens the dashboard until the Verification screen arrives in P3.*
-- [x] "View public profile" for workers. Save button enabled only when something changed.
+- [x] "View public profile" for workers. The save bar lies under the page; only the fields that were changed are sent.
 
 ### 2.4 Worker — P3
 
@@ -136,6 +142,7 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 - [x] Start a chat from worker detail, job detail (after applying), My applications, Applicants → `get_or_create_conversation(p_other, p_job)`. `invalid_participants` / `account_suspended` mapped.
 - [x] Realtime (one channel per user, as `useRealtimeSync`): `messages` INSERT, `conversations` *, `notifications` * filtered by `user_id`. Unread total badge from `unread_message_count`.
 - [x] Loads last 500 messages (web) → app pages older messages on scroll.
+- [x] A message that cannot be sent stays in the conversation ("Not sent", send again / delete) and is sent by itself when the network is back.
 
 ### 2.8 Notifications — P4
 
@@ -165,10 +172,10 @@ Messages · Dashboard**, with Tenders reachable from Home, the Dashboard and the
 
 - [x] Entry points (Admin tab, menu) hidden unless `is_admin()` RPC returns true; every admin screen re-checks it. The app never writes `role='admin'`.
 - [x] Badges in admin navigation: pending verifications, pending jobs, pending tenders (`pending_tender_count`), open reports, unread contact messages.
-- [x] **Overview** (`admin_stats(p_days=182)`): 5 cards (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts with Vico: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Charts stay left-to-right in Arabic, as on web.
-- [x] **Users** (`admin_list_users`, page 20, search debounced 350 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
+- [x] **Overview** (`admin_stats(p_days=182)`): 5 figures (workers, employers, jobs + open, applications, sign-ups 7 d + 30 d); charts: sign-ups per week (workers / employers, area), activity per week (jobs / applications, bars), workers vs jobs by trade (top 10, horizontal), users vs jobs by location (top 10). Drawn with Compose; a tap shows the numbers; mirrored in Arabic.
+- [x] **Users** (`admin_list_users`, 20 at a time, search debounced 400 ms, role filter): login shown as phone for phone accounts; Verified, suspended; open public profile (workers); **edit** name, phone, WhatsApp, location, role worker ↔ employer (owner row locked), Verified switch (writes `worker_profiles` / `employer_profiles.is_verified`), Suspended; **set password** (`admin_set_password`, ≥ 8); suspend / unsuspend; delete (`admin_delete_user`, confirm; `cannot_delete_self`); **create phone worker** (`admin_create`); **CSV export** (all matching users, translated headers, BOM).
 - [x] **Verification queue**: tabs pending (oldest first) / approved / rejected; user, role, kind, date, note, reason; preview through a 120 s signed URL (image in-app; PDF with `PdfRenderer`, plus "open in another app"); approve; reject with reason ≥ 3 chars (≤ 300).
-- [x] **Jobs**: search title, status filter, approval filter, page 20; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
+- [x] **Jobs**: search title, status filter, approval filter, 20 at a time; approve / un-approve, close, view, edit (title, trade, location, pay, workers, status, description), delete; CSV export.
 - [x] **Tenders**: tabs pending / approved / all; contact details, anonymous badge, quote count; approve / un-approve, close, view, delete; CSV export.
 - [x] **Reports**: tabs open / resolved / dismissed; reason, reporter, target (user / job / tender, "deleted" if gone), details, admin note; actions suspend user, hide job/tender (= `status closed` + `is_approved false`), resolve, dismiss (saves the note), reopen.
 - [x] **Reviews**: tabs all / low (≤ 2★) / hidden; hide / show, delete (confirm). Ratings recalculate in the database trigger.
@@ -221,7 +228,7 @@ uses the same two column lists as `lib/supabase.ts`.
 ## 5. Cross-cutting
 
 ### 5.1 i18n pipeline — P1
-- [x] Gradle task `generateI18n` (buildSrc) reads `fr.json`, `en.json`, `ar.json` (copied into `i18n/web/` from web `97eb10f` by `scripts/sync-web-i18n.sh`) and writes `values/`, `values-en/`, `values-ar/` `strings.xml`.
+- [x] Gradle task `generateI18n` (buildSrc) reads `fr.json`, `en.json`, `ar.json` (copied into `i18n/web/` by `scripts/sync-web-i18n.sh`, the web commit is in `i18n/web/SOURCE.txt`) and writes `values/`, `values-en/`, `values-ar/` `strings.xml`.
 - [x] Key `home.hero.title` → `home_hero_title`. `{{name}}` → `%1$s` (arguments in alphabetical order of their names, checked across languages; a generated `Txt` object gives typed functions such as `Txt.notif_applicationNew(job, worker)` so the order can't be mixed up). i18next plurals `_zero/_one/_two/_few/_many/_other` → `<plurals>` (French uses `one/many/other`, Arabic all six).
 - [x] App-only strings (follow-system theme, offline / retry, share, "open in another app", CSV shared, …) live in `i18n/app/{fr,en,ar}.json` and go through the same generator.
 - [x] Build fails if a key is missing in one language, if placeholders differ, or if a Kotlin `R.string` reference has no key (compile error). Lint `HardcodedText` set to error.
@@ -234,8 +241,10 @@ uses the same two column lists as `lib/supabase.ts`.
 - [x] Money: `common.djf` template ("{{amount}} FDJ" in French) with locale number format (fr, en-GB, ar-DJ) + `common.perDay`. Dates: medium style; relative "time ago" like `timeAgo`.
 
 ### 5.4 Offline / performance
-- [x] Room cache: trades, locations, site settings, my jobs, my applications, conversations (read when offline, refreshed on start / pull). *Trades, locations and site settings since P2. My jobs, my applications and the conversation list are saved as JSON in `cached_json` (`UserCache`) each time they load; on a network error the last copy is shown under the offline banner. Server refusals are never replaced by the copy. Copies are per user and removed when nobody is signed in; the database is excluded from backups.*
-- [x] Paging 3 on every list (page size 12 public, 20 admin), skeletons, pull-to-refresh, offline banner + retry, Coil 3 disk cache with thumbnails. *Public lists: Paging 3 (12 per page). Admin lists: numbered pages of 20 (§6). Notifications and chat history page as in §6. The user's own lists (my jobs, applications, applicants, favourites, verification, my tenders, conversations) load in full, as on the website. Every list has skeletons, retry and pull-to-refresh (Home and My tenders added now). Coil 3 loads images at the size they are shown, with its memory and disk cache.*
+- [x] **Copies on the phone** (Room, one JSON document per list): trades, locations, site settings; the home page and the beginning of the public lists; for the signed-in user the own profile, documents, jobs, applicants, applications, saved workers, conversations with their last messages, notifications, tenders and quotes; for admins the figures and the beginning of the admin lists. Pages open with them at once and refresh behind them. Copies of a user are removed at sign-out, never shown to somebody else, and never replace a refusal of the server; the database is excluded from backups. Public copies hold no phone numbers.
+- [x] **Loading** (`core/load`): data is asked for again when it is older than 30 s, was changed in the app or could not be loaded before; the lists of the last filters stay in memory; a job, worker or tender opens with the row of its list. Requests of a page run side by side, and each part has its own placeholder, error and retry.
+- [x] **Actions** show at once and are taken back when refused, are sent once however often they are tapped, and are finished and reported also when the page is left.
+- [x] Placeholders, pull-to-refresh, offline banner and retry on every list. Coil 3 loads images at the size they are shown, four at a time, and keeps them on the phone.
 
 ### 5.5 Deep links and sharing — P7
 - [x] App Links (`autoVerify`) for `https://xirfadnet.com` (host from `SITE_URL`): `/jobs/{id}`, `/workers/{id}`, `/tenders/{id}`, `/tenders/new`, `/tenders/manage/{token}`, `/reset-password`. Share buttons (job, worker, tender) build these URLs. Bad ids and unknown paths → `NotFoundScreen`. One parser (`DeepLinks`) maps every web route of §1, so `next` can point at any of them; pages that need an account go through Login first.
@@ -244,14 +253,13 @@ uses the same two column lists as `lib/supabase.ts`.
 - [x] **Account** footer links (About, Contact, Terms, Privacy) as the website's footer.
 
 ### 5.6 Trade icons
-Lucide names stored in `trades.icon` → Material Symbols equivalents: brick-wall→`Foundation`, hammer→`Hardware`, zap→`ElectricBolt`,
-droplets→`WaterDrop`, paint-roller→`FormatPaint`, flame→`LocalFireDepartment`, grid-3x3→`GridOn`, construction→`Construction`,
-tractor→`Agriculture`, hard-hat→`Engineering`, clipboard-check→`AssignmentTurnedIn`, paintbrush→`Brush`, fan→`Air`,
-wrench→`Build`; unknown → hammer (as web). (`Wall` and `ModeFan` are not in the Material icon set, hence `Foundation` and `Air`.) The admin icon picker offers exactly these 14 keys.
+The Lucide names stored in `trades.icon` are drawn with the same Lucide icons as on the website (`TRADE_ICONS` in `Badges.kt`, paths in
+`ui/theme/Lucide.kt`); an unknown name shows the hammer (as web). The admin icon picker offers exactly the website's 14 keys.
 
 ### 5.7 Brand
-Navy `#0a2d6e`, orange `#fd8502`; logos copied unchanged from `src/assets/logo.webp`, `logo-mark.webp`, `public/icon-512.png`;
-adaptive icon + SplashScreen API from `icon-512.png` / `logo-mark.webp`. Fonts: system Latin, IBM Plex Sans Arabic for Arabic.
+Navy `#0a2d6e`, orange `#fd8502`; orange only for the main action of a page. Colours of light and dark from the website's `src/index.css`.
+Logos copied unchanged from the website; adaptive icon + SplashScreen API from `icon-512.png`. Fonts: Libre Franklin for Latin letters and
+IBM Plex Sans Arabic for Arabic, merged into `XirfadNet Sans`. Photos: the website's (sources in the README).
 
 ---
 
@@ -259,14 +267,18 @@ adaptive icon + SplashScreen API from `icon-512.png` / `logo-mark.webp`. Fonts: 
 
 1. **Somali** is not shipped. `*_so` columns are left as they are. In the admin trades/locations editor the web requires a Somali name; the app has no Somali field: on **add** it copies the French name into `name_so` (column is `NOT NULL`), on **edit** it leaves `name_so` unchanged. Announcement `announcement_so` is never touched.
 2. **Theme**: web has light/dark only; the app adds "follow system" (default).
-3. **Lists** use infinite scroll instead of numbered pages (same order and page size).
+3. **Lists** load more as you scroll instead of numbered pages (same order; 12 rows at a time, 20 in the admin area).
 4. **Notifications** list is paged; web shows the last 100.
 5. **Chat history** pages older messages; web loads the last 500.
-6. **Bottom bar** has five items (see Q3); web phone bar has six for signed-in users.
+6. **Bottom bar**: the same as on the web since the redesign, but not shown in a conversation.
 7. **Tender manage link** is `https://xirfadnet.com/tenders/manage/<token>` (web uses its `VITE_SITE_URL`, currently `https://thegreathamza.github.io/XirfadNet`). See Q1.
 8. **PDF preview** (admin) uses Android `PdfRenderer` instead of an iframe.
 9. **CSV export** goes to the share sheet instead of a browser download.
 10. **No in-app account deletion** on the web. See Q4 (Google Play requires one).
+11. **Unsent messages** wait on the phone and are sent by themselves; on the web the text stays in the field.
+12. **Deleting** a profile photo, a verification document or a contact message asks first.
+13. **Saved tender links** are listed on the tenders page for people without an account.
+14. **Charts** of the admin overview run from right to left in Arabic; on the web they stay left-to-right.
 
 ## 7. Backend items that need your approval 🔒 (nothing applied)
 
@@ -280,7 +292,7 @@ adaptive icon + SplashScreen API from `icon-512.png` / `logo-mark.webp`. Fonts: 
 
 - **Q1 – Domain:** the site is live at `https://xirfadnet.com`; the app uses it for links (`SITE_URL`, can be changed in `local.properties`).
 - **Q2 – Repository:** use `ThegreatHamza/XirfadnetAndroid`.
-- **Q3 – Bottom bar:** approved (Home · Jobs · Workers · Messages · Dashboard for signed-in users).
+- **Q3 – Bottom bar:** approved (Home · Jobs · Workers · Messages · Dashboard for signed-in users). Replaced by the website's six entries with the redesign of 2026-12-25.
 - **Q4 – Account deletion:** option (a), a "Request account deletion" form that writes to `contact_messages` (P7, no backend change). B2 is dropped.
 
 ## 9. Build environment note
