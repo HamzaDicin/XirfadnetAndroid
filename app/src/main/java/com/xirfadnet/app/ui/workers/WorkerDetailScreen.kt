@@ -309,7 +309,7 @@ private fun Certificates(certificates: List<Certificate>) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(c.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.padding(end = 24.dp))
+                UserText(c.title, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), Modifier.padding(end = 24.dp))
                 Text(dotted(c.issuer, c.year?.toString()), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
             }
         }

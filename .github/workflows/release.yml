@@ -36,7 +36,8 @@ jobs:
           echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
       - name: Tests and signed release build
-        run: ./gradlew testReleaseUnitTest assembleRelease bundleRelease --stacktrace
+        # The Android plugin has unit tests for the debug build type only
+        run: ./gradlew testDebugUnitTest assembleRelease bundleRelease --stacktrace
       - name: Rename outputs
         run: |
           mkdir -p dist
