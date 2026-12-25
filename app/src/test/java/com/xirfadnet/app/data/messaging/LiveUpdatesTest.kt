@@ -2,11 +2,14 @@ package com.xirfadnet.app.data.messaging
 
 import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
+import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.FakeServer
 import com.xirfadnet.app.testing.accessToken
+import com.xirfadnet.app.testing.loaders
+import com.xirfadnet.app.testing.look
 import com.xirfadnet.app.testing.session
 import com.xirfadnet.app.testing.sessionJson
 import com.xirfadnet.app.testing.table
@@ -180,6 +183,19 @@ class LiveUpdatesTest {
         assertEquals("other pages ask for what they are missing", returns + 1, changes.returns.value)
         assertEquals(before + 1, changes.version(setOf(Topic.Messages)))
         assertEquals(2, server.requests.size - requests)
+    }
+
+    @Test fun `once the connection is there, an open page loads once`() = runTest(timeout = 5.seconds) {
+        val live = live { name -> count(name) }
+        live.start()
+        var loads = 0
+        val page = loaders(changes = changes).one(backgroundScope, Topic.Messages) { AppResult.Success(++loads) }
+        look(page.state)
+        assertEquals(1, loads)
+        advanceTimeBy(40.seconds)
+        live.connected()
+        advanceTimeBy(5.seconds)
+        assertEquals(2, loads)
     }
 
     @Test fun `the number on the bell follows what the user reads at once`() = runTest(timeout = 5.seconds) {

@@ -132,8 +132,8 @@ class LiveUpdates @Inject constructor(
 
     /** The connection is there. What happened before is not told, and may have come after the pages were loaded. */
     fun connected() {
+        changes.announce(Topic.Messages, Topic.Inbox, Topic.Notifications) // first: pages then load once for both
         changes.connected()
-        news.trySend(setOf(Topic.Messages, Topic.Inbox, Topic.Notifications))
     }
 
     /** The user has read one notification, or [all] of them. */
