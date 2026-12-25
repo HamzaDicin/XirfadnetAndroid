@@ -45,13 +45,13 @@ class FormErrors {
     }
 
     @Composable
-    internal fun target(): Modifier {
+    internal fun Modifier.target(): Modifier {
         val target = remember { Target(BringIntoViewRequester()) }
         DisposableEffect(target) {
             targets += target
             onDispose { targets -= target }
         }
-        return Modifier.bringIntoViewRequester(target.requester).onGloballyPositioned { target.y = it.positionInRoot().y }
+        return bringIntoViewRequester(target.requester).onGloballyPositioned { target.y = it.positionInRoot().y }
     }
 }
 
@@ -70,5 +70,5 @@ fun WithFormErrors(errors: FormErrors, content: @Composable () -> Unit) {
 @Composable
 internal fun Modifier.errorTarget(invalid: Boolean): Modifier {
     val errors = LocalFormErrors.current
-    return if (invalid && errors != null) then(errors.target()) else this
+    return if (invalid && errors != null) with(errors) { target() } else this
 }

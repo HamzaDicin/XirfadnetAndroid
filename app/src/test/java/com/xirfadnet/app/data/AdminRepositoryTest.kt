@@ -1,8 +1,11 @@
 package com.xirfadnet.app.data
 
 import com.xirfadnet.app.core.result.AppResult
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.result.toError
 import com.xirfadnet.app.data.admin.AdminRepository
 import com.xirfadnet.app.data.admin.JobFilter
+import com.xirfadnet.app.data.admin.everything
 import com.xirfadnet.app.data.auth.PhoneAccountApi
 import com.xirfadnet.app.data.model.AdminJobEdit
 import com.xirfadnet.app.data.model.AdminReport
@@ -12,6 +15,7 @@ import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.NamedEdit
 import com.xirfadnet.app.data.model.NamedTable
+import com.xirfadnet.app.data.model.Page
 import com.xirfadnet.app.data.model.ReportStatus
 import com.xirfadnet.app.data.model.ReviewTab
 import com.xirfadnet.app.data.model.Role
@@ -186,5 +190,57 @@ class AdminRepositoryTest {
         repo("null").deleteUser("u9")
         assertTrue(requests.single().url.encodedPath.endsWith("/rpc/admin_delete_user"))
         assertTrue(requests.single().text().contains(""""p_user":"u9""""))
+    }
+
+    @Test fun `every row of the user list tells how many users there are`() = runTest {
+        val page = (repo("""[{"id":"u1","total_count":45},{"id":"u2","total_count":45}]""").users("", null, 0, 2) as AppResult.Success).value
+        assertEquals(listOf("u1", "u2"), page.rows.map { it.id })
+        assertEquals(45L, page.total)
+        assertEquals(2, Json.parseToJsonElement(requests.single().text()).jsonObject["p_limit"]!!.jsonPrimitive.int)
+    }
+
+    @Test fun `after the last user the number of users is still known`() = runTest {
+        assertEquals(40L, (repo("[]").users("", null, 40, 20) as AppResult.Success).value.total)
+        requests.clear()
+        assertEquals(0L, (repo("[]").users("nobody", null, 0, 20) as AppResult.Success).value.total)
+    }
+
+    @Test fun `lists are asked for in pieces`() = runTest {
+        repo().jobs(JobFilter(), 40, 60)
+        repo().tenders(TenderTab.All, 20, 20)
+        repo().documents(DocStatus.Approved, 20, 20)
+        repo().reports(ReportStatus.Open, 20, 20)
+        repo().reviews(ReviewTab.All, 20, 20)
+        repo().inbox(20, 20)
+        assertTrue(requests[0].query(), requests[0].query().contains("offset=40") && requests[0].query().contains("limit=60"))
+        requests.drop(1).forEach { assertTrue(it.url.toString(), it.query().contains("offset=20") && it.query().contains("limit=20")) }
+        requests.forEach { assertEquals(it.url.toString(), "count=exact", it.headers["Prefer"]) }
+    }
+
+    @Test fun `an export goes on until everything is there`() = runTest {
+        val asked = mutableListOf<Int>()
+        // The server gives no more than 1000 rows at once, however many are asked for; a row that moves meanwhile comes twice
+        val all = everything(id = { n: Int -> n }) { offset, _ ->
+            asked += offset
+            AppResult.Success(Page((offset until minOf(offset + 1000, 2300)).map { if (it == 1000) 999 else it }, 2300L))
+        }
+        assertEquals(listOf(0, 1000, 2000), asked)
+        assertEquals(2299, (all as AppResult.Success).value.size)
+    }
+
+    @Test fun `an export without one of its pieces is none`() = runTest {
+        val failure = AppResult.Failure(ErrorKind.Network.toError())
+        assertEquals(failure, everything(id = { n: Int -> n }) { offset, _ -> if (offset == 0) AppResult.Success(Page(listOf(1), 2L)) else failure })
+    }
+
+    @Test fun `an export ends when rows are deleted meanwhile`() = runTest {
+        val all = everything(id = { n: Int -> n }) { offset, _ -> AppResult.Success(Page(if (offset == 0) listOf(1, 2) else emptyList(), 5L)) }
+        assertEquals(listOf(1, 2), (all as AppResult.Success).value)
+    }
+
+    @Test fun `only the settings that were changed are sent`() {
+        val before = SiteSettings(contactEmail = "a@b.dj", address = "Djibouti", announcementFr = "Bonjour")
+        assertEquals(setOf("address"), AdminRepository.settingsPatch(before.copy(address = "Balbala"), before).keys)
+        assertEquals(emptySet<String>(), AdminRepository.settingsPatch(before.copy(address = "Djibouti "), before).keys)
     }
 }

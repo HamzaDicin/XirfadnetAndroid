@@ -49,7 +49,13 @@ class PagedLoader<F : Any, T : Any>(
     private val worker: CoroutineDispatcher,
     private val fetch: suspend (filter: F, offset: Int, limit: Int) -> AppResult<Page<T>>,
 ) {
-    private class Kept<T>(val pages: Pages<T>, val rows: Int, val answer: LoadTimes.Answer?)
+    private class Kept<T>(val pages: Pages<T>, val rows: Int, val answer: LoadTimes.Answer?) {
+        fun after(change: (List<T>) -> List<T>): Kept<T> {
+            val items = change(pages.items)
+            val added = items.size - pages.items.size
+            return Kept(pages.copy(items = items, total = pages.total?.plus(added)), rows + added, answer)
+        }
+    }
 
     private val _state = MutableStateFlow(Pages<T>())
     val state: StateFlow<Pages<T>> = _state.asStateFlow()
@@ -158,7 +164,10 @@ class PagedLoader<F : Any, T : Any>(
         _state.value = known.copy(items = onTheirWay.appliedTo(known.items))
     }
 
-    /** Shows a [change] of the user at once, while [send] tells the server; see [Loader.change]. */
+    /**
+     * Shows a [change] of the user at once, while [send] tells the server; see [Loader.change]. It is made in every list,
+     * whatever the filter: another one may be shown by the time the server answers.
+     */
     suspend fun <A> change(change: (List<T>) -> List<T>, send: suspend () -> AppResult<A>): AppResult<A> {
         onTheirWay += change
         show(known)
@@ -167,8 +176,31 @@ class PagedLoader<F : Any, T : Any>(
             return oneByOne.withLock { send() }.also { result = it }
         } finally {
             onTheirWay -= change
-            if (result is AppResult.Success) confirm(change) else show(known)
-            withContext(worker) { saved(filter)?.write(known.items.take(pageSize)) }
+            if (result is AppResult.Success) {
+                kept.entries.forEach { it.setValue(it.value.after(change)) }
+                confirm(change)
+                save()
+            } else {
+                show(known)
+            }
+        }
+    }
+
+    /** Shows a [change] that the server has confirmed already, in the list of every filter. */
+    suspend fun update(change: (filter: F, items: List<T>) -> List<T>) {
+        kept.entries.forEach { (filter, list) -> kept[filter] = list.after { items -> change(filter, items) } }
+        val shown = filter
+        confirm { change(shown, it) }
+        save()
+    }
+
+    /** Writes the copies on the phone. There is nothing to write yet of a list whose beginning is still to come. */
+    private suspend fun save() {
+        val lists = kept.mapValues { it.value.pages } + (filter to known)
+        withContext(worker) {
+            for ((filter, pages) in lists) {
+                if (pages.items.isNotEmpty() || !pages.loading) saved(filter)?.write(pages.items.take(pageSize))
+            }
         }
     }
 

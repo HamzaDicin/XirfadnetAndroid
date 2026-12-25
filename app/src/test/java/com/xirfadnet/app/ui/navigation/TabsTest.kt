@@ -1,8 +1,8 @@
 package com.xirfadnet.app.ui.navigation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.clickable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -19,6 +19,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.xirfadnet.app.data.model.NamedTable
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +50,10 @@ class TabsTest {
             composable<DashboardRoute> { Page("dashboard") }
             composable<AccountRoute> { Page("account") }
             composable<LoginRoute> { Page("login") }
+            composable<AdminRoute> { Page("overview") }
+            composable<AdminUsersRoute> { Page("users") }
+            composable<AdminJobsRoute> { Page("all jobs") }
+            composable<AdminNamedRoute> { Page(it.toRoute<AdminNamedRoute>().table.name) }
         }
     }
 
@@ -129,5 +135,93 @@ class TabsTest {
         shows("dashboard 0")
         go { openTab(MessagesRoute) }
         shows("messages 0")
+    }
+
+    // The pages of the admin area, opened from its menu
+
+    @Test fun `a page of the admin area is found again as it was left`() {
+        go { openTab(AdminUsersRoute) }
+        shows("users 0").performClick()
+        go { openTab(AdminJobsRoute) }
+        shows("all jobs 0").performClick()
+        go { openTab(AdminUsersRoute) }
+        shows("users 1")
+        go { openTab(HomeRoute) }
+        shows("home 0")
+        go { openTab(AdminUsersRoute) }
+        shows("users 1")
+        go { openTab(AdminJobsRoute) }
+        shows("all jobs 1")
+    }
+
+    @Test fun `back from a page of the admin area leads to the overview, and from there home`() {
+        go { openTab(AdminUsersRoute) }
+        go { openTab(AdminJobsRoute) }
+        go { navigate(JobDetailRoute("j1")) }
+        go { popBackStack() }
+        shows("all jobs 0")
+        go { popBackStack() }
+        shows("overview 0")
+        go { popBackStack() }
+        shows("home 0")
+    }
+
+    @Test fun `the overview is the overview, whatever was open in the admin area`() {
+        go { openTab(AdminUsersRoute) }
+        go { openTab(AdminJobsRoute) }
+        go { openTab(AdminRoute) }
+        shows("overview 0").performClick()
+        go { openTab(HomeRoute) }
+        go { openTab(AdminRoute) }
+        shows("overview 1")
+        go { openTab(AdminJobsRoute) }
+        go { navigate(JobDetailRoute("j1")) }
+        go { openTab(AdminRoute) }
+        shows("overview 1")
+    }
+
+    @Test fun `trades and places do not come back in each other's place`() {
+        go { openTab(AdminNamedRoute(NamedTable.Trades)) }
+        shows("Trades 0").performClick()
+        go { openTab(AdminNamedRoute(NamedTable.Locations)) }
+        shows("Locations 0")
+        go { openTab(AdminUsersRoute) }
+        go { openTab(AdminNamedRoute(NamedTable.Trades)) }
+        shows("Trades 0")
+        go { openTab(AdminNamedRoute(NamedTable.Trades)) }
+        shows("Trades 0")
+        go { popBackStack() }
+        shows("overview 0")
+    }
+
+    @Test fun `every page of the admin menu is known when it is open, and no other one`() {
+        go { navigate(AdminPage.Overview.route) }
+        for (page in listOf(AdminPage.Users, AdminPage.Trades, AdminPage.Places, AdminPage.Jobs, AdminPage.Overview)) {
+            go { openTab(page.route) }
+            assertEquals(page, compose.runOnIdle { adminPageOf(nav.currentBackStackEntry) })
+        }
+        go { navigate(JobDetailRoute("j1")) }
+        assertEquals(null, compose.runOnIdle { adminPageOf(nav.currentBackStackEntry) })
+    }
+
+    @Test fun `a link into the admin area opens above the overview`() {
+        go { openTab(JobsRoute()) }
+        go { show(AdminUsersRoute) }
+        shows("users 0")
+        go { popBackStack() }
+        shows("overview 0")
+    }
+
+    @Test fun `the next admin starts with new pages`() {
+        go { openTab(AdminUsersRoute) }
+        shows("users 0").performClick()
+        go { openTab(AdminJobsRoute) }
+        shows("all jobs 0").performClick()
+        go { leaveAccount() }
+        shows("home 0")
+        go { openTab(AdminUsersRoute) }
+        shows("users 0")
+        go { openTab(AdminJobsRoute) }
+        shows("all jobs 0")
     }
 }

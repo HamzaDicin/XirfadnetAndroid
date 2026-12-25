@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -129,7 +130,7 @@ fun FieldNote(error: String?, hint: String?, modifier: Modifier = Modifier) {
 @Suppress("LongParameterList")
 @Composable
 private fun FieldFrame(
-    label: String,
+    label: String?,
     required: Boolean,
     error: String?,
     hint: String?,
@@ -143,7 +144,7 @@ private fun FieldFrame(
     input: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_FIELD), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FieldLabel(label, required = required)
+        label?.let { FieldLabel(it, required = required) }
         Row(
             Modifier.fillMaxWidth().fieldBox(focused, error != null).heightIn(min = minHeight),
             verticalAlignment = if (minHeight > FieldHeight) Alignment.Top else Alignment.CenterVertically,
@@ -169,7 +170,8 @@ private fun FieldFrame(
  * A labelled text field. [error] and [hint] are string resources; [ltr] keeps phone numbers,
  * e-mails and passwords left-to-right inside Arabic screens, as the website does. [autofill]
  * lets the phone's password manager fill the field. A longer text ([singleLine] = false) starts
- * [rows] lines high and grows with what is typed. [icon] is shown before the text.
+ * [rows] lines high and grows with what is typed. [icon] is shown before the text. A label that is not shown above the
+ * field ([showLabel] = false) stands in it as long as it is empty.
  */
 @Composable
 fun FormField(
@@ -191,6 +193,7 @@ fun FormField(
     autofill: ContentType? = null,
     rows: Int = TEXT_ROWS,
     icon: ImageVector? = null,
+    showLabel: Boolean = true,
 ) {
     val style = MaterialTheme.typography.bodyLarge.copy(
         color = siteColors.foreground, textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
@@ -200,8 +203,11 @@ fun FormField(
     } else {
         keyboardOptions
     }
-    val field = modifier.fillMaxWidth().errorTarget(error != null).then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier)
     val labelText = stringResource(label)
+    val field = modifier.fillMaxWidth().errorTarget(error != null).semantics {
+        if (autofill != null) contentType = autofill
+        if (!showLabel) contentDescription = labelText
+    }
     val errorText = error?.let { stringResource(it) }
     val hintText = hint?.let { stringResource(it) }
     val source = remember { MutableInteractionSource() }
@@ -229,8 +235,8 @@ fun FormField(
         cursorBrush = SolidColor(siteColors.primary),
         decorationBox = { input ->
             FieldFrame(
-                labelText, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextLine * rows + 22.dp,
-                placeholder.takeIf { value.isEmpty() }, style, enabled, icon, input = input,
+                labelText.takeIf { showLabel }, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextLine * rows + 22.dp,
+                (placeholder ?: labelText.takeIf { !showLabel }).takeIf { value.isEmpty() }, style, enabled, icon, input = input,
             )
         },
     )

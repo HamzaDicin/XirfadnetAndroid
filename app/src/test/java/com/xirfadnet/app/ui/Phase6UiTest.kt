@@ -4,8 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -13,11 +11,11 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.xirfadnet.app.ui.admin.AdminPager
-import com.xirfadnet.app.ui.admin.AdminTabs
-import com.xirfadnet.app.ui.admin.SwitchRow
-import com.xirfadnet.app.ui.admin.weekLabel
 import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.ui.admin.weekLabel
+import com.xirfadnet.app.ui.components.SwitchRow
+import com.xirfadnet.app.ui.components.TabItem
+import com.xirfadnet.app.ui.components.UnderlineTabs
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,20 +28,6 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "en")
 class Phase6UiTest {
     @get:Rule val compose = createComposeRule()
-
-    @Test fun pagerShowsPagesAndDisablesPreviousOnFirstPage() {
-        var page = 1
-        compose.setContent { XirfadNetTheme { AdminPager(page = 1, pageSize = 20, total = 45, onPage = { page = it }) } }
-        compose.onNodeWithText("Page 1 of 3").assertIsDisplayed()
-        compose.onNodeWithText("Previous").assertIsNotEnabled()
-        compose.onNodeWithText("Next").performClick()
-        assertEquals(2, page)
-    }
-
-    @Test fun pagerIsHiddenWhenOnePageIsEnough() {
-        compose.setContent { XirfadNetTheme { AdminPager(page = 1, pageSize = 20, total = 20, onPage = {}) } }
-        compose.onNodeWithText("Next").assertDoesNotExist()
-    }
 
     @Test fun switchRowTogglesFromTheWholeRow() {
         compose.setContent {
@@ -65,7 +49,7 @@ class Phase6UiTest {
     }
 
     @Test fun tabsMarkTheSelectedOne() {
-        compose.setContent { XirfadNetTheme { AdminTabs(listOf(1 to "Open", 2 to "Resolved"), 2, {}) } }
+        compose.setContent { XirfadNetTheme { UnderlineTabs(listOf(TabItem("Open"), TabItem("Resolved")), 1, {}) } }
         compose.onNodeWithText("Resolved").assertIsSelected()
     }
 }

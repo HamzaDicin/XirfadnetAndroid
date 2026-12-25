@@ -3,7 +3,6 @@ package com.xirfadnet.app.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,10 +55,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import androidx.compose.ui.unit.sp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.theme.Lucide
-import com.xirfadnet.app.ui.theme.TabularFigures
 import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
 
@@ -86,7 +83,7 @@ fun PageHeader(title: String, modifier: Modifier = Modifier, description: String
             FlowRow(
                 modifier = Modifier.padding(top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { actions() }
         }
     }
@@ -169,55 +166,6 @@ fun FactList(facts: List<Pair<String, String>>, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** One figure of a [StatPanel]. */
-data class Stat(val label: String, val value: String?, val icon: ImageVector? = null, val sub: String? = null, val onClick: (() -> Unit)? = null)
-
-/** Figures two by two in one ruled panel; a missing [Stat.value] shows a placeholder. [compact] is for the dashboards. */
-@Composable
-fun StatPanel(stats: List<Stat>, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val c = siteColors
-    val shape = MaterialTheme.shapes.large
-    Column(
-        modifier.fillMaxWidth().clip(shape).background(c.border).border(1.dp, c.border, shape).padding(1.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        stats.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
-                pair.forEach { StatCell(it, compact, Modifier.weight(1f).fillMaxHeight()) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatCell(stat: Stat, compact: Boolean, modifier: Modifier) {
-    val c = siteColors
-    val click = stat.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
-    // A line of text is never less high than its letters need: that is taken from the space around the figure
-    val padding = if (compact) PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 13.dp) else PaddingValues(20.dp)
-    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(padding)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            stat.icon?.let { Icon(it, contentDescription = null, tint = c.mutedText, modifier = Modifier.height(16.dp)) }
-            Text(stat.label, style = MaterialTheme.typography.bodyMedium, color = c.mutedText)
-        }
-        if (stat.value == null) {
-            SkeletonBox(Modifier.padding(top = 6.dp).fillMaxWidth(SKELETON_FIGURE).height(if (compact) 31.dp else 36.dp))
-        } else {
-            Text(
-                stat.value,
-                style = MaterialTheme.typography.headlineLarge.merge(TabularFigures)
-                    .copy(fontWeight = FontWeight.SemiBold)
-                    .let { if (compact) it.copy(fontSize = COMPACT_FIGURE, lineHeight = COMPACT_FIGURE) else it },
-                modifier = Modifier.padding(top = if (compact) 3.dp else 6.dp),
-            )
-        }
-        stat.sub?.let { Text(it, style = MaterialTheme.typography.note, color = c.mutedText, modifier = Modifier.padding(top = 4.dp)) }
-    }
-}
-
-private const val SKELETON_FIGURE = 0.4f
-private val COMPACT_FIGURE = 28.sp
 
 /** One tab of [UnderlineTabs]; [count] is shown in small muted figures after the name. */
 data class TabItem(val label: String, val count: Int? = null)

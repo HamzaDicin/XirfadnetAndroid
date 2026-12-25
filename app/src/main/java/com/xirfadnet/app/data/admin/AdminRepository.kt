@@ -34,7 +34,9 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.PostgrestRequestBuilder
+import io.github.jan.supabase.postgrest.result.PostgrestResult
 import io.github.jan.supabase.storage.storage
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -47,13 +49,47 @@ private fun mapError(e: Throwable) = e.toAppError()
 
 const val ADMIN_PAGE = 20
 private const val STATS_DAYS = 182
-private const val LIST_LIMIT = 200L
-private const val INBOX_LIMIT = 300L
-private const val EXPORT_LIMIT = 100_000L
+private const val EXPORT_PART = 500
 private const val SIGNED_URL_SECONDS = 120
 private const val LOW_RATING = 2
 
+/** Who is looked for among the users. */
+@Serializable
+data class UserFilter(val search: String = "", val role: Role? = null)
+
+/** Which jobs are looked for. */
+@Serializable
 data class JobFilter(val search: String = "", val status: JobStatus? = null, val approved: Boolean? = null)
+
+/**
+ * A whole list, for an export. It comes in pieces: the server gives only so many rows at once, and on a slow connection
+ * one long answer would be given up. A row that has moved in the meantime is there once.
+ */
+suspend fun <T> everything(id: (T) -> Any, fetch: suspend (offset: Int, limit: Int) -> AppResult<Page<T>>): AppResult<List<T>> {
+    val rows = mutableListOf<T>()
+    while (true) {
+        val part = when (val answer = fetch(rows.size, EXPORT_PART)) {
+            is AppResult.Success -> answer.value
+            is AppResult.Failure -> return answer
+        }
+        rows += part.rows
+        if (part.rows.isEmpty() || rows.size >= part.total) return AppResult.Success(rows.distinctBy(id))
+    }
+}
+
+/** The rows of a list from [offset] on; the answer also tells how many there are in all. */
+private fun PostgrestRequestBuilder.piece(offset: Int, limit: Int) {
+    count(Count.EXACT)
+    range(offset.toLong(), (offset + limit - 1).toLong())
+}
+
+/** In the order of time; what came at the same moment never changes places, so that no row falls between two pieces. */
+private fun PostgrestRequestBuilder.byTime(order: Order = Order.DESCENDING) {
+    order("created_at", order)
+    order("id", order)
+}
+
+private inline fun <reified T : Any> PostgrestResult.page(): Page<T> = Page(decodeList<T>(), countOrNull() ?: 0)
 
 /**
  * Every admin query of the website's admin pages. Row-level security lets these through only
@@ -72,11 +108,11 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- users ---
 
-    suspend fun users(search: String, role: Role?, offset: Int, limit: Int = ADMIN_PAGE): AppResult<List<AdminUser>> = runCatchingApp(::mapError) {
-        supabase.postgrest.rpc("admin_list_users", usersArgs(search, role, offset, limit)).decodeList<AdminUser>()
+    suspend fun users(search: String, role: Role?, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminUser>> = runCatchingApp(::mapError) {
+        val rows = supabase.postgrest.rpc("admin_list_users", usersArgs(search, role, offset, limit)).decodeList<AdminUser>()
+        // Every row brings the number of all of them; after the last one there is none to bring it
+        Page(rows, rows.firstOrNull()?.totalCount ?: offset.toLong())
     }
-
-    suspend fun allUsers(search: String, role: Role?): AppResult<List<AdminUser>> = users(search, role, 0, EXPORT_LIMIT.toInt())
 
     suspend fun setSuspended(userId: String, suspended: Boolean): AppResult<Unit> = runCatchingApp(::mapError) {
         supabase.from("profiles").update(buildJsonObject { put("is_suspended", suspended) }) { filter { eq("id", userId) } }
@@ -118,13 +154,13 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- verification ---
 
     /** Pending documents oldest first (a queue), the others newest first. */
-    suspend fun documents(status: DocStatus): AppResult<List<AdminDocument>> = runCatchingApp(::mapError) {
+    suspend fun documents(status: DocStatus, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminDocument>> = runCatchingApp(::mapError) {
         supabase.from("verification_documents")
             .select(Columns.raw("*, user:profiles!verification_documents_user_id_fkey(id, full_name, role, avatar_url)")) {
                 filter { eq("status", status.name.lowercase()) }
-                order("created_at", if (status == DocStatus.Pending) Order.ASCENDING else Order.DESCENDING)
-                limit(LIST_LIMIT)
-            }.decodeList<AdminDocument>()
+                byTime(if (status == DocStatus.Pending) Order.ASCENDING else Order.DESCENDING)
+                piece(offset, limit)
+            }.page<AdminDocument>()
     }
 
     suspend fun signedUrl(path: String): AppResult<String> = runCatchingApp(::mapError) {
@@ -148,29 +184,16 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- jobs ---
 
-    suspend fun jobs(filter: JobFilter, offset: Int): AppResult<Page<Job>> = runCatchingApp(::mapError) {
-        val r = supabase.from("jobs").select(Columns.raw(Selects.JOB)) {
-            count(Count.EXACT)
-            jobFilter(filter)
-            range(offset.toLong(), (offset + ADMIN_PAGE - 1).toLong())
-        }
-        Page(r.decodeList<Job>(), r.countOrNull() ?: 0)
-    }
-
-    suspend fun allJobs(filter: JobFilter): AppResult<List<Job>> = runCatchingApp(::mapError) {
+    suspend fun jobs(filter: JobFilter, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<Job>> = runCatchingApp(::mapError) {
         supabase.from("jobs").select(Columns.raw(Selects.JOB)) {
-            jobFilter(filter)
-            limit(EXPORT_LIMIT)
-        }.decodeList<Job>()
-    }
-
-    private fun PostgrestRequestBuilder.jobFilter(f: JobFilter) {
-        filter {
-            if (f.search.isNotBlank()) ilike("title", "%${f.search.trim()}%")
-            f.status?.let { eq("status", it.name.lowercase()) }
-            f.approved?.let { eq("is_approved", it) }
-        }
-        order("created_at", Order.DESCENDING)
+            filter {
+                if (filter.search.isNotBlank()) ilike("title", "%${filter.search.trim()}%")
+                filter.status?.let { eq("status", it.name.lowercase()) }
+                filter.approved?.let { eq("is_approved", it) }
+            }
+            byTime()
+            piece(offset, limit)
+        }.page<Job>()
     }
 
     suspend fun updateJob(id: String, patch: JsonObject): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -187,31 +210,18 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- tenders ---
 
-    suspend fun tenders(tab: TenderTab, offset: Int): AppResult<Page<AdminTender>> = runCatchingApp(::mapError) {
-        val r = supabase.from("tenders").select(Columns.raw("$TENDER_AUTH_COLS, tender_bids(count)")) {
-            count(Count.EXACT)
-            tenderFilter(tab)
-            range(offset.toLong(), (offset + ADMIN_PAGE - 1).toLong())
-        }
-        Page(r.decodeList<AdminTender>(), r.countOrNull() ?: 0)
-    }
-
-    suspend fun allTenders(tab: TenderTab): AppResult<List<AdminTender>> = runCatchingApp(::mapError) {
+    suspend fun tenders(tab: TenderTab, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminTender>> = runCatchingApp(::mapError) {
         supabase.from("tenders").select(Columns.raw("$TENDER_AUTH_COLS, tender_bids(count)")) {
-            tenderFilter(tab)
-            limit(EXPORT_LIMIT)
-        }.decodeList<AdminTender>()
-    }
-
-    private fun PostgrestRequestBuilder.tenderFilter(tab: TenderTab) {
-        filter {
-            when (tab) {
-                TenderTab.Pending -> eq("is_approved", false)
-                TenderTab.Approved -> eq("is_approved", true)
-                TenderTab.All -> Unit
+            filter {
+                when (tab) {
+                    TenderTab.Pending -> eq("is_approved", false)
+                    TenderTab.Approved -> eq("is_approved", true)
+                    TenderTab.All -> Unit
+                }
             }
-        }
-        order("created_at", Order.DESCENDING)
+            byTime()
+            piece(offset, limit)
+        }.page<AdminTender>()
     }
 
     suspend fun updateTender(id: String, patch: JsonObject): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -226,12 +236,12 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- reports ---
 
-    suspend fun reports(status: ReportStatus): AppResult<List<AdminReport>> = runCatchingApp(::mapError) {
+    suspend fun reports(status: ReportStatus, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminReport>> = runCatchingApp(::mapError) {
         supabase.from("reports").select(Columns.raw(REPORT_SELECT)) {
             filter { eq("status", status.name.lowercase()) }
-            order("created_at", Order.DESCENDING)
-            limit(LIST_LIMIT)
-        }.decodeList<AdminReport>()
+            byTime()
+            piece(offset, limit)
+        }.page<AdminReport>()
     }
 
     /** The note typed now, or the one already saved (Reports.tsx setStatus). */
@@ -247,7 +257,7 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- reviews ---
 
-    suspend fun reviews(tab: ReviewTab): AppResult<List<AdminReview>> = runCatchingApp(::mapError) {
+    suspend fun reviews(tab: ReviewTab, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminReview>> = runCatchingApp(::mapError) {
         supabase.from("reviews").select(Columns.raw(REVIEW_SELECT)) {
             filter {
                 when (tab) {
@@ -256,9 +266,9 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
                     ReviewTab.All -> Unit
                 }
             }
-            order("created_at", Order.DESCENDING)
-            limit(LIST_LIMIT)
-        }.decodeList<AdminReview>()
+            byTime()
+            piece(offset, limit)
+        }.page<AdminReview>()
     }
 
     suspend fun setReviewHidden(id: String, hidden: Boolean): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -298,11 +308,11 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
 
     // --- inbox and settings ---
 
-    suspend fun inbox(): AppResult<List<ContactMessage>> = runCatchingApp(::mapError) {
+    suspend fun inbox(offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<ContactMessage>> = runCatchingApp(::mapError) {
         supabase.from("contact_messages").select {
-            order("created_at", Order.DESCENDING)
-            limit(INBOX_LIMIT)
-        }.decodeList<ContactMessage>()
+            byTime()
+            piece(offset, limit)
+        }.page<ContactMessage>()
     }
 
     suspend fun setMessageRead(id: String, read: Boolean): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -319,9 +329,10 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
         supabase.from("site_settings").select { filter { eq("id", 1) } }.decodeSingle<SiteSettings>()
     }
 
-    /** Every setting the app shows; announcement_so is left as it is. */
-    suspend fun saveSettings(s: SiteSettings): AppResult<Unit> = runCatchingApp(::mapError) {
-        supabase.from("site_settings").update(settingsPatch(s)) { filter { eq("id", 1) } }
+    /** Writes the settings that are not as [before] any more; the others may have been changed elsewhere. */
+    suspend fun saveSettings(s: SiteSettings, before: SiteSettings): AppResult<Unit> = runCatchingApp(::mapError) {
+        val patch = settingsPatch(s, before)
+        if (patch.isNotEmpty()) supabase.from("site_settings").update(patch) { filter { eq("id", 1) } }
         Unit
     }
 
@@ -378,7 +389,14 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
             if (table == NamedTable.Trades) put("icon", e.icon.ifBlank { "hammer" }) else put("region", e.region.ifBlank { "djibouti_ville" })
         }
 
-        fun settingsPatch(s: SiteSettings) = buildJsonObject {
+        /** Every setting the app shows, or only those that are not as [before]; announcement_so is left as it is. */
+        fun settingsPatch(s: SiteSettings, before: SiteSettings? = null): JsonObject {
+            val now = settings(s)
+            val known = settings(before ?: return now)
+            return JsonObject(now.filter { (name, value) -> known[name] != value })
+        }
+
+        private fun settings(s: SiteSettings) = buildJsonObject {
             put("contact_email", s.contactEmail.trim())
             put("contact_phone", s.contactPhone.trim())
             put("contact_whatsapp", s.contactWhatsapp.trim())

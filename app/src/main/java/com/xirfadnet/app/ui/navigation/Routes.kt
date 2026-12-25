@@ -46,7 +46,6 @@ import kotlinx.serialization.Serializable
 
 /** Admin pages; every one is wrapped in AdminOnly, so they open only when is_admin() is true. */
 @Serializable data object AdminRoute
-@Serializable data object AdminOverviewRoute
 @Serializable data object AdminUsersRoute
 @Serializable data object AdminVerificationRoute
 @Serializable data object AdminJobsRoute

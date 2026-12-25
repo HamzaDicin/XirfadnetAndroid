@@ -31,6 +31,8 @@
     "adminPassword": "Mot de passe",
     "adminNamesRequired": "Renseignez le nom en français, en anglais et en arabe.",
     "adminExportReady": "Choisissez où envoyer le fichier CSV.",
+    "adminDeleteMessageTitle": "Supprimer ce message ?",
+    "adminDeleteMessageText": "Le message de {{name}} sera définitivement supprimé.",
     "adminSomaliNote": "Les noms en somali sont conservés tels quels ; modifiez-les sur le site web.",
     "deleteTitle": "Supprimer mon compte",
     "deleteText": "Vous pouvez demander la suppression de votre compte et de ses données (profil, photos, offres, candidatures, messages). Un administrateur traite la demande et supprime le compte ; vous ne pourrez alors plus vous connecter.",

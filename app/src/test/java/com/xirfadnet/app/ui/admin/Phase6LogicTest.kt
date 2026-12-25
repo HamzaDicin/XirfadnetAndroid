@@ -2,18 +2,20 @@ package com.xirfadnet.app.ui.admin
 
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.model.AdminJobEdit
 import com.xirfadnet.app.data.model.AdminStats
 import com.xirfadnet.app.data.model.EmployerSummary
 import com.xirfadnet.app.data.model.JobEmployer
+import com.xirfadnet.app.data.model.JobStatus
 import com.xirfadnet.app.data.model.NamedEdit
 import com.xirfadnet.app.data.model.PairStat
 import com.xirfadnet.app.data.model.pairStats
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 class Phase6LogicTest {
     @Test fun `chart pairs follow the first series, drop empty rows and keep ten`() {
@@ -66,8 +68,9 @@ class Phase6LogicTest {
     }
 
     @Test fun `admin job title needs three characters`() {
-        assertFalse(AdminJobRules.canSave(" ab "))
-        assertTrue(AdminJobRules.canSave("abc"))
+        fun titled(title: String) = AdminJobEdit(title, "", 1, 2, "5000", "1", JobStatus.Open)
+        assertTrue("title" in titled(" ab ").errors())
+        assertFalse("title" in titled("abc").errors())
     }
 
     @Test fun `employer name is the company name when there is one`() {

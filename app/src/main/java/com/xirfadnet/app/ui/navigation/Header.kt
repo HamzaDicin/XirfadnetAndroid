@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
@@ -69,8 +70,7 @@ internal fun SiteHeader(
     Column {
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = PageGutter), verticalAlignment = Alignment.CenterVertically) {
             val home = stringResource(R.string.nav_home)
-            XnLogo(Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = home, role = SemanticsRole.Button) { nav.openTab(HomeRoute) })
-            Spacer(Modifier.weight(1f))
+            HeaderLogo(home) { nav.openTab(HomeRoute) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 LanguageMenu(language, onLanguage)
                 ThemeButton(onTheme)
@@ -83,6 +83,14 @@ internal fun SiteHeader(
             }
         }
         Hairline()
+    }
+}
+
+/** The logo at the start of a header. On a very narrow phone it becomes smaller, and not the buttons after it. */
+@Composable
+internal fun RowScope.HeaderLogo(leadsTo: String, onClick: () -> Unit) {
+    Box(Modifier.weight(1f)) {
+        XnLogo(Modifier.clip(MaterialTheme.shapes.small).clickable(onClickLabel = leadsTo, role = SemanticsRole.Button, onClick = onClick))
     }
 }
 
@@ -121,13 +129,14 @@ internal fun LanguageMenu(current: AppLanguage, onSelect: (AppLanguage) -> Unit)
 
 /** One tap changes between light and dark. "As the phone" can be chosen in the account settings. */
 @Composable
-internal fun ThemeButton(onTheme: (ThemeMode) -> Unit) {
+internal fun ThemeButton(onTheme: (ThemeMode) -> Unit, room: Dp = 48.dp) {
     val dark = siteColors.isDark
     XnIconButton(
         if (dark) Lucide.Sun else Lucide.Moon,
         stringResource(if (dark) R.string.nav_lightMode else R.string.nav_darkMode),
         { onTheme(if (dark) ThemeMode.Light else ThemeMode.Dark) },
         iconSize = 18.dp,
+        room = room,
     )
 }
 

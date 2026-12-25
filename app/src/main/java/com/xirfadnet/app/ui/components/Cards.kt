@@ -72,17 +72,19 @@ fun dotted(vararg parts: CharSequence?): AnnotatedString = buildAnnotatedString 
     }
 }
 
-/** The pay inside a line of text, its unit a little smaller (the website's <Money>). */
+/** The pay inside a line of text, its unit a little smaller (the website's <Money>). It is never torn apart at the end of a line. */
 @Composable
 fun payInLine(amount: Long, type: PayType, lang: AppLanguage): AnnotatedString {
     val unit = SpanStyle(fontSize = UNIT.em, fontWeight = FontWeight.Normal)
     return buildAnnotatedString {
-        append(money(amount, lang))
-        if (type == PayType.Daily) withStyle(unit) { append(stringResource(R.string.common_perDay)) }
+        append(money(amount, lang).unbroken())
+        if (type == PayType.Daily) withStyle(unit) { append(stringResource(R.string.common_perDay).unbroken()) }
     }
 }
 
 private const val UNIT = 0.85f
+
+private fun String.unbroken() = replace(' ', '\u00A0')
 
 /** "7 000 FDJ / jour" or "65 000 FDJ · Prix forfaitaire": the unit grey, in the size of [unitStyle]. */
 @Composable

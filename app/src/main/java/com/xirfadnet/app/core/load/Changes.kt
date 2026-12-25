@@ -17,6 +17,9 @@ enum class Topic {
 
     /** The messages of the conversations: some may have been missed. */
     Messages,
+
+    /** What only admins see: all users, reports, reviews, and what was written to the contact form. */
+    Users, Reports, Reviews, Contact,
 }
 
 /**

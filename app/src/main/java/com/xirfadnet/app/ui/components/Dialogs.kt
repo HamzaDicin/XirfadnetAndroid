@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +56,7 @@ fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
     busy: Boolean = false,
-    confirmModifier: Modifier = Modifier,
+    confirmTag: String? = null,
     extra: (@Composable () -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = { if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -74,7 +75,7 @@ fun ConfirmDialog(
                 extra?.let { Box(Modifier.padding(top = 16.dp)) { it() } }
                 DialogButtons(
                     confirmLabel, onConfirm, onDismiss, Modifier.padding(top = 24.dp),
-                    kind = if (destructive) ButtonKind.Danger else ButtonKind.Primary, busy = busy, confirmModifier = confirmModifier,
+                    kind = if (destructive) ButtonKind.Danger else ButtonKind.Primary, busy = busy, confirmTag = confirmTag,
                 )
             }
         }
@@ -91,10 +92,11 @@ fun DialogButtons(
     kind: ButtonKind = ButtonKind.Primary,
     busy: Boolean = false,
     enabled: Boolean = true,
-    confirmModifier: Modifier = Modifier,
+    confirmTag: String? = null,
 ) {
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        XnButton(confirmLabel, onConfirm, confirmModifier.fillMaxWidth(), kind = kind, loading = busy, enabled = enabled)
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val tag = if (confirmTag == null) Modifier else Modifier.testTag(confirmTag)
+        XnButton(confirmLabel, onConfirm, tag.fillMaxWidth(), kind = kind, loading = busy, enabled = enabled)
         XnButton(stringResource(R.string.common_cancel), onCancel, Modifier.fillMaxWidth(), kind = ButtonKind.Outline, enabled = !busy)
     }
 }

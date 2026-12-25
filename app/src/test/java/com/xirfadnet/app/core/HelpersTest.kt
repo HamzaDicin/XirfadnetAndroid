@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.time.Instant
+import java.util.TimeZone
 import kotlin.random.Random
 
 @RunWith(RobolectricTestRunner::class)
@@ -32,6 +33,17 @@ class HelpersTest {
     @Test fun `plain dates are not shifted by the time zone`() {
         assertEquals("9 Dec 2026", Formatters.date("2026-12-09", AppLanguage.EN))
         assertEquals("", Formatters.date("", AppLanguage.EN))
+        val zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("Africa/Djibouti"))
+        try {
+            assertEquals("20 Dec 2026, 11:05", Formatters.dateTime("2026-12-20T08:05:00Z", AppLanguage.EN))
+            assertEquals("20 déc. 2026, 11:05", Formatters.dateTime("2026-12-20T08:05:00Z", AppLanguage.FR))
+            val arabic = Formatters.dateTime("2026-12-20T08:05:00Z", AppLanguage.AR)
+            assertEquals(Formatters.date("2026-12-20", AppLanguage.AR) + "، " + Formatters.time("2026-12-20T08:05:00Z", AppLanguage.AR), arabic)
+            assertEquals("", Formatters.dateTime(null, AppLanguage.EN))
+        } finally {
+            TimeZone.setDefault(zone)
+        }
     }
 
     @Test fun `storage paths follow the website naming`() {

@@ -87,6 +87,12 @@ object Formatters {
     /** Day and short month ("9 déc."), for lists. */
     fun shortDate(value: String?, lang: AppLanguage): String = localDate(value)?.let { kit(lang).dayMonth.format(it) }.orEmpty()
 
+    /** Date and local time ("20 Dec 2026, 14:05"), for what needs an answer. Not every version of Android writes the comma itself. */
+    fun dateTime(value: String?, lang: AppLanguage): String {
+        if (parseInstant(value) == null) return ""
+        return date(value, lang) + (if (lang == AppLanguage.AR) "، " else ", ") + time(value, lang)
+    }
+
     /** Short local time ("14:05" / "2:05 pm"), like `formatDate(d, lang, { timeStyle: "short" })`. */
     fun time(value: String?, lang: AppLanguage): String {
         val instant = parseInstant(value) ?: return ""

@@ -73,6 +73,7 @@ data class AdminUser(
 }
 
 /** What the admin may change on a user (EditUserDialog). */
+@Serializable
 data class AdminUserEdit(
     val fullName: String,
     val phone: String,
@@ -81,6 +82,18 @@ data class AdminUserEdit(
     val role: Role,
     val isSuspended: Boolean,
     val isVerified: Boolean,
+) {
+    companion object {
+        fun of(user: AdminUser) = AdminUserEdit(
+            user.fullName, user.phone.orEmpty(), user.whatsapp.orEmpty(), user.locationId, user.role, user.isSuspended, user.isVerified,
+        )
+    }
+}
+
+/** The user as they are once [edit] is saved. */
+fun AdminUser.with(edit: AdminUserEdit) = copy(
+    fullName = edit.fullName.trim(), phone = edit.phone.trim().ifEmpty { null }, whatsapp = edit.whatsapp.trim().ifEmpty { null },
+    locationId = edit.locationId, role = edit.role, isSuspended = edit.isSuspended, isVerified = edit.isVerified,
 )
 
 @Serializable
@@ -183,8 +196,10 @@ data class AdminReview(
     val job: ReviewJob? = null,
 )
 
+@Serializable
 enum class ReviewTab { All, Low, Hidden }
 
+@Serializable
 enum class TenderTab { Pending, Approved, All }
 
 @Serializable
@@ -219,6 +234,7 @@ data class NamedRow(
 enum class NamedTable(val table: String) { Trades("trades"), Locations("locations") }
 
 /** The editor's fields; Somali is never edited in the app (see README). */
+@Serializable
 data class NamedEdit(
     val id: Int? = null,
     val nameFr: String = "",
@@ -244,6 +260,7 @@ data class NamedEdit(
 }
 
 /** Admin edit of a job (EditJobDialog). */
+@Serializable
 data class AdminJobEdit(
     val title: String,
     val description: String,
@@ -252,4 +269,10 @@ data class AdminJobEdit(
     val payAmount: String,
     val workersNeeded: String,
     val status: JobStatus,
-)
+) {
+    companion object {
+        fun of(job: Job) = AdminJobEdit(
+            job.title, job.description, job.tradeId, job.locationId, job.payAmount.toString(), job.workersNeeded.toString(), job.status,
+        )
+    }
+}

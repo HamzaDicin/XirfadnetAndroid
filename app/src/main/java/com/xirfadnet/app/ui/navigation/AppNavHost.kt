@@ -7,17 +7,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.DrawerState
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
@@ -39,22 +44,17 @@ import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.account.AccountActions
 import com.xirfadnet.app.ui.account.AccountScreen
-import com.xirfadnet.app.ui.admin.AdminDestination
-import com.xirfadnet.app.ui.admin.AdminHomeScreen
+import com.xirfadnet.app.ui.admin.AdminBadges
+import com.xirfadnet.app.ui.admin.AdminFiguresViewModel
 import com.xirfadnet.app.ui.admin.AdminInboxScreen
-import com.xirfadnet.app.ui.admin.AdminJobsActions
 import com.xirfadnet.app.ui.admin.AdminJobsScreen
 import com.xirfadnet.app.ui.admin.AdminNamedScreen
 import com.xirfadnet.app.ui.admin.AdminOverviewScreen
-import com.xirfadnet.app.ui.admin.AdminReportsActions
 import com.xirfadnet.app.ui.admin.AdminReportsScreen
 import com.xirfadnet.app.ui.admin.AdminReviewsScreen
 import com.xirfadnet.app.ui.admin.AdminSettingsScreen
-import com.xirfadnet.app.ui.admin.AdminTendersActions
 import com.xirfadnet.app.ui.admin.AdminTendersScreen
-import com.xirfadnet.app.ui.admin.AdminUsersActions
 import com.xirfadnet.app.ui.admin.AdminUsersScreen
-import com.xirfadnet.app.ui.admin.AdminVerificationActions
 import com.xirfadnet.app.ui.admin.AdminVerificationScreen
 import com.xirfadnet.app.ui.auth.ForgotPasswordPage
 import com.xirfadnet.app.ui.auth.LoginPage
@@ -94,6 +94,7 @@ import com.xirfadnet.app.ui.workers.WorkerDetailScreen
 import com.xirfadnet.app.ui.workers.WorkersScreen
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** The whole app: the header, the bottom bar and the page between them. */
 @Composable
@@ -122,17 +123,24 @@ fun AppNavHost(
     DeepLinkEffect(deepLink, appViewModel.authState, navController, onDeepLinkHandled)
     ShowToasts(appViewModel.notices, say)
 
-    AppFrame(messages, header = { Top(appViewModel, pages.around, signOut) }, bottomBar = { Bottom(appViewModel, navController, pages.around) }) {
-        NavHost(
-            navController, startDestination = HomeRoute,
-            enterTransition = { fadeIn(tween(FADE_MS)) }, exitTransition = { fadeOut(tween(FADE_MS)) },
+    val menu = rememberDrawerState(DrawerValue.Closed)
+    WithAdminMenu(menu, appViewModel, navController, pages.around) {
+        AppFrame(
+            messages,
+            header = { Top(appViewModel, navController, pages.around, signOut, menu) },
+            bottomBar = { Bottom(appViewModel, navController, pages.around) },
         ) {
-            publicPages(pages)
-            tenderPages(pages)
-            loginPages(pages)
-            dashboardPages(pages)
-            messagePages(pages)
-            adminPages(pages)
+            NavHost(
+                navController, startDestination = HomeRoute,
+                enterTransition = { fadeIn(tween(FADE_MS)) }, exitTransition = { fadeOut(tween(FADE_MS)) },
+            ) {
+                publicPages(pages)
+                tenderPages(pages)
+                loginPages(pages)
+                dashboardPages(pages)
+                messagePages(pages)
+                adminPages(pages)
+            }
         }
     }
 }
@@ -140,17 +148,40 @@ fun AppNavHost(
 /** Short: opening a page should feel immediate. */
 private const val FADE_MS = 120
 
+/** The page of the admin area that is open, if whoever is logged in may be there. */
 @Composable
-private fun Top(app: AppViewModel, nav: Navigator, onSignOut: () -> Unit) {
+private fun openAdminPage(app: AppViewModel, navController: NavController): AdminPage? {
+    val auth by app.authState.collectAsStateWithLifecycle()
+    val entry by navController.currentBackStackEntryAsState()
+    return if (auth.user?.isAdmin == true) adminPageOf(entry) else null
+}
+
+/** The admin menu beside the whole app. Its figures are those of the overview, which lies below every page of that area. */
+@Composable
+private fun WithAdminMenu(menu: DrawerState, app: AppViewModel, navController: NavController, nav: Navigator, content: @Composable () -> Unit) {
+    val page = openAdminPage(app, navController)
+    val entry by navController.currentBackStackEntryAsState()
+    val overview = remember(entry, page) { if (page == null) null else runCatching { navController.getBackStackEntry<AdminRoute>() }.getOrNull() }
+    val badges = overview?.let { hiltViewModel<AdminFiguresViewModel>(it).badges.collectAsStateWithLifecycle().value } ?: AdminBadges()
+    AdminMenu(menu, page, badges, nav, content)
+}
+
+@Composable
+private fun Top(app: AppViewModel, navController: NavController, nav: Navigator, onSignOut: () -> Unit, menu: DrawerState) {
     val auth by app.authState.collectAsStateWithLifecycle()
     val unread by app.unread.collectAsStateWithLifecycle()
     val online by app.online.collectAsStateWithLifecycle()
     val settings by app.settings.collectAsStateWithLifecycle()
     val dismissed by app.announcementDismissed.collectAsStateWithLifecycle()
     Column(Modifier.background(siteColors.background).statusBarsPadding()) {
-        val announcement = settings?.announcement(app.language).orEmpty()
-        if (announcement.isNotBlank() && !dismissed) AnnouncementBanner(announcement, app::dismissAnnouncement)
-        SiteHeader(auth, unread.notifications ?: 0, app.language, app::setLanguage, app::setTheme, onSignOut, nav)
+        if (openAdminPage(app, navController) != null) {
+            val scope = rememberCoroutineScope()
+            AdminHeader(app.language, app::setLanguage, app::setTheme, onSignOut, { scope.launch { menu.open() } }, nav)
+        } else {
+            val announcement = settings?.announcement(app.language).orEmpty()
+            if (announcement.isNotBlank() && !dismissed) AnnouncementBanner(announcement, app::dismissAnnouncement)
+            SiteHeader(auth, unread.notifications ?: 0, app.language, app::setLanguage, app::setTheme, onSignOut, nav)
+        }
         if (auth.user?.profile?.isSuspended == true) SuspendedBanner()
         if (!online) OfflineBanner()
     }
@@ -161,8 +192,8 @@ private fun Bottom(app: AppViewModel, navController: NavController, nav: Navigat
     val auth by app.authState.collectAsStateWithLifecycle()
     val unread by app.unread.collectAsStateWithLifecycle()
     val entry by navController.currentBackStackEntryAsState()
-    // A conversation needs the room for the messages and the keyboard
-    if (entry?.destination?.hasRoute(ChatRoute::class) == true) return
+    // A conversation needs the room for the messages and the keyboard; the admin area has its own menu
+    if (entry?.destination?.hasRoute(ChatRoute::class) == true || openAdminPage(app, navController) != null) return
     BottomBar(tabs(auth), tabOf(entry?.destination), (unread.messages ?: 0) > 0) { nav.openTab(it.route) }
 }
 
@@ -299,37 +330,16 @@ private fun NavGraphBuilder.messagePages(pages: Pages) {
 }
 
 private fun NavGraphBuilder.adminPages(pages: Pages) {
-    adminPage<AdminRoute>(pages) { nav, user -> AdminHomeScreen(user.profile?.fullName.orEmpty(), onOpen = { nav.open(adminRoute(it)) }) }
-    adminPage<AdminOverviewRoute>(pages) { _, _ -> AdminOverviewScreen() }
-    adminPage<AdminUsersRoute>(pages) { nav, _ -> AdminUsersScreen(AdminUsersActions({ nav.open(WorkerDetailRoute(it)) }, nav::say)) }
-    adminPage<AdminVerificationRoute>(pages) { nav, _ ->
-        AdminVerificationScreen(AdminVerificationActions({ nav.open(WorkerDetailRoute(it)) }, nav::say))
-    }
-    adminPage<AdminJobsRoute>(pages) { nav, _ -> AdminJobsScreen(AdminJobsActions({ nav.open(JobDetailRoute(it)) }, nav::say)) }
-    adminPage<AdminTendersRoute>(pages) { nav, _ -> AdminTendersScreen(AdminTendersActions({ nav.open(TenderDetailRoute(it)) }, nav::say)) }
-    adminPage<AdminReportsRoute>(pages) { nav, _ ->
-        AdminReportsScreen(
-            AdminReportsActions({ nav.open(WorkerDetailRoute(it)) }, { nav.open(JobDetailRoute(it)) }, { nav.open(TenderDetailRoute(it)) }, nav::say),
-        )
-    }
-    adminPage<AdminReviewsRoute>(pages) { nav, _ -> AdminReviewsScreen({ nav.open(WorkerDetailRoute(it)) }, nav::say) }
-    adminPage<AdminNamedRoute>(pages) { nav, _ -> AdminNamedScreen(nav::say) }
-    adminPage<AdminInboxRoute>(pages) { nav, _ -> AdminInboxScreen(nav::say) }
-    adminPage<AdminSettingsRoute>(pages) { nav, _ -> AdminSettingsScreen(nav::say) }
-}
-
-private fun adminRoute(d: AdminDestination): Any = when (d) {
-    AdminDestination.Overview -> AdminOverviewRoute
-    AdminDestination.Users -> AdminUsersRoute
-    AdminDestination.Verification -> AdminVerificationRoute
-    AdminDestination.Jobs -> AdminJobsRoute
-    AdminDestination.Tenders -> AdminTendersRoute
-    AdminDestination.Reports -> AdminReportsRoute
-    AdminDestination.Reviews -> AdminReviewsRoute
-    is AdminDestination.Named -> AdminNamedRoute(d.table)
-    AdminDestination.Inbox -> AdminInboxRoute
-    AdminDestination.Settings -> AdminSettingsRoute
-    AdminDestination.Account -> AccountRoute
+    adminPage<AdminRoute>(pages) { nav, _ -> AdminOverviewScreen(nav) }
+    adminPage<AdminUsersRoute>(pages) { nav, _ -> AdminUsersScreen(nav) }
+    adminPage<AdminVerificationRoute>(pages) { nav, _ -> AdminVerificationScreen(nav) }
+    adminPage<AdminJobsRoute>(pages) { nav, _ -> AdminJobsScreen(nav) }
+    adminPage<AdminTendersRoute>(pages) { nav, _ -> AdminTendersScreen(nav) }
+    adminPage<AdminReportsRoute>(pages) { nav, _ -> AdminReportsScreen(nav) }
+    adminPage<AdminReviewsRoute>(pages) { nav, _ -> AdminReviewsScreen(nav) }
+    adminPage<AdminNamedRoute>(pages) { nav, _ -> AdminNamedScreen(nav) }
+    adminPage<AdminInboxRoute>(pages) { nav, _ -> AdminInboxScreen(nav) }
+    adminPage<AdminSettingsRoute>(pages) { nav, _ -> AdminSettingsScreen(nav) }
 }
 
 /**

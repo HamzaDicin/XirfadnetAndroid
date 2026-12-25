@@ -4,9 +4,17 @@ import com.xirfadnet.app.core.load.Saved
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.data.messaging.Unsent
+import com.xirfadnet.app.data.model.AdminDocument
+import com.xirfadnet.app.data.model.AdminReport
+import com.xirfadnet.app.data.model.AdminReview
+import com.xirfadnet.app.data.model.AdminStats
+import com.xirfadnet.app.data.model.AdminTender
+import com.xirfadnet.app.data.model.AdminUser
 import com.xirfadnet.app.data.model.AppNotification
 import com.xirfadnet.app.data.model.Applicant
+import com.xirfadnet.app.data.model.ContactMessage
 import com.xirfadnet.app.data.model.Conversation
+import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.EmployerProfile
 import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Job
@@ -16,9 +24,14 @@ import com.xirfadnet.app.data.model.MyApplication
 import com.xirfadnet.app.data.model.MyBid
 import com.xirfadnet.app.data.model.MyJob
 import com.xirfadnet.app.data.model.MyTender
+import com.xirfadnet.app.data.model.NamedRow
+import com.xirfadnet.app.data.model.NamedTable
 import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.PublicStats
+import com.xirfadnet.app.data.model.ReportStatus
+import com.xirfadnet.app.data.model.ReviewTab
 import com.xirfadnet.app.data.model.Tender
+import com.xirfadnet.app.data.model.TenderTab
 import com.xirfadnet.app.data.model.TradeCount
 import com.xirfadnet.app.data.model.VerificationDocument
 import com.xirfadnet.app.data.model.WorkerProfileData
@@ -97,6 +110,19 @@ class UserCopies internal constructor(private val dao: UserCacheDao, private val
         override suspend fun read() = inbox.read()?.conversations?.firstOrNull { it.id == id }
         override suspend fun write(value: Conversation) = Unit
     }
+
+    // What an admin saw last of the admin area: the figures and the beginning of the lists
+
+    val adminStats: Saved<AdminStats> = copy("admin:stats", AdminStats.serializer())
+    val pendingTenders: Saved<Int> = copy("admin:pendingTenders", Int.serializer())
+    val allUsers: Saved<List<AdminUser>> = copy("admin:users", ListSerializer(AdminUser.serializer()))
+    val allJobs: Saved<List<Job>> = copy("admin:jobs", ListSerializer(Job.serializer()))
+    val contactMessages: Saved<List<ContactMessage>> = copy("admin:contact", ListSerializer(ContactMessage.serializer()))
+    fun allDocuments(status: DocStatus): Saved<List<AdminDocument>> = copy("admin:documents:$status", ListSerializer(AdminDocument.serializer()))
+    fun allTenders(tab: TenderTab): Saved<List<AdminTender>> = copy("admin:tenders:$tab", ListSerializer(AdminTender.serializer()))
+    fun reports(status: ReportStatus): Saved<List<AdminReport>> = copy("admin:reports:$status", ListSerializer(AdminReport.serializer()))
+    fun reviews(tab: ReviewTab): Saved<List<AdminReview>> = copy("admin:reviews:$tab", ListSerializer(AdminReview.serializer()))
+    fun named(table: NamedTable): Saved<List<NamedRow>> = copy("admin:${table.table}", ListSerializer(NamedRow.serializer()))
 
     private fun <T> copy(name: String, serializer: KSerializer<T>): Saved<T> = JsonCopy(dao, json, prefix + name, serializer)
 }

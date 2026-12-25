@@ -116,7 +116,7 @@ private fun ButtonSize.textStyle(): TextStyle = with(MaterialTheme.typography) {
 
 /** A small ring in the colour of the text around it. */
 @Composable
-fun Spinner(size: Dp = 16.dp, modifier: Modifier = Modifier) {
+fun Spinner(size: Dp, modifier: Modifier = Modifier) {
     CircularProgressIndicator(modifier.size(size), color = LocalContentColor.current, strokeWidth = 2.dp)
 }
 

@@ -17,6 +17,7 @@ import com.xirfadnet.app.ui.AppViewModel
 import com.xirfadnet.app.ui.navigation.AppNavHost
 import com.xirfadnet.app.ui.navigation.IncomingLink
 import com.xirfadnet.app.ui.setup.SetupScreen
+import com.xirfadnet.app.ui.theme.SystemBars
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -38,6 +39,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by appViewModel.theme.collectAsStateWithLifecycle()
             XirfadNetTheme(theme) {
+                SystemBars()
                 if (!appViewModel.isConfigured) {
                     SetupScreen()
                 } else {

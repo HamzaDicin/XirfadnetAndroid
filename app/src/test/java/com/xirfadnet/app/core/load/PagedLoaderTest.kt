@@ -231,4 +231,66 @@ class PagedLoaderTest {
         assertEquals(offline, removal.await())
         assertEquals(rows.getValue("").take(20), loader.state.value.items)
     }
+
+    @Test fun `what was changed shows in every list, also after another filter was chosen meanwhile`() = runTest {
+        val loader = loader()
+        look(loader)
+        loader.show("mason")
+        runCurrent()
+        loader.show("")
+        val removal = async {
+            loader.change({ items -> items - "job3" }) {
+                delay(5.seconds)
+                AppResult.Success(Unit)
+            }
+        }
+        runCurrent()
+        loader.show("mason")
+        runCurrent()
+        assertEquals("it is on its way", listOf("job7"), loader.state.value.items)
+        removal.await()
+        assertEquals(listOf("job7") to 1L, loader.state.value.items to loader.state.value.total)
+        loader.show("")
+        assertFalse("job3" in loader.state.value.items)
+        assertEquals(44L, loader.state.value.total)
+        assertFalse("job3" in copies.getValue(""))
+    }
+
+    @Test fun `a change does not empty the copy of a list that is still being loaded`() = runTest {
+        copies["mason"] = listOf("job7")
+        val loader = loader()
+        look(loader)
+        pause = { delay(20.seconds) }
+        val removal = async {
+            loader.change({ items -> items - "job2" }) {
+                delay(5.seconds)
+                AppResult.Success(Unit)
+            }
+        }
+        runCurrent()
+        copies["mason"] = emptyList() // nothing to show yet
+        loader.show("mason")
+        runCurrent()
+        copies["mason"] = listOf("job7")
+        removal.await()
+        assertEquals(listOf("job7"), copies["mason"])
+    }
+
+    @Test fun `what the server has confirmed already is changed in every list, as its filter wants it`() = runTest {
+        val loader = loader()
+        look(loader)
+        loader.update { _, items -> items - "job1" }
+        assertEquals(19 to 44L, loader.state.value.items.size to loader.state.value.total)
+        assertFalse("job1" in copies.getValue(""))
+        loader.show("mason")
+        runCurrent()
+        loader.update { filter, items -> if (filter == "") items - "job3" else items }
+        assertEquals("this one keeps it", listOf("job3", "job7"), loader.state.value.items)
+        loader.show("")
+        assertEquals(18 to 43L, loader.state.value.items.size to loader.state.value.total)
+        rows[""] = rows.getValue("") - setOf("job1", "job3")
+        loader.more()
+        runCurrent()
+        assertEquals("none of the next page is skipped", rows.getValue("").take(38), loader.state.value.items)
+    }
 }

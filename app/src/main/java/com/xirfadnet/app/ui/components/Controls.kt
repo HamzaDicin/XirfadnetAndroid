@@ -101,6 +101,37 @@ fun SwitchRow(
     }
 }
 
+/** The same in a box of its own, among the fields of a form. */
+@Composable
+fun SwitchBox(
+    text: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true,
+) {
+    val shape = MaterialTheme.shapes.large
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, siteColors.border, shape)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(12.dp)
+            .alpha(if (enabled) 1f else OFF_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val type = MaterialTheme.typography.bodyMedium
+        Column(Modifier.weight(1f)) {
+            Text(text, style = if (description == null) type else type.copy(fontWeight = FontWeight.Medium))
+            description?.let { Text(it, style = type, color = siteColors.mutedText) }
+        }
+        SwitchMark(checked)
+    }
+}
+
 /** A small box with a tick, before a sentence the user agrees to or a filter to switch on. */
 @Composable
 fun CheckRow(

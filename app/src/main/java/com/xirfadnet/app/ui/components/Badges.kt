@@ -103,21 +103,20 @@ fun VerifiedIcon(modifier: Modifier = Modifier, size: Dp = 16.dp) {
     )
 }
 
-/** Colour of the dot in a [Pill]; [None] has no dot. */
-enum class Tone { None, Success, Accent, Muted, Primary, Danger }
+/** Colour of the dot in a [Pill]. */
+enum class Tone { Success, Accent, Muted, Primary, Danger }
 
 /** A neutral bordered label; the state is carried by its text and a small dot, never by colour alone. */
 @Composable
-fun Pill(text: String, tone: Tone = Tone.None, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun Pill(text: String, tone: Tone) {
     val c = siteColors
     val shape = MaterialTheme.shapes.extraSmall
     Row(
-        modifier.border(1.dp, c.border, shape).background(c.card, shape).padding(horizontal = 8.dp, vertical = 3.dp),
+        Modifier.border(1.dp, c.border, shape).background(c.card, shape).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (tone != Tone.None) Dot(tone)
-        if (icon != null) Icon(icon, contentDescription = null, tint = c.foreground, modifier = Modifier.size(12.dp))
+        Dot(tone)
         Text(text, color = if (tone == Tone.Muted) c.mutedText else c.foreground, style = MaterialTheme.typography.labelMedium)
     }
 }
@@ -137,7 +136,7 @@ private fun Dot(tone: Tone, size: Dp = 6.dp) {
         Tone.Accent -> c.accent
         Tone.Primary -> c.primary
         Tone.Danger -> c.danger
-        Tone.Muted, Tone.None -> null
+        Tone.Muted -> null
     }
     if (color == null) {
         Box(Modifier.size(size).border(1.dp, c.mutedText, CircleShape))

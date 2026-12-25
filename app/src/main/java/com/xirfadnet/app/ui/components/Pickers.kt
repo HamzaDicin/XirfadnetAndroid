@@ -42,7 +42,7 @@ import com.xirfadnet.app.data.model.Trade
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
 
-data class PickerOption<T>(val value: T, val label: String)
+data class PickerOption<out T>(val value: T, val label: String)
 
 private val MenuHeight = 400.dp
 

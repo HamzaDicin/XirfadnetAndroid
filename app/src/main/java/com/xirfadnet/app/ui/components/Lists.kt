@@ -157,12 +157,13 @@ fun <T : Any> PagedRows(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     ruled: Boolean = true,
+    padding: PaddingValues = PagePadding,
     header: LazyListScope.() -> Unit = {},
     footer: LazyListScope.() -> Unit = {},
     row: @Composable (T) -> Unit,
 ) {
     PullToReload(pages.loading, onRefresh, modifier) {
-        LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PagePadding) {
+        LazyColumn(Modifier.fillMaxSize(), state, contentPadding = padding) {
             header()
             loadedItems("rows", Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, ruled, row = row)
             if (pages.items.isNotEmpty() && (pages.loadingMore || pages.moreError != null)) item("more") { NextRows(pages.moreError, onMore) }
@@ -191,13 +192,14 @@ fun <T : Any> LoadedRows(
     modifier: Modifier = Modifier,
     loading: Boolean = rows.loading,
     padding: PaddingValues = PagePadding,
+    ruled: Boolean = true,
     header: LazyListScope.() -> Unit = {},
     row: @Composable (T) -> Unit,
 ) {
     PullToReload(loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             header()
-            loadedItems("rows", rows, key, onRefresh, empty, row = row)
+            loadedItems("rows", rows, key, onRefresh, empty, ruled, row = row)
         }
     }
 }
@@ -225,7 +227,7 @@ fun <T : Any> LazyListScope.loadedItems(
         }
     } else {
         rows.error?.let { item("failed $name") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
-        if (ruled) ruledItems(items, key) { row(it) } else items(items, key) { row(it) }
+        if (ruled) ruledItems(items, key) { row(it) } else items(items, key, { "row" }) { Box(Modifier.animateItem()) { row(it) } }
     }
 }
 

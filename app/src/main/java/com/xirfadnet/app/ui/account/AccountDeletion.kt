@@ -164,7 +164,7 @@ fun DeletionSection(user: AuthState.SignedIn, onSent: (String) -> Unit, viewMode
             },
             onDismiss = { confirm = false },
             destructive = true,
-            confirmModifier = Modifier.testTag("deletion_confirm"),
+            confirmTag = "deletion_confirm",
         )
     }
 }

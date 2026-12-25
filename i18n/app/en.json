@@ -31,6 +31,8 @@
     "adminPassword": "Password",
     "adminNamesRequired": "Fill in the name in French, English and Arabic.",
     "adminExportReady": "Choose where to send the CSV file.",
+    "adminDeleteMessageTitle": "Delete this message?",
+    "adminDeleteMessageText": "The message from {{name}} will be permanently deleted.",
     "adminSomaliNote": "Somali names are kept as they are; edit them on the website.",
     "deleteTitle": "Delete my account",
     "deleteText": "You can ask for your account and its data (profile, photos, jobs, applications, messages) to be deleted. An administrator handles the request and deletes the account; you will then no longer be able to log in.",
