@@ -1,0 +1,135 @@
+package com.xirfadnet.app.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.xirfadnet.app.R
+import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.ui.theme.XirfadNetTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** Behaviour of the shared controls: what can be tapped, typed and read by a screen reader. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "en")
+class ComponentsTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun `a loading button takes no more taps`() {
+        var loading by mutableStateOf(false)
+        var taps = 0
+        compose.setContent { XirfadNetTheme { XnButton("Send", { taps++ }, loading = loading) } }
+        compose.onNodeWithText("Send").assertIsEnabled().performClick()
+        loading = true
+        compose.onNodeWithText("Send").assertIsNotEnabled().performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test fun `a picker opens on a tap and gives back the chosen value`() {
+        var chosen by mutableStateOf<Int?>(null)
+        val options = listOf(PickerOption<Int?>(null, "All trades"), PickerOption<Int?>(1, "Mason"), PickerOption<Int?>(2, "Welder"))
+        compose.setContent { XirfadNetTheme { Picker("Trade", options, chosen, { chosen = it }) } }
+        compose.onNodeWithContentDescription("Trade, All trades").performClick()
+        compose.onNodeWithText("Welder").performClick()
+        assertEquals(2, chosen)
+        compose.onNodeWithContentDescription("Trade, Welder").assertExists()
+        compose.onNodeWithText("Mason").assertDoesNotExist()
+    }
+
+    @Test fun `a field is filled through its tag and reads its label`() {
+        var name by mutableStateOf("")
+        compose.setContent { XirfadNetTheme { FormField(name, { name = it }, R.string.fields_fullName, Modifier.testTag("name"), required = true) } }
+        compose.onNodeWithTag("name").performTextInput("Amina")
+        assertEquals("Amina", name)
+        compose.onNodeWithText("Full name", substring = true).assertExists()
+    }
+
+    @Test fun `a password can be typed and shown`() {
+        var password by mutableStateOf("")
+        compose.setContent { XirfadNetTheme { FormField(password, { password = it }, R.string.fields_password, Modifier.testTag("pw"), password = true) } }
+        compose.onNodeWithTag("pw").performTextInput("secret12")
+        compose.waitForIdle()
+        assertEquals("secret12", password)
+        compose.onNodeWithContentDescription("Show password").performClick()
+        compose.onNodeWithContentDescription("Hide password").assertExists()
+    }
+
+    @Test fun `tabs say which one is open`() {
+        var tab by mutableIntStateOf(0)
+        compose.setContent { XirfadNetTheme { UnderlineTabs(listOf(TabItem("Open", 3), TabItem("Closed")), tab, { tab = it }) } }
+        compose.onNodeWithText("Closed").performClick()
+        compose.onNodeWithText("Closed").assertIsSelected()
+        assertEquals(1, tab)
+    }
+
+    @Test fun `the whole row of a switch or a check box can be tapped`() {
+        var a by mutableStateOf(false)
+        var b by mutableStateOf(false)
+        compose.setContent {
+            XirfadNetTheme {
+                Column {
+                    SwitchRow("Active", a, { a = it })
+                    CheckRow(b, { b = it }) { Text("I agree") }
+                }
+            }
+        }
+        compose.onNodeWithText("Active").performClick().assertIsOn()
+        compose.onNodeWithText("I agree").performClick().assertIsOn()
+        assertEquals(true to true, a to b)
+    }
+
+    @Test fun `a confirmation stays open while its action runs`() {
+        var busy by mutableStateOf(false)
+        var confirmed = 0
+        var dismissed = 0
+        compose.setContent {
+            XirfadNetTheme { ConfirmDialog("Delete?", "This cannot be undone.", "Delete", { confirmed++ }, { dismissed++ }, destructive = true, busy = busy) }
+        }
+        compose.onNodeWithText("Delete").performClick()
+        busy = true
+        compose.onNodeWithText("Cancel").assertIsNotEnabled()
+        busy = false
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(1 to 1, confirmed to dismissed)
+    }
+
+    @Test fun `a sheet slides away with its close button`() {
+        var open by mutableStateOf(true)
+        compose.setContent { XirfadNetTheme { if (open) XnSheet("Report", { open = false }) { Text("Reason") } } }
+        compose.onNodeWithText("Reason").assertExists()
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitForIdle()
+        assertEquals(false, open)
+        compose.onNodeWithText("Reason").assertDoesNotExist()
+    }
+
+    @Test fun `short dates have the day and the short month`() {
+        assertEquals("9 Dec", Formatters.shortDate("2026-12-09", AppLanguage.EN))
+        assertEquals("9 déc.", Formatters.shortDate("2026-12-09", AppLanguage.FR))
+        assertEquals("", Formatters.shortDate(null, AppLanguage.FR))
+    }
+
+    @Test fun `parts are joined with a middle dot and empty ones left out`() {
+        assertEquals("Balbala · 2 workers", dotted("Balbala", "", null, "2 workers"))
+    }
+}

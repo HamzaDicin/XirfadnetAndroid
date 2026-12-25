@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,7 +53,9 @@ import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.jobs.publicPagingConfig
 import com.xirfadnet.app.ui.navigation.WorkersRoute
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +65,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
 
 /** Options of the website's selects (Workers.tsx). */
 val MIN_YEARS_OPTIONS = listOf(1, 3, 5, 10)
@@ -135,13 +132,13 @@ fun WorkersScreen(onWorker: (String) -> Unit, viewModel: WorkersViewModel = hilt
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedButton(onClick = { more = !more }) {
-                        Icon(Icons.Outlined.Tune, contentDescription = null)
+                        Icon(Lucide.Sliders, contentDescription = null)
                         Text(stringResource(R.string.filters_more))
                     }
                     if (more || filter.isActive) MoreFilters(filter, viewModel)
                     if (filter.isActive) {
                         TextButton(onClick = viewModel::clear) {
-                            Icon(Icons.Outlined.Close, contentDescription = null)
+                            Icon(Lucide.Close, contentDescription = null)
                             Text(stringResource(R.string.filters_clear))
                         }
                     }
@@ -151,7 +148,7 @@ fun WorkersScreen(onWorker: (String) -> Unit, viewModel: WorkersViewModel = hilt
         empty = {
             EmptyState(
                 stringResource(R.string.workers_empty),
-                icon = Icons.Outlined.Groups,
+                icon = Lucide.Users,
                 description = if (filter.isActive) stringResource(R.string.filters_tryOther) else null,
                 action = if (filter.isActive) {
                     { OutlinedButton(onClick = viewModel::clear) { Text(stringResource(R.string.filters_clear)) } }

@@ -5,18 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.automirrored.outlined.Login
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -65,6 +53,9 @@ import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.ui.AppViewModel
+import com.xirfadnet.app.ui.account.AccountLinks
+import com.xirfadnet.app.ui.account.AccountScreen
+import com.xirfadnet.app.ui.account.themeLabel
 import com.xirfadnet.app.ui.admin.AdminDestination
 import com.xirfadnet.app.ui.admin.AdminHomeScreen
 import com.xirfadnet.app.ui.admin.AdminInboxScreen
@@ -82,9 +73,6 @@ import com.xirfadnet.app.ui.admin.AdminUsersActions
 import com.xirfadnet.app.ui.admin.AdminUsersScreen
 import com.xirfadnet.app.ui.admin.AdminVerificationActions
 import com.xirfadnet.app.ui.admin.AdminVerificationScreen
-import com.xirfadnet.app.ui.account.AccountLinks
-import com.xirfadnet.app.ui.account.AccountScreen
-import com.xirfadnet.app.ui.account.themeLabel
 import com.xirfadnet.app.ui.auth.ForgotPasswordRoute as ForgotPasswordContent
 import com.xirfadnet.app.ui.auth.LoginRoute as LoginContent
 import com.xirfadnet.app.ui.auth.ResetPasswordRoute as ResetPasswordContent
@@ -119,6 +107,7 @@ import com.xirfadnet.app.ui.tenders.TenderManageScreen
 import com.xirfadnet.app.ui.tenders.TenderNewActions
 import com.xirfadnet.app.ui.tenders.TenderNewScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
+import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.verification.VerificationScreen
 import com.xirfadnet.app.ui.work.ApplicantsActions
 import com.xirfadnet.app.ui.work.ApplicantsScreen
@@ -148,22 +137,22 @@ private const val BADGE_MAX = 9L
  * shows when is_admin() is true.
  */
 private fun bottomItems(state: AuthState, unreadMessages: Long): List<BottomItem> = buildList {
-    add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Icons.Outlined.Home))
-    add(BottomItem(JobsRoute(), JobsRoute::class, R.string.nav_jobs, Icons.Outlined.WorkOutline))
-    add(BottomItem(WorkersRoute(), WorkersRoute::class, R.string.nav_workers, Icons.Outlined.Groups))
+    add(BottomItem(HomeRoute, HomeRoute::class, R.string.nav_home, Lucide.Home))
+    add(BottomItem(JobsRoute(), JobsRoute::class, R.string.nav_jobs, Lucide.Briefcase))
+    add(BottomItem(WorkersRoute(), WorkersRoute::class, R.string.nav_workers, Lucide.Users))
     val signedIn = state as? AuthState.SignedIn
     if (signedIn == null || signedIn.isAdmin) {
-        add(BottomItem(TendersRoute, TendersRoute::class, R.string.nav_tendersShort, Icons.Outlined.Description))
+        add(BottomItem(TendersRoute, TendersRoute::class, R.string.nav_tendersShort, Lucide.FileText))
     }
     if (signedIn != null && !signedIn.isAdmin) {
-        add(BottomItem(MessagesRoute, MessagesRoute::class, R.string.nav_messages, Icons.AutoMirrored.Outlined.Chat, unreadMessages))
+        add(BottomItem(MessagesRoute, MessagesRoute::class, R.string.nav_messages, Lucide.MessageCircle, unreadMessages))
     }
     if (signedIn?.isAdmin == true) {
-        add(BottomItem(AdminRoute, AdminRoute::class, R.string.nav_admin, Icons.Outlined.AdminPanelSettings))
+        add(BottomItem(AdminRoute, AdminRoute::class, R.string.nav_admin, Lucide.ShieldCheck))
     } else if (signedIn != null) {
-        add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Icons.Outlined.Dashboard))
+        add(BottomItem(DashboardRoute, DashboardRoute::class, R.string.nav_dashboard, Lucide.LayoutDashboard))
     } else {
-        add(BottomItem(LoginRoute(), LoginRoute::class, R.string.nav_login, Icons.AutoMirrored.Outlined.Login))
+        add(BottomItem(LoginRoute(), LoginRoute::class, R.string.nav_login, Lucide.LogIn))
     }
 }
 
@@ -534,7 +523,7 @@ private fun SignedInOnly(state: AuthState, onSignedOut: () -> Unit, content: @Co
 private fun LanguageMenu(current: AppLanguage, onSelect: (AppLanguage) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.Translate, contentDescription = stringResource(R.string.nav_language)) }
+        IconButton(onClick = { open = true }) { Icon(Lucide.Languages, contentDescription = stringResource(R.string.nav_language)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             AppLanguage.entries.forEach { lang ->
                 DropdownMenuItem(
@@ -551,7 +540,7 @@ private fun LanguageMenu(current: AppLanguage, onSelect: (AppLanguage) -> Unit) 
 private fun ThemeMenu(current: ThemeMode, onSelect: (ThemeMode) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.DarkMode, contentDescription = stringResource(R.string.app_theme)) }
+        IconButton(onClick = { open = true }) { Icon(Lucide.Moon, contentDescription = stringResource(R.string.app_theme)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             ThemeMode.entries.forEach { mode ->
                 DropdownMenuItem(
@@ -644,9 +633,9 @@ private fun NotificationBell(count: Long, onClick: () -> Unit) {
     val described = if (count > 0) "$label (${badgeText(count)})" else label
     IconButton(onClick = onClick) {
         if (count > 0) {
-            BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(Icons.Outlined.Notifications, contentDescription = described) }
+            BadgedBox(badge = { Badge { Text(badgeText(count)) } }) { Icon(Lucide.Bell, contentDescription = described) }
         } else {
-            Icon(Icons.Outlined.Notifications, contentDescription = described)
+            Icon(Lucide.Bell, contentDescription = described)
         }
     }
 }

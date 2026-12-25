@@ -7,10 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -50,8 +46,10 @@ import com.xirfadnet.app.ui.components.TradePicker
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.jobs.publicPagingConfig
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,7 +59,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -99,14 +96,14 @@ fun TendersScreen(onTender: (String) -> Unit, onPost: () -> Unit, viewModel: Ten
     val total by viewModel.total.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
     val lang = currentLanguage()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val postButton: @Composable () -> Unit = {
         Button(
             onClick = onPost,
             modifier = Modifier.heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null)
+            Icon(Lucide.Plus, contentDescription = null)
             Text(stringResource(R.string.tenders_post))
         }
     }
@@ -149,7 +146,7 @@ fun TendersScreen(onTender: (String) -> Unit, onPost: () -> Unit, viewModel: Ten
                     )
                     if (filter.isActive) {
                         TextButton(onClick = viewModel::clear) {
-                            Icon(Icons.Outlined.Close, contentDescription = null)
+                            Icon(Lucide.Close, contentDescription = null)
                             Text(stringResource(R.string.filters_clear))
                         }
                     }
@@ -159,7 +156,7 @@ fun TendersScreen(onTender: (String) -> Unit, onPost: () -> Unit, viewModel: Ten
         empty = {
             EmptyState(
                 stringResource(R.string.tenders_empty),
-                icon = Icons.Outlined.Description,
+                icon = Lucide.FileText,
                 description = stringResource(if (filter.isActive) R.string.filters_tryOther else R.string.tenders_emptyText),
                 action = postButton,
             )

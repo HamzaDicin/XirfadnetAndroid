@@ -2,5 +2,5 @@
 <resources>
     <color name="icon_background">#FFFFFF</color>
     <color name="splash_background">#FFFFFF</color>
-    <color name="window_background">#F8F9FC</color>
+    <color name="window_background">#FFFFFF</color>
 </resources>

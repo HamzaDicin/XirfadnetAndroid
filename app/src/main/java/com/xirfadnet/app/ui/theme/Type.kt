@@ -5,42 +5,52 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.xirfadnet.app.R
 
-/** IBM Plex Sans Arabic for Arabic, as on the website; the system font for Latin languages. */
-val PlexArabic = FontFamily(
-    Font(R.font.ibm_plex_sans_arabic_regular, FontWeight.Normal),
-    Font(R.font.ibm_plex_sans_arabic_medium, FontWeight.Medium),
-    Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.SemiBold),
-    Font(R.font.ibm_plex_sans_arabic_bold, FontWeight.Bold),
+/**
+ * The website's two families in one file per weight: Libre Franklin for Latin letters and
+ * IBM Plex Sans Arabic for Arabic, so names and titles look the same in every language.
+ */
+val XirfadNetSans = FontFamily(
+    Font(R.font.xirfadnet_sans_regular, FontWeight.Normal),
+    Font(R.font.xirfadnet_sans_medium, FontWeight.Medium),
+    Font(R.font.xirfadnet_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.xirfadnet_sans_bold, FontWeight.Bold),
 )
 
+/** Extra line height is shared above and below the text, as in CSS. */
+private val CssLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+
+/** Figures of equal width, for amounts and counts that sit under each other (tabular-nums). */
+val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
+
+/** The website's text sizes on phones. Headings are slightly tightened, except in Arabic. */
 fun typography(arabic: Boolean): Typography {
-    val base = Typography()
-    if (!arabic) return base.withBoldTitles()
-    fun TextStyle.plex() = copy(fontFamily = PlexArabic, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
+    val tight = if (arabic) 0.em else (-0.024).em
+    fun heading(size: Int, line: Int, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
+        fontFamily = XirfadNetSans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tight, lineHeightStyle = CssLineHeight,
+    )
+    fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
+        fontFamily = XirfadNetSans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.em, lineHeightStyle = CssLineHeight,
+    )
     return Typography(
-        displayLarge = base.displayLarge.plex(),
-        displayMedium = base.displayMedium.plex(),
-        displaySmall = base.displaySmall.plex(),
-        headlineLarge = base.headlineLarge.plex(),
-        headlineMedium = base.headlineMedium.plex(),
-        headlineSmall = base.headlineSmall.plex(),
-        titleLarge = base.titleLarge.plex(),
-        titleMedium = base.titleMedium.plex(),
-        titleSmall = base.titleSmall.plex(),
-        bodyLarge = base.bodyLarge.plex(),
-        bodyMedium = base.bodyMedium.plex(),
-        bodySmall = base.bodySmall.plex(),
-        labelLarge = base.labelLarge.plex(),
-        labelMedium = base.labelMedium.plex(),
-        labelSmall = base.labelSmall.plex(),
-    ).withBoldTitles()
+        displayLarge = heading(36, 42),
+        displayMedium = heading(34, 40),
+        displaySmall = heading(32, 36), // home page title
+        headlineLarge = heading(30, 36), // page and section titles
+        headlineMedium = heading(24, 32), // amounts on detail pages
+        headlineSmall = heading(20, 28), // sections inside a page
+        titleLarge = heading(18, 28), // dialogs, smaller sections
+        titleMedium = heading(17, 23), // list rows, cards
+        titleSmall = text(16, 24, FontWeight.SemiBold),
+        bodyLarge = text(16, 24),
+        bodyMedium = text(14, 20),
+        bodySmall = text(13, 18),
+        labelLarge = text(14, 20, FontWeight.SemiBold), // buttons
+        labelMedium = text(12, 16, FontWeight.Medium), // badges
+        labelSmall = text(11, 16, FontWeight.Medium), // bottom bar
+    )
 }
-
-private fun Typography.withBoldTitles() = copy(
-    headlineLarge = headlineLarge.copy(fontWeight = FontWeight.Bold),
-    headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold),
-    headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold),
-    titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold),
-)

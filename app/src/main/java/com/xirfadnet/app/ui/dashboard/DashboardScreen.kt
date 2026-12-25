@@ -17,25 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.MailOutline
-import androidx.compose.material.icons.outlined.ManageAccounts
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -97,7 +78,8 @@ import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.Tone
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 fun roleLabel(role: Role): Int = when (role) {
     Role.Worker -> R.string.roles_worker
@@ -136,7 +118,7 @@ private fun LinkRow(icon: ImageVector, label: Int, onClick: () -> Unit) {
         ) {
             Icon(icon, contentDescription = null)
             Text(stringResource(label), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null)
+            Icon(Lucide.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -176,10 +158,10 @@ fun DashboardScreen(signedIn: AuthState.SignedIn, actions: DashboardActions, vie
                 else -> Unit
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (profile?.role != Role.Admin) LinkRow(Icons.Outlined.Edit, R.string.nav_editProfile, actions.editProfile)
-                LinkRow(Icons.Outlined.ManageAccounts, R.string.nav_accountSettings, actions.account)
-                LinkRow(Icons.Outlined.Info, R.string.nav_about, actions.about)
-                LinkRow(Icons.Outlined.MailOutline, R.string.nav_contact, actions.contact)
+                if (profile?.role != Role.Admin) LinkRow(Lucide.Pencil, R.string.nav_editProfile, actions.editProfile)
+                LinkRow(Lucide.UserCog, R.string.nav_accountSettings, actions.account)
+                LinkRow(Lucide.Info, R.string.nav_about, actions.about)
+                LinkRow(Lucide.Mail, R.string.nav_contact, actions.contact)
             }
         }
     }
@@ -191,7 +173,7 @@ private fun Stat(icon: ImageVector, label: String, value: Long?, modifier: Modif
     val lang = currentLanguage()
     XnCard(modifier, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(icon, accent = false, size = 44.dp)
+            IconTile(icon, size = 44.dp)
             Spacer(Modifier.width(12.dp))
             Column {
                 if (value == null) SkeletonBox(Modifier.size(width = 40.dp, height = 24.dp))
@@ -243,15 +225,15 @@ private fun WorkerDashboardContent(
     }
     StatGrid(
         { m ->
-            Stat(Icons.AutoMirrored.Outlined.Assignment, stringResource(R.string.dashboard_applicationsSent), apps?.size?.toLong(), m, actions.myApplications)
+            Stat(Lucide.ClipboardList, stringResource(R.string.dashboard_applicationsSent), apps?.size?.toLong(), m, actions.myApplications)
         },
         { m ->
-            Stat(Icons.Outlined.CheckCircle, stringResource(R.string.appStatus_accepted),
+            Stat(Lucide.CheckCircle, stringResource(R.string.appStatus_accepted),
                 apps?.count { it.status == ApplicationStatus.Accepted }?.toLong(), m, actions.myApplications)
         },
-        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
+        { m -> Stat(Lucide.MessageCircle, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
         { m ->
-            Stat(Icons.Outlined.StarOutline, stringResource(R.string.dashboard_reviews), worker?.reviewCount?.toLong(), m) {
+            Stat(Lucide.Star, stringResource(R.string.dashboard_reviews), worker?.reviewCount?.toLong(), m) {
                 actions.publicProfile(signedIn.userId)
             }
         },
@@ -264,7 +246,7 @@ private fun WorkerDashboardContent(
             Loadable.Loading -> SkeletonBox(Modifier.fillMaxWidth().height(96.dp))
             is Loadable.Failed -> ErrorState({ actions.myApplications() }, error = a.error)
             is Loadable.Ready -> if (a.value.isEmpty()) {
-                EmptyState(stringResource(R.string.myApps_empty), icon = Icons.Outlined.Inbox, action = {
+                EmptyState(stringResource(R.string.myApps_empty), icon = Lucide.Inbox, action = {
                     Button(onClick = actions.jobs) { Text(stringResource(R.string.myApps_browse)) }
                 })
             } else {
@@ -307,13 +289,13 @@ private fun WorkerDashboardContent(
 private fun SuggestedJobs(worker: WorkerProfile?, suggested: Loadable<List<Job>>, ref: ReferenceData, actions: DashboardActions) {
     SectionHeader(stringResource(R.string.dashboard_suggestedJobs))
     when {
-        worker != null && worker.mainTradeId == null -> EmptyState(stringResource(R.string.dashboard_setTrade), icon = Icons.Outlined.WorkOutline, action = {
+        worker != null && worker.mainTradeId == null -> EmptyState(stringResource(R.string.dashboard_setTrade), icon = Lucide.Briefcase, action = {
             Button(onClick = actions.editProfile) { Text(stringResource(R.string.nav_editProfile)) }
         })
         suggested is Loadable.Loading || worker == null -> CardSkeletons(count = 2)
         suggested is Loadable.Failed -> ErrorState(null, error = suggested.error)
         suggested is Loadable.Ready && suggested.value.isEmpty() ->
-            EmptyState(stringResource(R.string.dashboard_noSuggested), icon = Icons.Outlined.WorkOutline, action = {
+            EmptyState(stringResource(R.string.dashboard_noSuggested), icon = Lucide.Briefcase, action = {
                 OutlinedButton(onClick = actions.jobs) { Text(stringResource(R.string.myApps_browse)) }
             })
         suggested is Loadable.Ready -> suggested.value.forEach { JobCard(it, ref, onClick = { actions.job(it.id) }) }
@@ -322,7 +304,7 @@ private fun SuggestedJobs(worker: WorkerProfile?, suggested: Loadable<List<Job>>
 
 @Composable
 private fun ProfileStrengthCard(signedIn: AuthState.SignedIn, worker: WorkerProfile?, actions: DashboardActions) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val checks = profileChecks(signedIn.profile, worker)
     val pct = profileStrength(checks)
     XnCard(padding = 20.dp) {
@@ -341,7 +323,7 @@ private fun ProfileStrengthCard(signedIn: AuthState.SignedIn, worker: WorkerProf
         checks.forEach { c ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
                 Icon(
-                    if (c.done) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked,
+                    if (c.done) Lucide.CheckCircle else Lucide.Square,
                     contentDescription = null,
                     tint = if (c.done) extra.success else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -358,12 +340,12 @@ private fun ProfileStrengthCard(signedIn: AuthState.SignedIn, worker: WorkerProf
         LoadingButton(stringResource(R.string.nav_editProfile), onClick = actions.editProfile, accent = true)
         if (worker != null && !worker.isVerified) {
             OutlinedButton(onClick = actions.verification, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.ShieldCheck, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.dashboard_getVerified), modifier = Modifier.padding(start = 6.dp))
             }
         }
         OutlinedButton(onClick = actions.tenders, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.FileText, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.tenders_browse), modifier = Modifier.padding(start = 6.dp))
         }
     }
@@ -373,25 +355,25 @@ private fun ProfileStrengthCard(signedIn: AuthState.SignedIn, worker: WorkerProf
 @Composable
 private fun EmployerDashboardContent(state: DashboardState, ref: ReferenceData, actions: DashboardActions) {
     val lang = currentLanguage()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val d = state.employer
     val jobs = (d.jobs as? Loadable.Ready)?.value
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = actions.postJob, colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent)) {
-            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.jobs_post), modifier = Modifier.padding(start = 6.dp))
         }
         OutlinedButton(onClick = actions.workers) {
-            Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Search, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.dashboard_findWorkers), modifier = Modifier.padding(start = 6.dp))
         }
         OutlinedButton(onClick = actions.myTenders) {
-            Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.FileText, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.tenders_myTendersTitle), modifier = Modifier.padding(start = 6.dp))
         }
         if (d.employer != null && !d.employer.isVerified) {
             OutlinedButton(onClick = actions.verification) {
-                Icon(Icons.Outlined.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.ShieldCheck, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.dashboard_getVerified), modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -400,11 +382,11 @@ private fun EmployerDashboardContent(state: DashboardState, ref: ReferenceData, 
     StatGrid(
         { m ->
             val open = jobs?.count { it.status == JobStatus.Open }?.toLong()
-            Stat(Icons.Outlined.WorkOutline, stringResource(R.string.dashboard_openJobs), open, m, actions.myJobs)
+            Stat(Lucide.Briefcase, stringResource(R.string.dashboard_openJobs), open, m, actions.myJobs)
         },
-        { m -> Stat(Icons.Outlined.Groups, stringResource(R.string.dashboard_newApplicants), jobs?.sumOf { it.newApplicants }?.toLong(), m, actions.myJobs) },
-        { m -> Stat(Icons.Outlined.ChatBubbleOutline, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
-        { m -> Stat(Icons.Outlined.FavoriteBorder, stringResource(R.string.favourites_title), d.favourites, m, actions.favourites) },
+        { m -> Stat(Lucide.Users, stringResource(R.string.dashboard_newApplicants), jobs?.sumOf { it.newApplicants }?.toLong(), m, actions.myJobs) },
+        { m -> Stat(Lucide.MessageCircle, stringResource(R.string.dashboard_unreadMessages), state.unread, m, actions.messages) },
+        { m -> Stat(Lucide.Heart, stringResource(R.string.favourites_title), d.favourites, m, actions.favourites) },
     )
     XnCard(padding = 20.dp) {
         val total = jobs?.sumOf { it.applications.size } ?: 0
@@ -417,7 +399,7 @@ private fun EmployerDashboardContent(state: DashboardState, ref: ReferenceData, 
             Loadable.Loading -> SkeletonBox(Modifier.fillMaxWidth().height(96.dp))
             is Loadable.Failed -> ErrorState(null, error = j.error)
             is Loadable.Ready -> if (j.value.isEmpty()) {
-                EmptyState(stringResource(R.string.myJobs_empty), icon = Icons.Outlined.WorkOutline, description = stringResource(R.string.myJobs_emptyText))
+                EmptyState(stringResource(R.string.myJobs_empty), icon = Lucide.Briefcase, description = stringResource(R.string.myJobs_emptyText))
             } else {
                 j.value.take(RECENT_JOBS).forEachIndexed { i, job ->
                     if (i > 0) HorizontalDivider()

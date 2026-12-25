@@ -19,18 +19,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -73,16 +67,16 @@ import com.xirfadnet.app.ui.components.PickerOption
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
-import androidx.compose.material3.OutlinedTextField
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class VerificationState(
     val kinds: List<DocKind> = emptyList(),
@@ -201,7 +195,7 @@ fun VerificationScreen(onMessage: (String) -> Unit, viewModel: VerificationViewM
                 Loadable.Loading -> item { CardSkeletons(count = 2) }
                 is Loadable.Failed -> item { ErrorState({ viewModel.load() }, error = d.error) }
                 is Loadable.Ready -> if (d.value.isEmpty()) {
-                    item { EmptyState(stringResource(R.string.verification_noDocs), icon = Icons.Outlined.Description) }
+                    item { EmptyState(stringResource(R.string.verification_noDocs), icon = Lucide.FileText) }
                 } else {
                     items(d.value, key = { it.id }) { DocumentRow(it) { viewModel.delete(it) } }
                 }
@@ -212,12 +206,12 @@ fun VerificationScreen(onMessage: (String) -> Unit, viewModel: VerificationViewM
 
 @Composable
 private fun VerifiedBanner() {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(extra.success.copy(alpha = 0.1f)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Verified, contentDescription = null, tint = extra.success, modifier = Modifier.size(24.dp))
+        Icon(Lucide.BadgeCheck, contentDescription = null, tint = extra.success, modifier = Modifier.size(24.dp))
         Spacer(Modifier.width(12.dp))
         Text(stringResource(R.string.verification_verified), color = extra.success, fontWeight = FontWeight.Medium)
     }
@@ -228,7 +222,7 @@ private fun UploadCard(state: VerificationState, viewModel: VerificationViewMode
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) viewModel.setFile(uri) }
     XnCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.VerifiedUser, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Lucide.ShieldCheck, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(stringResource(R.string.verification_uploadTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 8.dp))
         }
@@ -242,12 +236,12 @@ private fun UploadCard(state: VerificationState, viewModel: VerificationViewMode
         Text(stringResource(R.string.verification_file), style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { launcher.launch(arrayOf("image/*", "application/pdf")) }) {
-                Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.app_chooseFile), modifier = Modifier.padding(start = 6.dp))
             }
             if (state.file != null) {
                 Text(state.fileName.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                IconButton(onClick = { viewModel.setFile(null) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.app_removeFile)) }
+                IconButton(onClick = { viewModel.setFile(null) }) { Icon(Lucide.Close, contentDescription = stringResource(R.string.app_removeFile)) }
             }
         }
         Text(stringResource(R.string.verification_fileHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -279,7 +273,7 @@ private fun DocumentRow(doc: VerificationDocument, onDelete: () -> Unit) {
     XnCard {
         Row(verticalAlignment = Alignment.Top) {
             Icon(
-                Icons.Outlined.Description,
+                Lucide.FileText,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp),
@@ -301,7 +295,7 @@ private fun DocumentRow(doc: VerificationDocument, onDelete: () -> Unit) {
                 }
             }
             if (doc.status == DocStatus.Pending) {
-                IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.common_delete)) }
+                IconButton(onClick = onDelete) { Icon(Lucide.Trash, contentDescription = stringResource(R.string.common_delete)) }
             }
         }
     }

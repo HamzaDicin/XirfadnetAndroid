@@ -3,10 +3,6 @@ package com.xirfadnet.app.ui.jobs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +31,7 @@ import com.xirfadnet.app.ui.components.Picker
 import com.xirfadnet.app.ui.components.PickerOption
 import com.xirfadnet.app.ui.components.TradePicker
 import com.xirfadnet.app.ui.components.currentLanguage
+import com.xirfadnet.app.ui.theme.Lucide
 
 @Composable
 fun PageTitle(title: String, subtitle: String? = null) {
@@ -66,9 +63,9 @@ fun JobsScreen(onJob: (String) -> Unit, viewModel: JobsViewModel = hiltViewModel
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         placeholder = { Text(stringResource(R.string.jobs_searchPlaceholder)) },
-                        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                        leadingIcon = { Icon(Lucide.Search, contentDescription = null) },
                         trailingIcon = if (query.isNotEmpty()) {
-                            { IconButton(onClick = { viewModel.setQuery("") }) { Icon(Icons.Outlined.Close,
+                            { IconButton(onClick = { viewModel.setQuery("") }) { Icon(Lucide.Close,
                                 contentDescription = stringResource(R.string.filters_clear)) } }
                         } else {
                             null
@@ -90,7 +87,7 @@ fun JobsScreen(onJob: (String) -> Unit, viewModel: JobsViewModel = hiltViewModel
                     )
                     if (filter.isActive || query.isNotBlank()) {
                         TextButton(onClick = viewModel::clear) {
-                            Icon(Icons.Outlined.Close, contentDescription = null)
+                            Icon(Lucide.Close, contentDescription = null)
                             Text(stringResource(R.string.filters_clear))
                         }
                     }
@@ -100,7 +97,7 @@ fun JobsScreen(onJob: (String) -> Unit, viewModel: JobsViewModel = hiltViewModel
         empty = {
             EmptyState(
                 stringResource(R.string.jobs_empty),
-                icon = Icons.Outlined.WorkOutline,
+                icon = Lucide.Briefcase,
                 description = stringResource(if (filter.isActive) R.string.filters_tryOther else R.string.jobs_emptyText),
                 action = if (filter.isActive) {
                     { OutlinedButton(onClick = viewModel::clear) { Text(stringResource(R.string.filters_clear)) } }

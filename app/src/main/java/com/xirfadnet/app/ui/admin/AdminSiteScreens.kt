@@ -14,14 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -85,7 +77,8 @@ import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.tradeIcon
 import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.navigation.AdminNamedRoute
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +136,7 @@ fun AdminNamedScreen(message: (String) -> Unit, viewModel: AdminNamedViewModel =
     val rows by viewModel.rows.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val isTrade = viewModel.table == NamedTable.Trades
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     var editing by remember { mutableStateOf<NamedEdit?>(null) }
     AdminEvents(viewModel, message)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -156,14 +149,14 @@ fun AdminNamedScreen(message: (String) -> Unit, viewModel: AdminNamedViewModel =
             modifier = Modifier.heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null)
+            Icon(Lucide.Plus, contentDescription = null)
             Text(stringResource(R.string.admin_named_add))
         }
         when (val r = rows) {
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::load, error = r.error)
             is Loadable.Ready -> if (r.value.isEmpty()) {
-                EmptyState(stringResource(R.string.admin_noData), icon = Icons.Outlined.Place)
+                EmptyState(stringResource(R.string.admin_noData), icon = Lucide.MapPin)
             } else {
                 r.value.forEach { row -> NamedRowCard(row, isTrade, onToggle = { viewModel.toggle(row) }, onEdit = { editing = NamedEdit.of(row) }) }
             }
@@ -181,7 +174,7 @@ private fun NamedRowCard(row: NamedRow, isTrade: Boolean, onToggle: () -> Unit, 
     val lang = currentLanguage()
     XnCard(padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(if (isTrade) tradeIcon(row.icon) else Icons.Outlined.Place, accent = false, size = 40.dp)
+            IconTile(if (isTrade) tradeIcon(row.icon) else Lucide.MapPin, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -194,7 +187,7 @@ private fun NamedRowCard(row: NamedRow, isTrade: Boolean, onToggle: () -> Unit, 
             }
             val active = stringResource(R.string.admin_named_active)
             Switch(checked = row.isActive, onCheckedChange = { onToggle() }, modifier = Modifier.semantics { contentDescription = active })
-            AdminIconAction(Icons.Outlined.Edit, stringResource(R.string.common_edit), onEdit)
+            AdminIconAction(Lucide.Pencil, stringResource(R.string.common_edit), onEdit)
         }
     }
 }
@@ -275,7 +268,7 @@ fun AdminInboxScreen(message: (String) -> Unit, viewModel: AdminInboxViewModel =
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::load, error = r.error)
             is Loadable.Ready -> if (r.value.isEmpty()) {
-                EmptyState(stringResource(R.string.admin_inbox_empty), icon = Icons.Outlined.Inbox)
+                EmptyState(stringResource(R.string.admin_inbox_empty), icon = Lucide.Inbox)
             } else {
                 r.value.forEach { m -> MessageCard(m, onRead = { viewModel.toggleRead(m) }, onDelete = { viewModel.delete(m) }) }
             }
@@ -290,7 +283,7 @@ private val Ltr = TextStyle(textDirection = TextDirection.Ltr)
 private fun MessageCard(m: ContactMessage, onRead: () -> Unit, onDelete: () -> Unit) {
     val lang = currentLanguage()
     val context = LocalContext.current
-    val unread = if (m.isRead) Modifier else Modifier.background(LocalExtraColors.current.accent.copy(alpha = UNREAD_ALPHA), MaterialTheme.shapes.large)
+    val unread = if (m.isRead) Modifier else Modifier.background(siteColors.accent.copy(alpha = UNREAD_ALPHA), MaterialTheme.shapes.large)
     XnCard(modifier = unread, padding = 12.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
@@ -304,13 +297,13 @@ private fun MessageCard(m: ContactMessage, onRead: () -> Unit, onDelete: () -> U
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (phoneAccount == null) {
                     TextButton(onClick = { Intents.email(context, m.email) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Mail, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(m.email, style = MaterialTheme.typography.bodySmall.merge(Ltr), modifier = Modifier.padding(start = 4.dp))
                     }
                 }
                 (m.phone?.takeIf { it.isNotBlank() } ?: phoneAccount)?.let { phone ->
                     TextButton(onClick = { Intents.dial(context, phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.Phone, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(phone, style = MaterialTheme.typography.bodySmall.merge(Ltr), modifier = Modifier.padding(start = 4.dp))
                     }
                 }
@@ -319,7 +312,7 @@ private fun MessageCard(m: ContactMessage, onRead: () -> Unit, onDelete: () -> U
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AdminAction(stringResource(if (m.isRead) R.string.admin_inbox_markUnread else R.string.admin_inbox_markRead), onRead)
                 TextButton(onClick = onDelete, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 4.dp))
                 }
             }

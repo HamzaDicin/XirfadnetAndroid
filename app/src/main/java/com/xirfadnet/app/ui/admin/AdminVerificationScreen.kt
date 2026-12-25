@@ -22,12 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -82,6 +76,7 @@ import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -243,7 +238,7 @@ fun AdminVerificationScreen(actions: AdminVerificationActions, viewModel: AdminV
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::load, error = docs.error)
             is Loadable.Ready -> if (docs.value.isEmpty()) {
-                EmptyState(stringResource(R.string.admin_verification_empty), icon = Icons.Outlined.FactCheck)
+                EmptyState(stringResource(R.string.admin_verification_empty), icon = Lucide.FileCheck)
             } else {
                 docs.value.forEach { d ->
                     DocumentRow(
@@ -276,7 +271,7 @@ private fun DocumentRow(d: AdminDocument, busy: Boolean, onUser: () -> Unit, onV
                         val name = d.user?.fullName.orEmpty()
                         if (d.user?.role == Role.Worker) {
                             Text(name, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 4.dp))
-                            AdminIconAction(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.common_view), onUser)
+                            AdminIconAction(Lucide.ExternalLink, stringResource(R.string.common_view), onUser)
                         } else {
                             Text(name, fontWeight = FontWeight.SemiBold)
                         }
@@ -306,19 +301,19 @@ private fun DocumentRow(d: AdminDocument, busy: Boolean, onUser: () -> Unit, onV
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 DocStatusBadge(d.status)
-                AdminAction(stringResource(R.string.admin_verification_view), onView, icon = Icons.Outlined.Visibility)
+                AdminAction(stringResource(R.string.admin_verification_view), onView, icon = Lucide.Eye)
                 if (d.status != DocStatus.Approved) AdminAction(
                     stringResource(R.string.admin_verification_approve),
                     onApprove,
                     ActionTone.Success,
-                    Icons.Outlined.Check,
+                    Lucide.Check,
                     !busy,
                 )
                 if (d.status != DocStatus.Rejected) AdminAction(
                     stringResource(R.string.admin_verification_reject),
                     onReject,
                     ActionTone.Outline,
-                    Icons.Outlined.Close,
+                    Lucide.Close,
                 )
             }
         }
@@ -335,11 +330,11 @@ private fun PreviewDialog(preview: Preview, onOpen: () -> Unit, onClose: () -> U
                 TopAppBar(
                     title = { Text(title) },
                     navigationIcon = {
-                        IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_close)) }
+                        IconButton(onClick = onClose) { Icon(Lucide.Close, contentDescription = stringResource(R.string.common_close)) }
                     },
                     actions = {
                         IconButton(onClick = onOpen) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = stringResource(R.string.app_adminOpenWith))
+                            Icon(Lucide.ExternalLink, contentDescription = stringResource(R.string.app_adminOpenWith))
                         }
                     },
                 )

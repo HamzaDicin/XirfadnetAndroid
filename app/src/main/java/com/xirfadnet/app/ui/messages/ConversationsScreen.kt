@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -52,15 +50,16 @@ import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class ConversationsState(val userId: String? = null, val inbox: Loadable<Inbox> = Loadable.Loading, val refreshing: Boolean = false)
 
@@ -114,7 +113,7 @@ fun ConversationsScreen(onChat: (String) -> Unit, viewModel: ConversationsViewMo
                         EmptyState(
                             stringResource(R.string.messages_empty),
                             Modifier.padding(16.dp),
-                            icon = Icons.AutoMirrored.Outlined.Chat,
+                            icon = Lucide.MessageCircle,
                             description = stringResource(R.string.messages_emptyText),
                         )
                     }
@@ -132,7 +131,7 @@ fun ConversationsScreen(onChat: (String) -> Unit, viewModel: ConversationsViewMo
 @Composable
 private fun ConversationRow(c: Conversation, userId: String, unread: Int, onClick: () -> Unit) {
     val lang = currentLanguage()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val other = c.other(userId)
     val name = other?.fullName?.ifBlank { null } ?: stringResource(R.string.common_someone)
     Row(

@@ -13,11 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,7 +57,8 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -131,7 +127,7 @@ data class MyTendersActions(val post: () -> Unit, val manage: (String) -> Unit, 
 @Composable
 fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             PageTitle(stringResource(R.string.tenders_myTendersTitle), stringResource(R.string.tenders_myTendersSubtitle))
@@ -140,14 +136,14 @@ fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = h
                 modifier = Modifier.heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
+                Icon(Lucide.Plus, contentDescription = null)
                 Text(stringResource(R.string.tenders_post))
             }
             when (val m = state.mine) {
                 Loadable.Loading -> CardSkeletons(count = 2)
                 is Loadable.Failed -> ErrorState(viewModel::load, error = m.error)
                 is Loadable.Ready -> if (m.value.isEmpty) {
-                    EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Icons.Outlined.Description)
+                    EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Lucide.FileText)
                 } else {
                     m.value.own.forEach { OwnTender(it, actions) }
                     m.value.saved.forEach { SavedRow(it, actions) }
@@ -161,7 +157,7 @@ fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = h
                     Loadable.Loading -> CardSkeletons(count = 2)
                     is Loadable.Failed -> ErrorState(viewModel::load, error = b.error)
                     is Loadable.Ready -> if (b.value.isEmpty()) {
-                        EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Icons.AutoMirrored.Outlined.Send, action = {
+                        EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Lucide.Send, action = {
                             OutlinedButton(onClick = actions.browse) { Text(stringResource(R.string.tenders_browse)) }
                         })
                     } else {
@@ -176,7 +172,7 @@ fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = h
 @Composable
 private fun ManageButton(token: String, actions: MyTendersActions, primary: Boolean) {
     val content: @Composable () -> Unit = {
-        Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Lucide.Key, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.tenders_manage), modifier = Modifier.padding(start = 6.dp))
     }
     if (primary) {

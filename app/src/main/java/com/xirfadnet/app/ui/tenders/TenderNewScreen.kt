@@ -19,12 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -57,7 +51,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
-import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.core.i18n.Txt
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.UiText
@@ -82,7 +75,9 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.whatsappLink
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.navigation.SiteUrls
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.DateField
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
@@ -268,7 +263,7 @@ fun TenderNewScreen(actions: TenderNewActions, viewModel: TenderNewViewModel = h
             if (!state.signedIn) {
                 InfoBox {
                     Row {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.tenders_noAccountNote), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -336,12 +331,12 @@ private fun ContactFields(state: TenderNewState, viewModel: TenderNewViewModel) 
 @Composable
 private fun Posted(posted: PostedTender, link: String, actions: TenderNewActions) {
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val copied = stringResource(R.string.tenders_copied)
     val waText = Txt.tenders_waSelf(link).resolve(context)
     XnCard(padding = 24.dp) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(56.dp))
+            Icon(Lucide.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(12.dp))
             Text(stringResource(R.string.tenders_postedTitle), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
@@ -359,7 +354,7 @@ private fun Posted(posted: PostedTender, link: String, actions: TenderNewActions
                 .padding(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Key, contentDescription = null, tint = extra.accent, modifier = Modifier.size(20.dp))
+                Icon(Lucide.Key, contentDescription = null, tint = extra.accent, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.tenders_manageLinkTitle), fontWeight = FontWeight.SemiBold)
             }
@@ -379,7 +374,7 @@ private fun Posted(posted: PostedTender, link: String, actions: TenderNewActions
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { copy(context, link); actions.message(copied) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_copyLink), modifier = Modifier.padding(start = 6.dp))
                 }
                 Button(
@@ -388,7 +383,7 @@ private fun Posted(posted: PostedTender, link: String, actions: TenderNewActions
                     colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = Color.White),
                 ) { Text(stringResource(R.string.app_whatsapp)) }
                 Button(onClick = { actions.manage(posted.token) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.ExternalLink, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_openManage), modifier = Modifier.padding(start = 6.dp))
                 }
             }

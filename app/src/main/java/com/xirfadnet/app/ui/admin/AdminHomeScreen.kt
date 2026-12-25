@@ -8,20 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FactCheck
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,6 +37,7 @@ import com.xirfadnet.app.ui.components.Tone
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.navigation.badgeText
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -113,18 +100,18 @@ fun AdminHomeScreen(name: String, onOpen: (AdminDestination) -> Unit, viewModel:
         onPauseOrDispose { }
     }
     val items = listOf(
-        MenuItem(AdminDestination.Overview, R.string.admin_nav_overview, Icons.Outlined.BarChart),
-        MenuItem(AdminDestination.Users, R.string.admin_nav_users, Icons.Outlined.People),
-        MenuItem(AdminDestination.Verification, R.string.admin_nav_verification, Icons.Outlined.FactCheck, badges.verification),
-        MenuItem(AdminDestination.Jobs, R.string.admin_nav_jobs, Icons.Outlined.WorkOutline, badges.jobs),
-        MenuItem(AdminDestination.Tenders, R.string.admin_nav_tenders, Icons.Outlined.Description, badges.tenders),
-        MenuItem(AdminDestination.Reports, R.string.admin_nav_reports, Icons.Outlined.Flag, badges.reports),
-        MenuItem(AdminDestination.Reviews, R.string.admin_nav_reviews, Icons.Outlined.StarOutline),
-        MenuItem(AdminDestination.Named(NamedTable.Trades), R.string.admin_nav_trades, Icons.Outlined.Build),
-        MenuItem(AdminDestination.Named(NamedTable.Locations), R.string.admin_nav_locations, Icons.Outlined.Place),
-        MenuItem(AdminDestination.Inbox, R.string.admin_nav_inbox, Icons.Outlined.Inbox, badges.inbox),
-        MenuItem(AdminDestination.Settings, R.string.admin_nav_settings, Icons.Outlined.Settings),
-        MenuItem(AdminDestination.Account, R.string.common_myAccount, Icons.Outlined.AccountCircle),
+        MenuItem(AdminDestination.Overview, R.string.admin_nav_overview, Lucide.BarChart),
+        MenuItem(AdminDestination.Users, R.string.admin_nav_users, Lucide.Users),
+        MenuItem(AdminDestination.Verification, R.string.admin_nav_verification, Lucide.FileCheck, badges.verification),
+        MenuItem(AdminDestination.Jobs, R.string.admin_nav_jobs, Lucide.Briefcase, badges.jobs),
+        MenuItem(AdminDestination.Tenders, R.string.admin_nav_tenders, Lucide.FileText, badges.tenders),
+        MenuItem(AdminDestination.Reports, R.string.admin_nav_reports, Lucide.Flag, badges.reports),
+        MenuItem(AdminDestination.Reviews, R.string.admin_nav_reviews, Lucide.Star),
+        MenuItem(AdminDestination.Named(NamedTable.Trades), R.string.admin_nav_trades, Lucide.Wrench),
+        MenuItem(AdminDestination.Named(NamedTable.Locations), R.string.admin_nav_locations, Lucide.MapPin),
+        MenuItem(AdminDestination.Inbox, R.string.admin_nav_inbox, Lucide.Inbox, badges.inbox),
+        MenuItem(AdminDestination.Settings, R.string.admin_nav_settings, Lucide.Settings),
+        MenuItem(AdminDestination.Account, R.string.common_myAccount, Lucide.User),
     )
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PageTitle(stringResource(R.string.app_adminMenuTitle), name.ifBlank { null })
@@ -138,11 +125,11 @@ private fun MenuRow(item: MenuItem, onOpen: (AdminDestination) -> Unit) {
     val described = if (item.count > 0) "$label (${badgeText(item.count)})" else label
     XnCard(onClick = { onOpen(item.destination) }, padding = 12.dp, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = described }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(item.icon, accent = false, size = 40.dp)
+            IconTile(item.icon, size = 40.dp)
             Spacer(Modifier.width(12.dp))
             Text(label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (item.count > 0) Pill(item.count.toString(), Tone.Accent)
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

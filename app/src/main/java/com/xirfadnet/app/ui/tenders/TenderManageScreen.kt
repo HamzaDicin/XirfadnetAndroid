@@ -15,16 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -95,7 +85,8 @@ import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
 import com.xirfadnet.app.ui.navigation.TenderManageRoute
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.delay
@@ -237,7 +228,7 @@ fun TenderManageScreen(actions: TenderManageActions, viewModel: TenderManageView
             is Loadable.Ready -> {
                 val m = d.value
                 if (m == null) {
-                    EmptyState(stringResource(R.string.tenders_manageInvalid), icon = Icons.Outlined.Key, action = {
+                    EmptyState(stringResource(R.string.tenders_manageInvalid), icon = Lucide.Key, action = {
                         Button(onClick = actions.backToList) { Text(stringResource(R.string.tenders_backToList)) }
                     })
                 } else {
@@ -254,7 +245,7 @@ private fun Manage(m: ManagedTender, ref: ReferenceData, busy: Boolean, viewMode
     var sort by rememberSaveable { mutableStateOf(QuoteSort.Newest) }
     InfoBox {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.tenders_managePrivate), style = MaterialTheme.typography.bodyMedium)
         }
@@ -276,7 +267,7 @@ private fun Manage(m: ManagedTender, ref: ReferenceData, busy: Boolean, viewMode
         }
     }
     if (bids.isEmpty()) {
-        EmptyState(stringResource(R.string.tenders_noQuotes), icon = Icons.Outlined.Description, description = stringResource(R.string.tenders_noQuotesText))
+        EmptyState(stringResource(R.string.tenders_noQuotes), icon = Lucide.FileText, description = stringResource(R.string.tenders_noQuotesText))
     } else {
         bids.forEach { BidCard(it, m.tender.title, ref, actions) }
     }
@@ -306,7 +297,7 @@ private fun TenderHeader(
     val x = m.tender
     val lang = currentLanguage()
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TenderStatusBadge(x.status)
@@ -332,7 +323,7 @@ private fun TenderHeader(
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (x.isApproved) {
                 OutlinedButton(onClick = { actions.viewPublic(x.id) }) {
-                    Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Eye, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_viewPublic), modifier = Modifier.padding(start = 6.dp))
                 }
             }
@@ -342,21 +333,21 @@ private fun TenderHeader(
                     enabled = !busy,
                     colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = Color.White),
                 ) {
-                    Icon(Icons.Outlined.EmojiEvents, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Award, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_markAwarded), modifier = Modifier.padding(start = 6.dp))
                 }
                 OutlinedButton(onClick = { viewModel.setStatus(TenderStatus.Closed) }, enabled = !busy) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_close), modifier = Modifier.padding(start = 6.dp))
                 }
             } else {
                 OutlinedButton(onClick = { viewModel.setStatus(TenderStatus.Open) }, enabled = !busy) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.tenders_reopen), modifier = Modifier.padding(start = 6.dp))
                 }
             }
             TextButton(onClick = onDelete, enabled = !busy) {
-                Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -368,7 +359,7 @@ private fun TenderHeader(
 private fun BidCard(b: ManagedBid, title: String, ref: ReferenceData, actions: TenderManageActions) {
     val lang = currentLanguage()
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val isWorker = b.role == Role.Worker
     XnCard(padding = 16.dp, onClick = if (isWorker) ({ actions.worker(b.bidderId) }) else null) {
         Row(verticalAlignment = Alignment.Top) {
@@ -389,7 +380,7 @@ private fun BidCard(b: ManagedBid, title: String, ref: ReferenceData, actions: T
                     color = MaterialTheme.colorScheme.primary)
                 b.durationDays?.let { days ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(16.dp),
+                        Icon(Lucide.Clock, contentDescription = null, modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(pluralStringResource(R.plurals.duration_days, days, days), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
@@ -410,7 +401,7 @@ private fun BidCard(b: ManagedBid, title: String, ref: ReferenceData, actions: T
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             b.phone?.takeIf { it.isNotBlank() }?.let { phone ->
                 OutlinedButton(onClick = { Intents.dial(context, phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(phone, style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr), modifier = Modifier.padding(start = 6.dp))
                 }
             }

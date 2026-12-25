@@ -10,18 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.HighlightOff
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.StarOutline
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -66,6 +54,7 @@ import com.xirfadnet.app.ui.components.Tone
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,7 +113,7 @@ fun AdminReportsScreen(actions: AdminReportsActions, viewModel: AdminReportsView
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::load, error = rows.error)
             is Loadable.Ready -> if (rows.value.isEmpty()) {
-                EmptyState(stringResource(R.string.admin_reports_empty), icon = Icons.Outlined.Flag)
+                EmptyState(stringResource(R.string.admin_reports_empty), icon = Lucide.Flag)
             } else {
                 rows.value.forEach { r -> ReportCard(r, notes[r.id].orEmpty(), { notes[r.id] = it }, viewModel, actions) }
             }
@@ -175,24 +164,24 @@ private fun ReportCard(r: AdminReport, note: String, onNote: (String) -> Unit, v
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     r.targetUser?.takeIf { !it.isSuspended }?.let { u ->
-                        AdminAction(stringResource(R.string.admin_users_suspend), { viewModel.suspend(u.id) }, ActionTone.Danger, Icons.Outlined.Block)
+                        AdminAction(stringResource(R.string.admin_users_suspend), { viewModel.suspend(u.id) }, ActionTone.Danger, Lucide.Ban)
                     }
                     r.targetTender?.takeIf { it.status != "closed" }?.let { t ->
-                        AdminAction(stringResource(R.string.admin_reports_hideJob), { viewModel.hideTender(t.id) }, ActionTone.Danger, Icons.Outlined.Block)
+                        AdminAction(stringResource(R.string.admin_reports_hideJob), { viewModel.hideTender(t.id) }, ActionTone.Danger, Lucide.Ban)
                     }
                     r.targetJob?.takeIf { it.status != "closed" }?.let { j ->
-                        AdminAction(stringResource(R.string.admin_reports_hideJob), { viewModel.hideJob(j.id) }, ActionTone.Danger, Icons.Outlined.Block)
+                        AdminAction(stringResource(R.string.admin_reports_hideJob), { viewModel.hideJob(j.id) }, ActionTone.Danger, Lucide.Ban)
                     }
                     AdminAction(
                         stringResource(R.string.admin_reports_resolve),
                         { viewModel.setStatus(r, ReportStatus.Resolved, note) },
                         ActionTone.Success,
-                        Icons.Outlined.CheckCircle,
+                        Lucide.CheckCircle,
                     )
                     AdminAction(
                         stringResource(R.string.admin_reports_dismiss),
                         { viewModel.setStatus(r, ReportStatus.Dismissed, note) },
-                        icon = Icons.Outlined.HighlightOff,
+                        icon = Lucide.XCircle,
                     )
                 }
             } else {
@@ -210,12 +199,12 @@ private fun ReportTargetLine(r: AdminReport, actions: AdminReportsActions) {
     val deleted = stringResource(R.string.admin_reports_deleted)
     val (icon: ImageVector, label: String, open: (() -> Unit)?) = when (r.targetType) {
         ReportTarget.User -> Triple(
-            Icons.Outlined.Person,
+            Lucide.User,
             r.targetUser?.fullName ?: deleted,
             r.targetUser?.takeIf { it.role == Role.Worker }?.let { u -> { actions.worker(u.id) } },
         )
-        ReportTarget.Tender -> Triple(Icons.Outlined.Description, r.targetTender?.title ?: deleted, r.targetTender?.let { t -> { actions.tender(t.id) } })
-        ReportTarget.Job -> Triple(Icons.Outlined.WorkOutline, r.targetJob?.title ?: deleted, r.targetJob?.let { j -> { actions.job(j.id) } })
+        ReportTarget.Tender -> Triple(Lucide.FileText, r.targetTender?.title ?: deleted, r.targetTender?.let { t -> { actions.tender(t.id) } })
+        ReportTarget.Job -> Triple(Lucide.Briefcase, r.targetJob?.title ?: deleted, r.targetJob?.let { j -> { actions.job(j.id) } })
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
@@ -278,7 +267,7 @@ fun AdminReviewsScreen(worker: (String) -> Unit, message: (String) -> Unit, view
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::load, error = rows.error)
             is Loadable.Ready -> if (rows.value.isEmpty()) {
-                EmptyState(stringResource(R.string.reviews_empty), icon = Icons.Outlined.StarOutline)
+                EmptyState(stringResource(R.string.reviews_empty), icon = Lucide.Star)
             } else {
                 rows.value.forEach { r -> ReviewCard(r, worker, onToggle = { viewModel.toggle(r) }, onDelete = { deleting = r }) }
             }
@@ -325,9 +314,9 @@ private fun ReviewCard(r: AdminReview, worker: (String) -> Unit, onToggle: () ->
                 AdminAction(
                     stringResource(if (r.isHidden) R.string.admin_reviews_show else R.string.admin_reviews_hide),
                     onToggle,
-                    icon = if (r.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    icon = if (r.isHidden) Lucide.Eye else Lucide.EyeOff,
                 )
-                AdminIconAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), onDelete, danger = true)
+                AdminIconAction(Lucide.Trash, stringResource(R.string.common_delete), onDelete, danger = true)
             }
         }
     }

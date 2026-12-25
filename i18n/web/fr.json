@@ -77,7 +77,6 @@
   },
   "home": {
     "hero": {
-      "badge": "Des professionnels du BTP vérifiés à Djibouti",
       "title": "Trouvez des ouvriers qualifiés —",
       "titleAccent": "ou votre prochain chantier.",
       "subtitle": "Maçons, électriciens, plombiers, soudeurs et bien d'autres, de Djibouti-ville à Tadjourah. Publiez une offre en quelques minutes ou montrez votre savoir-faire à des centaines d'employeurs.",
@@ -114,8 +113,7 @@
     },
     "trades": {
       "title": "Métiers populaires",
-      "subtitle": "Les bonnes compétences pour chaque étape de votre projet.",
-      "counts": "{{workers}} ouvriers · {{jobs}} offres"
+      "subtitle": "Les bonnes compétences pour chaque étape de votre projet."
     },
     "featured": {
       "title": "Ouvriers à la une",
@@ -136,6 +134,18 @@
     "tenders": {
       "title": "Vous avez un petit projet ?",
       "text": "Publiez gratuitement un appel d'offres — sans créer de compte — et recevez des devis d'ouvriers et d'entreprises locales."
+    },
+    "trust": {
+      "title": "Savoir à qui vous avez affaire",
+      "text": "Avant d'appeler, vous voyez ce qui compte : l'identité, l'expérience et l'avis des employeurs précédents.",
+      "t1Title": "Identité contrôlée",
+      "t1Text": "Le badge Vérifié est accordé par notre équipe après examen d'une pièce d'identité ou d'un certificat.",
+      "t2Title": "Des avis liés à de vrais chantiers",
+      "t2Text": "Seul un employeur qui a accepté l'ouvrier et terminé le chantier avec lui peut laisser un avis.",
+      "t3Title": "Contact direct, sans frais cachés",
+      "t3Text": "Vous échangez dans l'application, par téléphone ou sur WhatsApp, sans intermédiaire.",
+      "t4Title": "Signalements examinés",
+      "t4Text": "Un profil ou une offre vous semble douteux ? Signalez-le : un administrateur l'examine."
     }
   },
   "jobs": {
@@ -147,6 +157,9 @@
     "post": "Publier une offre",
     "payDaily": "Paie journalière",
     "payFixed": "Prix forfaitaire",
+    "count_one": "{{count}} offre",
+    "count_many": "{{count}} offres",
+    "count_other": "{{count}} offres",
     "workersNeeded_one": "{{count}} ouvrier",
     "workersNeeded_many": "{{count}} ouvriers",
     "workersNeeded_other": "{{count}} ouvriers",
@@ -164,7 +177,10 @@
     "yourJob": "Votre offre",
     "viewApplicants": "Voir les candidats",
     "messageEmployer": "Écrire à l'employeur",
-    "postedBy": "Publiée par"
+    "postedBy": "Publiée par",
+    "listen": "Écouter l'offre",
+    "stopListening": "Arrêter",
+    "apply": "Postuler"
   },
   "duration": {
     "days_one": "{{count}} jour",

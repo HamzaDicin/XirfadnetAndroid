@@ -23,13 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -77,7 +70,8 @@ import com.xirfadnet.app.ui.components.TradePicker
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 data class ProfileEditActions(
     val viewPublic: (String) -> Unit,
@@ -103,7 +97,7 @@ fun ProfileEditScreen(actions: ProfileEditActions, viewModel: ProfileEditViewMod
                 else -> {
                     if (state.role == Role.Worker) {
                         OutlinedButton(onClick = { actions.viewPublic(state.userId) }) {
-                            Icon(Icons.Outlined.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Eye, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(stringResource(R.string.profile_viewPublic), modifier = Modifier.padding(start = 6.dp))
                         }
                     }
@@ -127,7 +121,7 @@ fun ProfileEditScreen(actions: ProfileEditActions, viewModel: ProfileEditViewMod
 private fun AvatarCard(state: ProfileEditState, viewModel: ProfileEditViewModel) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(viewModel::changeAvatar) }
     val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box {
@@ -141,7 +135,7 @@ private fun AvatarCard(state: ProfileEditState, viewModel: ProfileEditViewModel)
                     modifier = Modifier.align(Alignment.BottomEnd).size(36.dp).border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.profile_changePhoto), modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Camera, contentDescription = stringResource(R.string.profile_changePhoto), modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -230,10 +224,10 @@ private fun WorkerFields(state: ProfileEditState, ref: ReferenceData, viewModel:
 
 @Composable
 private fun CertificatesCard(state: ProfileEditState, viewModel: ProfileEditViewModel, actions: ProfileEditActions) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.WorkspacePremium, contentDescription = null, tint = extra.accent)
+            Icon(Lucide.Award, contentDescription = null, tint = extra.accent)
             Text(stringResource(R.string.workers_certificates), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.semantics { heading() })
         }
@@ -253,7 +247,7 @@ private fun CertificatesCard(state: ProfileEditState, viewModel: ProfileEditView
                         { v -> viewModel.edit { f -> f.copy(certificates = f.certificates.replace(i) { it.copy(year = v.filter(Char::isDigit)) }) } },
                         R.string.fields_certYear, error = state.errors["cert.$i.year"], keyboardType = KeyboardType.Number, modifier = Modifier.weight(1f))
                     IconButton(onClick = { viewModel.removeCertificate(i) }) {
-                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.common_delete))
+                        Icon(Lucide.Trash, contentDescription = stringResource(R.string.common_delete))
                     }
                 }
             }
@@ -261,7 +255,7 @@ private fun CertificatesCard(state: ProfileEditState, viewModel: ProfileEditView
         }
         if (state.form.certificates.size < ProfileRules.CERTIFICATES_MAX) {
             OutlinedButton(onClick = viewModel::addCertificate) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.profile_addCertificate), modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -332,7 +326,7 @@ private fun PortfolioCard(state: ProfileEditState, viewModel: ProfileEditViewMod
                                     .background(Color.Black.copy(alpha = 0.6f)),
                             ) {
                                 Icon(
-                                    Icons.Outlined.Delete,
+                                    Lucide.Trash,
                                     contentDescription = stringResource(R.string.common_delete),
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp),
@@ -349,7 +343,7 @@ private fun PortfolioCard(state: ProfileEditState, viewModel: ProfileEditViewMod
                                 verticalArrangement = Arrangement.Center,
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                if (state.portfolioBusy) CircularProgressIndicator(Modifier.size(24.dp)) else Icon(Icons.Outlined.AddPhotoAlternate,
+                                if (state.portfolioBusy) CircularProgressIndicator(Modifier.size(24.dp)) else Icon(Lucide.ImagePlus,
                                     contentDescription = null)
                                 Text(
                                     stringResource(if (state.portfolioBusy) R.string.common_uploading else R.string.profile_addPhotos),

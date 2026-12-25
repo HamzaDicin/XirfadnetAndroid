@@ -9,10 +9,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,22 +20,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Assignment
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Forum
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,10 +30,9 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,9 +75,8 @@ import com.xirfadnet.app.ui.components.WorkerCard
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.tradeIcon
-import com.xirfadnet.app.ui.theme.LocalExtraColors
-import com.xirfadnet.app.ui.theme.Navy
-import com.xirfadnet.app.ui.theme.Orange
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 /** Where the home page's buttons lead. */
 data class HomeActions(
@@ -127,7 +112,7 @@ fun HomeScreen(signedIn: Boolean, actions: HomeActions, viewModel: HomeViewModel
                 data = state.featured,
                 onRetry = viewModel::loadFeatured,
                 empty = {
-                    EmptyState(stringResource(R.string.home_featured_empty), icon = Icons.Outlined.Groups, action = {
+                    EmptyState(stringResource(R.string.home_featured_empty), icon = Lucide.Users, action = {
                         Button(onClick = { actions.signup(false) }) { Text(stringResource(R.string.home_hero_ctaWorker)) }
                     })
                 },
@@ -138,7 +123,7 @@ fun HomeScreen(signedIn: Boolean, actions: HomeActions, viewModel: HomeViewModel
                 data = state.jobs,
                 onRetry = viewModel::loadJobs,
                 empty = {
-                    EmptyState(stringResource(R.string.home_latest_empty), icon = Icons.Outlined.WorkOutline, action = {
+                    EmptyState(stringResource(R.string.home_latest_empty), icon = Lucide.Briefcase, action = {
                         Button(onClick = actions.postJob) { Text(stringResource(R.string.jobs_post)) }
                     })
                 },
@@ -148,7 +133,7 @@ fun HomeScreen(signedIn: Boolean, actions: HomeActions, viewModel: HomeViewModel
                 title = null,
                 data = state.tenders,
                 onRetry = viewModel::loadTenders,
-                empty = { EmptyState(stringResource(R.string.tenders_empty), icon = Icons.Outlined.Description,
+                empty = { EmptyState(stringResource(R.string.tenders_empty), icon = Lucide.FileText,
                     description = stringResource(R.string.tenders_emptyText)) },
             ) { t -> TenderCard(t, ref, onClick = { actions.tender(t.id) }) }
             item { CallToAction(signedIn, actions, Modifier.padding(horizontal = 16.dp)) }
@@ -161,7 +146,7 @@ private fun ViewAll(onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Text(stringResource(R.string.common_viewAll))
         Spacer(Modifier.width(4.dp))
-        Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -190,7 +175,7 @@ private fun Hero(signedIn: Boolean, ref: ReferenceData, lang: AppLanguage, actio
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.linearGradient(listOf(Navy, Color(0xFF0D3A8A), Navy)))
+            .background(Brush.linearGradient(listOf(siteColors.deep, Color(0xFF0D3A8A), siteColors.deep)))
             .padding(horizontal = 16.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -199,14 +184,14 @@ private fun Hero(signedIn: Boolean, ref: ReferenceData, lang: AppLanguage, actio
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(Icons.Outlined.Shield, contentDescription = null, tint = Orange, modifier = Modifier.size(14.dp))
-            Text(stringResource(R.string.home_hero_badge), style = MaterialTheme.typography.labelMedium, color = Color.White)
+            Icon(Lucide.Shield, contentDescription = null, tint = siteColors.accent, modifier = Modifier.size(14.dp))
+            Text(stringResource(R.string.footer_tagline), style = MaterialTheme.typography.labelMedium, color = Color.White)
         }
         Text(
             buildAnnotatedString {
                 append(stringResource(R.string.home_hero_title))
                 append(" ")
-                withStyle(SpanStyle(color = Orange)) { append(stringResource(R.string.home_hero_titleAccent)) }
+                withStyle(SpanStyle(color = siteColors.accent)) { append(stringResource(R.string.home_hero_titleAccent)) }
             },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
@@ -229,9 +214,9 @@ private fun Hero(signedIn: Boolean, ref: ReferenceData, lang: AppLanguage, actio
                 Button(
                     onClick = { actions.search(workers, trade, location) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = LocalExtraColors.current.accent, contentColor = LocalExtraColors.current.onAccent),
+                    colors = ButtonDefaults.buttonColors(containerColor = siteColors.accent, contentColor = siteColors.onAccent),
                 ) {
-                    Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.common_search))
                 }
@@ -261,16 +246,16 @@ private fun HeroOutline(text: String, modifier: Modifier, onClick: () -> Unit) {
 private fun Stats(stats: Loadable<com.xirfadnet.app.data.model.PublicStats>, lang: AppLanguage, modifier: Modifier) {
     val s = stats.valueOrNull
     val items = listOf(
-        Triple(Icons.Outlined.Groups, R.string.home_stats_workers, s?.workers),
-        Triple(Icons.Outlined.WorkOutline, R.string.home_stats_openJobs, s?.openJobs),
-        Triple(Icons.Outlined.Verified, R.string.home_stats_verified, s?.verifiedWorkers),
-        Triple(Icons.Outlined.Handshake, R.string.home_stats_completed, s?.completedJobs),
+        Triple(Lucide.Users, R.string.home_stats_workers, s?.workers),
+        Triple(Lucide.Briefcase, R.string.home_stats_openJobs, s?.openJobs),
+        Triple(Lucide.BadgeCheck, R.string.home_stats_verified, s?.verifiedWorkers),
+        Triple(Lucide.CheckCircle, R.string.home_stats_completed, s?.completedJobs),
     )
     XnCard(modifier) {
         FlowRow(maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             items.forEach { (icon, label, value) ->
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(icon, accent = false)
+                    IconTile(icon)
                     Spacer(Modifier.width(10.dp))
                     Column {
                         if (stats is Loadable.Loading) {
@@ -294,9 +279,9 @@ private fun HowItWorks(signedIn: Boolean, actions: HomeActions, modifier: Modifi
         HowCard(
             title = R.string.home_how_workerTitle,
             steps = listOf(
-                Triple(Icons.Outlined.PersonAdd, R.string.home_how_w1Title, R.string.home_how_w1Text),
-                Triple(Icons.Outlined.Search, R.string.home_how_w2Title, R.string.home_how_w2Text),
-                Triple(Icons.Outlined.Star, R.string.home_how_w3Title, R.string.home_how_w3Text),
+                Triple(Lucide.UserPlus, R.string.home_how_w1Title, R.string.home_how_w1Text),
+                Triple(Lucide.Search, R.string.home_how_w2Title, R.string.home_how_w2Text),
+                Triple(Lucide.Star, R.string.home_how_w3Title, R.string.home_how_w3Text),
             ),
             accent = true,
             cta = R.string.home_how_workerCta,
@@ -305,9 +290,9 @@ private fun HowItWorks(signedIn: Boolean, actions: HomeActions, modifier: Modifi
         HowCard(
             title = R.string.home_how_employerTitle,
             steps = listOf(
-                Triple(Icons.Outlined.Assignment, R.string.home_how_e1Title, R.string.home_how_e1Text),
-                Triple(Icons.Outlined.Groups, R.string.home_how_e2Title, R.string.home_how_e2Text),
-                Triple(Icons.Outlined.Forum, R.string.home_how_e3Title, R.string.home_how_e3Text),
+                Triple(Lucide.ClipboardList, R.string.home_how_e1Title, R.string.home_how_e1Text),
+                Triple(Lucide.Users, R.string.home_how_e2Title, R.string.home_how_e2Text),
+                Triple(Lucide.MessageCircle, R.string.home_how_e3Title, R.string.home_how_e3Text),
             ),
             accent = false,
             cta = R.string.home_how_employerCta,
@@ -318,13 +303,13 @@ private fun HowItWorks(signedIn: Boolean, actions: HomeActions, modifier: Modifi
 
 @Composable
 private fun HowCard(title: Int, steps: List<Triple<ImageVector, Int, Int>>, accent: Boolean, cta: Int, onCta: () -> Unit) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(14.dp))
         steps.forEachIndexed { i, (icon, t, d) ->
             Row(Modifier.padding(bottom = 14.dp)) {
-                IconTile(icon, accent = accent)
+                IconTile(icon)
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text("${i + 1}. " + stringResource(t), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
@@ -339,7 +324,7 @@ private fun HowCard(title: Int, steps: List<Triple<ImageVector, Int, Int>>, acce
         ) {
             Text(stringResource(cta))
             Spacer(Modifier.width(6.dp))
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.ArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -369,8 +354,7 @@ private fun PopularTrades(ref: ReferenceData, counts: Map<Int, TradeCount>, lang
                         Column {
                             Text(t.localName(lang), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(
-                                stringResource(R.string.home_trades_counts, Formatters.number(c?.openJobs ?: 0, lang),
-                                    Formatters.number(c?.workers ?: 0, lang)),
+                                Formatters.number(c?.openJobs ?: 0, lang),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -388,10 +372,10 @@ private const val POPULAR_PLACEHOLDERS = 4
 
 @Composable
 private fun TendersIntro(actions: HomeActions, modifier: Modifier) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(modifier, padding = 20.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(Icons.Outlined.Description, size = 52.dp)
+            IconTile(Lucide.FileText, size = 52.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.home_tenders_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
@@ -407,7 +391,7 @@ private fun TendersIntro(actions: HomeActions, modifier: Modifier) {
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.tenders_post))
             }
@@ -424,21 +408,21 @@ private fun CallToAction(signedIn: Boolean, actions: HomeActions, modifier: Modi
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
-            .background(Brush.linearGradient(listOf(Orange, Color(0xFFF36F00))))
+            .background(Brush.linearGradient(listOf(siteColors.accent, Color(0xFFF36F00))))
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(stringResource(R.string.home_cta_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Navy,
+        Text(stringResource(R.string.home_cta_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = siteColors.deep,
             modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.home_cta_text), style = MaterialTheme.typography.bodyLarge, color = Navy.copy(alpha = 0.85f))
+        Text(stringResource(R.string.home_cta_text), style = MaterialTheme.typography.bodyLarge, color = siteColors.deep.copy(alpha = 0.85f))
         Button(
             onClick = { if (signedIn) actions.dashboard() else actions.signup(false) },
-            colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = siteColors.deep, contentColor = Color.White),
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(if (signedIn) R.string.nav_dashboard else R.string.home_cta_button)) }
         OutlinedButton(
             onClick = actions.about,
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Navy),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = siteColors.deep),
             modifier = Modifier.heightIn(min = 48.dp),
         ) { Text(stringResource(R.string.home_cta_learn)) }
     }

@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,12 +43,13 @@ import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.LoadingButton
 import com.xirfadnet.app.ui.components.Picker
 import com.xirfadnet.app.ui.components.PickerOption
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 const val REPORT_DETAILS_MAX = 1000
 
@@ -85,7 +84,7 @@ fun ReportButton(target: ReportTarget, targetId: String, signedIn: Boolean, onLo
     var open by rememberSaveable { mutableStateOf(false) }
     TextButton(onClick = { if (signedIn) open = true else onLogin() },
         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
-        Icon(Icons.Outlined.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Lucide.Flag, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.report_button), modifier = Modifier.padding(start = 6.dp))
     }
     if (open) {

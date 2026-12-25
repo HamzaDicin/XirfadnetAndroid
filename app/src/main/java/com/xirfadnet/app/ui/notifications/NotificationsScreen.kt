@@ -17,11 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,15 +55,16 @@ import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class NotificationsState(
     val items: Loadable<List<AppNotification>> = Loadable.Loading,
@@ -230,7 +226,7 @@ fun NotificationsScreen(role: Role?, onOpen: (NotificationTarget) -> Unit, viewM
                     Box(Modifier.weight(1f)) { PageTitle(stringResource(R.string.nav_notifications)) }
                     if (state.unread > 0) {
                         OutlinedButton(onClick = viewModel::markAllRead) {
-                            Icon(Icons.Outlined.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.CheckCheck, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(stringResource(R.string.notif_markAllRead), modifier = Modifier.padding(start = 6.dp))
                         }
                     }
@@ -243,7 +239,7 @@ fun NotificationsScreen(role: Role?, onOpen: (NotificationTarget) -> Unit, viewM
                     item {
                         EmptyState(
                             stringResource(R.string.notif_empty),
-                            icon = Icons.Outlined.NotificationsOff,
+                            icon = Lucide.BellOff,
                             description = stringResource(R.string.notif_emptyText),
                         )
                     }
@@ -271,7 +267,7 @@ fun NotificationsScreen(role: Role?, onOpen: (NotificationTarget) -> Unit, viewM
 
 @Composable
 private fun NotificationRow(n: AppNotification, onOpen: () -> Unit, onDelete: () -> Unit) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val unread = n.readAt == null
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -288,7 +284,7 @@ private fun NotificationRow(n: AppNotification, onOpen: () -> Unit, onDelete: ()
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Outlined.Notifications,
+                    Lucide.Bell,
                     contentDescription = null,
                     tint = if (unread) extra.accent else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
@@ -303,7 +299,7 @@ private fun NotificationRow(n: AppNotification, onOpen: () -> Unit, onDelete: ()
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.common_delete)) }
+            IconButton(onClick = onDelete) { Icon(Lucide.Trash, contentDescription = stringResource(R.string.common_delete)) }
         }
     }
 }

@@ -14,14 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.People
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -79,7 +71,8 @@ import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -258,7 +251,7 @@ fun AdminUsersScreen(actions: AdminUsersActions, viewModel: AdminUsersViewModel 
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::reload, error = rows.error)
             is Loadable.Ready -> if (rows.value.isEmpty()) {
-                EmptyState(stringResource(R.string.admin_users_empty), icon = Icons.Outlined.People)
+                EmptyState(stringResource(R.string.admin_users_empty), icon = Lucide.Users)
             } else {
                 rows.value.forEach { u ->
                     UserRow(
@@ -292,14 +285,14 @@ fun AdminUsersScreen(actions: AdminUsersActions, viewModel: AdminUsersViewModel 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UsersToolbar(onCreate: () -> Unit, onExport: () -> Unit) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
             onClick = onCreate,
             modifier = Modifier.heightIn(min = 48.dp),
             colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
         ) {
-            Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.UserPlus, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.admin_users_createWorker), modifier = Modifier.padding(start = 6.dp))
         }
         ExportButton(onExport)
@@ -333,17 +326,17 @@ private fun UserRow(u: AdminUser, lang: AppLanguage, onView: () -> Unit, onEdit:
                 Pill(stringResource(AdminLabels.role(u.role)), if (u.role == Role.Admin) Tone.Accent else Tone.Muted)
                 if (u.isSuspended) Pill(stringResource(R.string.admin_users_suspendedBadge), Tone.Danger, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.weight(1f))
-                if (u.role == Role.Worker) AdminIconAction(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.common_view), onView)
-                AdminIconAction(Icons.Outlined.Edit, stringResource(R.string.common_edit), onEdit)
+                if (u.role == Role.Worker) AdminIconAction(Lucide.ExternalLink, stringResource(R.string.common_view), onView)
+                AdminIconAction(Lucide.Pencil, stringResource(R.string.common_edit), onEdit)
                 // The website never offers to suspend or delete an administrator
                 if (u.role != Role.Admin) {
                     AdminIconAction(
-                        Icons.Outlined.Block,
+                        Lucide.Ban,
                         stringResource(if (u.isSuspended) R.string.admin_users_unsuspend else R.string.admin_users_suspend),
                         onSuspend,
                         danger = u.isSuspended,
                     )
-                    AdminIconAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), onDelete, danger = true)
+                    AdminIconAction(Lucide.Trash, stringResource(R.string.common_delete), onDelete, danger = true)
                 }
             }
         }
@@ -402,7 +395,7 @@ private fun SetPasswordBox(userId: String, viewModel: AdminUsersViewModel, busy:
     XnCard(padding = 12.dp) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Lucide.Key, contentDescription = null, modifier = Modifier.size(16.dp))
                 Text(stringResource(R.string.admin_users_setPassword), fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
             }
             Text(

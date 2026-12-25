@@ -1,0 +1,201 @@
+package com.xirfadnet.app.ui.components
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.dp
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
+
+private const val OFF_ALPHA = 0.5f
+
+/** Track and thumb of the switch, without its behaviour: the row around it takes the tap. */
+@Composable
+private fun SwitchMark(checked: Boolean) {
+    val c = siteColors
+    val x by animateFloatAsState(if (checked) 1f else -1f, label = "switch")
+    Box(
+        Modifier.size(width = 44.dp, height = 24.dp).background(if (checked) c.success else c.input, CircleShape).padding(2.dp),
+        contentAlignment = BiasAlignment(x, 0f),
+    ) { Box(Modifier.size(20.dp).background(Color.White, CircleShape)) }
+}
+
+/** The website's green switch. [label] is what screen readers say. */
+@Composable
+fun XnSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Box(
+        modifier
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .semantics { contentDescription = label }
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .alpha(if (enabled) 1f else OFF_ALPHA),
+        contentAlignment = Alignment.Center,
+    ) { SwitchMark(checked) }
+}
+
+/** A text (and a quieter line) with the switch at its end; the whole row can be tapped. */
+@Composable
+fun SwitchRow(
+    text: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    description: String? = null,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier
+            .fillMaxWidth()
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .heightIn(min = 48.dp)
+            .alpha(if (enabled) 1f else OFF_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            description?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText) }
+        }
+        SwitchMark(checked)
+    }
+}
+
+/** A small box with a tick, before a sentence the user agrees to or a filter to switch on. */
+@Composable
+fun CheckRow(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    invalid: Boolean = false,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val c = siteColors
+    val shape = MaterialTheme.shapes.extraSmall
+    Row(
+        modifier
+            .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+            .errorTarget(invalid)
+            .heightIn(min = 48.dp)
+            .padding(vertical = 8.dp)
+            .alpha(if (enabled) 1f else OFF_ALPHA),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .background(if (checked) c.primary else c.card, shape)
+                .border(1.dp, if (checked) c.primary else if (invalid) c.danger else c.input, shape),
+            contentAlignment = Alignment.Center,
+        ) { if (checked) Icon(Lucide.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(14.dp)) }
+        content()
+    }
+}
+
+/** The dot of a choice in a group. */
+@Composable
+fun RadioMark(selected: Boolean, modifier: Modifier = Modifier) {
+    val c = siteColors
+    Box(
+        modifier.size(20.dp).background(c.card, CircleShape).border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.input, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { if (selected) Box(Modifier.size(10.dp).background(c.primary, CircleShape)) }
+}
+
+/** A menu in the website's look: a bordered panel with a soft shadow. */
+@Composable
+fun XnMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    offset: DpOffset = DpOffset(0.dp, 4.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = siteColors
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        modifier = modifier,
+        offset = offset,
+        shape = MaterialTheme.shapes.large,
+        containerColor = c.popover,
+        tonalElevation = 0.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, c.border),
+        content = content,
+    )
+}
+
+/** One line of a [XnMenu]; [selected] adds a tick at the end. */
+@Composable
+fun XnMenuItem(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    selected: Boolean = false,
+    danger: Boolean = false,
+    enabled: Boolean = true,
+    badge: (@Composable () -> Unit)? = null,
+) {
+    val c = siteColors
+    val color = if (danger) c.danger else c.foreground
+    DropdownMenuItem(
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+                badge?.invoke()
+            }
+        },
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = icon?.let { { Icon(it, contentDescription = null, tint = if (danger) c.danger else c.mutedText, modifier = Modifier.size(18.dp)) } },
+        trailingIcon = if (selected) {
+            { Icon(Lucide.Check, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(16.dp)) }
+        } else {
+            null
+        },
+        colors = MenuDefaults.itemColors(textColor = color),
+    )
+}
+
+/** Quiet heading inside a menu. */
+@Composable
+fun XnMenuLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+}

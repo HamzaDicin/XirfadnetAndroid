@@ -7,12 +7,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -66,6 +60,7 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.FlowPreview
@@ -228,7 +223,7 @@ fun AdminJobsScreen(actions: AdminJobsActions, viewModel: AdminJobsViewModel = h
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::reload, error = rows.error)
             is Loadable.Ready -> if (rows.value.rows.isEmpty()) {
-                EmptyState(stringResource(R.string.jobs_empty), icon = Icons.Outlined.WorkOutline)
+                EmptyState(stringResource(R.string.jobs_empty), icon = Lucide.Briefcase)
             } else {
                 rows.value.rows.forEach { j ->
                     JobRow(j, names, lang, viewModel, onView = { actions.job(j.id) }, onEdit = { editing = j }, onDelete = { deleting = j })
@@ -283,14 +278,14 @@ private fun JobRow(
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (!j.isApproved) {
-                    AdminAction(stringResource(R.string.admin_jobs_approve), { viewModel.setApproved(j, true) }, ActionTone.Success, Icons.Outlined.Check)
+                    AdminAction(stringResource(R.string.admin_jobs_approve), { viewModel.setApproved(j, true) }, ActionTone.Success, Lucide.Check)
                 } else {
                     AdminAction(stringResource(R.string.admin_jobs_unapprove), { viewModel.setApproved(j, false) })
                 }
                 if (j.status != JobStatus.Closed) AdminAction(stringResource(R.string.admin_jobs_close), { viewModel.close(j) })
-                AdminIconAction(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.common_view), onView)
-                AdminIconAction(Icons.Outlined.Edit, stringResource(R.string.common_edit), onEdit)
-                AdminIconAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), onDelete, danger = true)
+                AdminIconAction(Lucide.ExternalLink, stringResource(R.string.common_view), onView)
+                AdminIconAction(Lucide.Pencil, stringResource(R.string.common_edit), onEdit)
+                AdminIconAction(Lucide.Trash, stringResource(R.string.common_delete), onDelete, danger = true)
             }
         }
     }

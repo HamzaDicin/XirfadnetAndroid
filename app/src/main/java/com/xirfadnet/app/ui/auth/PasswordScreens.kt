@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +30,8 @@ import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.LoadingButton
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 @Composable
 fun ForgotPasswordRoute(onBack: () -> Unit, onContact: () -> Unit, viewModel: ForgotPasswordViewModel = hiltViewModel()) {
@@ -44,7 +43,7 @@ fun ForgotPasswordRoute(onBack: () -> Unit, onContact: () -> Unit, viewModel: Fo
     ) {
         if (state.sent) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Outlined.MarkEmailRead, contentDescription = null, tint = LocalExtraColors.current.success, modifier = Modifier.size(56.dp))
+                Icon(Lucide.MailCheck, contentDescription = null, tint = siteColors.success, modifier = Modifier.size(56.dp))
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.auth_resetSent), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

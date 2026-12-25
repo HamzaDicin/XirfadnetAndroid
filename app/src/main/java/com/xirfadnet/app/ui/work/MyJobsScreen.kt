@@ -11,13 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,14 +64,15 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class MyJobsViewModel @Inject constructor(
@@ -184,7 +178,7 @@ fun MyJobsScreen(actions: MyJobsActions, viewModel: MyJobsViewModel = hiltViewMo
                     item {
                         EmptyState(
                             stringResource(R.string.myJobs_empty),
-                            icon = Icons.Outlined.WorkOutline,
+                            icon = Lucide.Briefcase,
                             description = stringResource(R.string.myJobs_emptyText),
                             action = { PostJobButton(actions.post) },
                         )
@@ -243,7 +237,7 @@ private fun MyJobRow(job: MyJob, ref: ReferenceData, actions: MyJobsActions, onS
             JobMenu(job, actions, onStatus, onDelete)
         }
         OutlinedButton(onClick = { actions.applicants(job.id) }, modifier = Modifier.padding(top = 8.dp)) {
-            Icon(Icons.Outlined.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Users, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(pluralStringResource(R.plurals.myJobs_applicants, job.applications.size, job.applications.size), modifier = Modifier.padding(start = 6.dp))
         }
     }
@@ -253,16 +247,16 @@ private fun MyJobRow(job: MyJob, ref: ReferenceData, actions: MyJobsActions, onS
 private fun JobMenu(job: MyJob, actions: MyJobsActions, onStatus: (JobStatus, String) -> Unit, onDelete: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_actions)) }
+        IconButton(onClick = { open = true }) { Icon(Lucide.MoreVertical, contentDescription = stringResource(R.string.common_actions)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.common_view)) },
-                leadingIcon = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                leadingIcon = { Icon(Lucide.Eye, contentDescription = null) },
                 onClick = { open = false; actions.job(job.id) },
             )
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.common_edit)) },
-                leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                leadingIcon = { Icon(Lucide.Pencil, contentDescription = null) },
                 onClick = { open = false; actions.edit(job.id) },
             )
             HorizontalDivider()
@@ -279,7 +273,7 @@ private fun JobMenu(job: MyJob, actions: MyJobsActions, onStatus: (JobStatus, St
             HorizontalDivider()
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) },
-                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(Lucide.Trash, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                 onClick = { open = false; onDelete() },
             )
         }

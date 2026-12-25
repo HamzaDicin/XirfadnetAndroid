@@ -13,17 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Build
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -93,7 +82,8 @@ import com.xirfadnet.app.ui.jobs.Detail
 import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.navigation.TenderDetailRoute
 import com.xirfadnet.app.ui.report.ReportButton
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.async
@@ -274,7 +264,7 @@ fun TenderDetailScreen(actions: TenderDetailActions, viewModel: TenderDetailView
             is Loadable.Ready -> {
                 val x = t.value
                 if (x == null) {
-                    EmptyState(stringResource(R.string.tenders_notFound), icon = Icons.Outlined.Description, action = {
+                    EmptyState(stringResource(R.string.tenders_notFound), icon = Lucide.FileText, action = {
                         Button(onClick = actions.backToList) { Text(stringResource(R.string.tenders_backToList)) }
                     })
                 } else {
@@ -309,11 +299,11 @@ private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: Refere
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(16.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Detail(Icons.Outlined.Payments, stringResource(R.string.tenders_budget), budgetText(x.budgetMin, x.budgetMax, lang))
-            Detail(Icons.Outlined.Place, stringResource(R.string.jobs_location), ref.locationName(x.locationId, lang).ifEmpty { "—" })
-            Detail(Icons.Outlined.Build, stringResource(R.string.tenders_fTrade), ref.tradeName(x.tradeId,
+            Detail(Lucide.Clock, stringResource(R.string.tenders_budget), budgetText(x.budgetMin, x.budgetMax, lang))
+            Detail(Lucide.MapPin, stringResource(R.string.jobs_location), ref.locationName(x.locationId, lang).ifEmpty { "—" })
+            Detail(Lucide.Wrench, stringResource(R.string.tenders_fTrade), ref.tradeName(x.tradeId,
                 lang).ifEmpty { stringResource(R.string.tenders_anyTrade) })
-            Detail(Icons.Outlined.CalendarMonth, stringResource(R.string.tenders_fDeadline),
+            Detail(Lucide.Calendar, stringResource(R.string.tenders_fDeadline),
                 x.deadline?.let { Formatters.date(it, lang) } ?: stringResource(R.string.jobs_flexible))
         }
         Spacer(Modifier.height(20.dp))
@@ -325,7 +315,7 @@ private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: Refere
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { Intents.share(context, x.title, shareUrl, shareTitle) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
             }
             Spacer(Modifier.weight(1f))
@@ -338,13 +328,13 @@ private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: Refere
 @Composable
 private fun ContactCard(x: TenderDetail, signedIn: Boolean) {
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Text(stringResource(R.string.tenders_postedBy).uppercase(), style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Person, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Lucide.User, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.width(8.dp))
             Text(x.contactName, fontWeight = FontWeight.SemiBold)
         }
@@ -356,13 +346,13 @@ private fun ContactCard(x: TenderDetail, signedIn: Boolean) {
         }
         x.contactPhone?.takeIf { it.isNotBlank() }?.let { phone ->
             TextButton(onClick = { Intents.dial(context, phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(phone, modifier = Modifier.padding(start = 8.dp), style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
             }
         }
         x.contactEmail?.takeIf { it.isNotBlank() }?.let { email ->
             TextButton(onClick = { Intents.email(context, email) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Mail, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(email, modifier = Modifier.padding(start = 8.dp), style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
             }
         }
@@ -379,7 +369,7 @@ private fun ContactCard(x: TenderDetail, signedIn: Boolean) {
 
 @Composable
 private fun QuotePanel(x: TenderDetail, state: TenderDetailState, viewModel: TenderDetailViewModel, actions: TenderDetailActions) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val viewer = state.viewer
     val muted: @Composable (Int) -> Unit = { res ->
         XnCard(padding = 20.dp) { Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -411,7 +401,7 @@ private fun QuotePanel(x: TenderDetail, state: TenderDetailState, viewModel: Ten
 private fun QuoteCard(state: TenderDetailState, viewModel: TenderDetailViewModel) {
     val lang = currentLanguage()
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val bid = state.myBid
     val q = state.quote
     XnCard(padding = 20.dp) {
@@ -423,7 +413,7 @@ private fun QuoteCard(state: TenderDetailState, viewModel: TenderDetailViewModel
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(extra.success.copy(alpha = 0.1f)).padding(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
+                Icon(Lucide.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
                 Text(
                     Txt.tenders_quoteSentOn(Formatters.date(bid.createdAt, lang)).resolve(context) + " · " + money(bid.amount, lang),
                     color = extra.success,

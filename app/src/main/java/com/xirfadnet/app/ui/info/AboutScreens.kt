@@ -10,11 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Handshake
-import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +29,8 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.components.IconTile
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.XnLogo
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 @Composable
 private fun Heading(text: String) {
@@ -49,7 +45,7 @@ private fun Body(text: String) {
 /** About.tsx, plus the footer links (terms, privacy) that the website shows on every page. */
 @Composable
 fun AboutScreen(onSignup: () -> Unit, onContact: () -> Unit, onTerms: () -> Unit, onPrivacy: () -> Unit) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             XnLogo(height = 56.dp)
@@ -71,13 +67,13 @@ fun AboutScreen(onSignup: () -> Unit, onContact: () -> Unit, onTerms: () -> Unit
             Body(stringResource(R.string.about_name))
         }
         listOf(
-            Triple(Icons.Outlined.Handshake, R.string.about_v1Title, R.string.about_v1Text),
-            Triple(Icons.Outlined.Shield, R.string.about_v2Title, R.string.about_v2Text),
-            Triple(Icons.Outlined.Public, R.string.about_v3Title, R.string.about_v3Text),
-            Triple(Icons.Outlined.Smartphone, R.string.about_v4Title, R.string.about_v4Text),
+            Triple(Lucide.CheckCircle, R.string.about_v1Title, R.string.about_v1Text),
+            Triple(Lucide.Shield, R.string.about_v2Title, R.string.about_v2Text),
+            Triple(Lucide.ExternalLink, R.string.about_v3Title, R.string.about_v3Text),
+            Triple(Lucide.Phone, R.string.about_v4Title, R.string.about_v4Text),
         ).forEach { (icon, title, text) ->
             XnCard(padding = 20.dp) {
-                IconTile(icon, accent = false)
+                IconTile(icon)
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

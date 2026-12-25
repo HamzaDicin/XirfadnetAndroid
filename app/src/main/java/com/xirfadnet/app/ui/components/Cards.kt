@@ -1,24 +1,13 @@
 package com.xirfadnet.app.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,121 +18,177 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
 import com.xirfadnet.app.R
-import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.PayType
 import com.xirfadnet.app.data.model.Tender
 import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.model.WorkerSummary
 import com.xirfadnet.app.data.reference.ReferenceData
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.TabularFigures
+import com.xirfadnet.app.ui.theme.siteColors
 
 /** The app language of the current configuration (follows per-app locale changes). */
 @Composable
 fun currentLanguage(): AppLanguage = AppLanguage.fromTag(ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language)
 
+/** An icon with a short text next to it, in quiet grey. */
 @Composable
-fun MetaItem(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun MetaItem(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = siteColors.mutedText)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
+    }
+}
+
+/** Joins the parts that are there with the website's middle dot. */
+fun dotted(vararg parts: String?): String = parts.filterNot { it.isNullOrBlank() }.joinToString(" · ")
+
+/** "7 000 FDJ / jour" or "65 000 FDJ · Prix forfaitaire": the amount in [style], the unit small and grey. */
+@Composable
+fun payText(job: Job, lang: AppLanguage): AnnotatedString {
+    val unit = if (job.payType == PayType.Daily) stringResource(R.string.common_perDay) else " · " + stringResource(R.string.jobs_payFixed)
+    return amountText(money(job.payAmount, lang), unit)
+}
+
+@Composable
+fun amountText(amount: String, unit: String): AnnotatedString {
+    val small = MaterialTheme.typography.bodyMedium
+    val quiet = SpanStyle(color = siteColors.mutedText, fontSize = small.fontSize, fontWeight = FontWeight.Normal, letterSpacing = small.letterSpacing)
+    return buildAnnotatedString {
+        append(amount)
+        withStyle(quiet) { append(unit) }
     }
 }
 
 @Composable
-fun accentText() = if (LocalExtraColors.current.isDark) LocalExtraColors.current.accent else androidx.compose.ui.graphics.Color(0xFFC2410C)
+private fun figures(style: TextStyle = MaterialTheme.typography.titleMedium): TextStyle = style.merge(TabularFigures)
 
-/** JobCard.tsx */
-@OptIn(ExperimentalLayoutApi::class)
+/** Company or person behind a job, with the tick when verified. */
 @Composable
-fun JobCard(job: Job, ref: ReferenceData, onClick: () -> Unit, modifier: Modifier = Modifier, showStatus: Boolean = false) {
+fun EmployerLine(job: Job, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.bodyMedium) {
+    val employer = job.employer ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            employer.displayName, style = style, color = siteColors.foreground.copy(alpha = SOFT), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (employer.employerProfile?.isVerified == true) VerifiedIcon(size = 14.dp)
+    }
+}
+
+private const val SOFT = 0.8f
+
+/** One line of a job list, set like a register: what, where, how much (JobCard.tsx). */
+@Composable
+fun JobCard(job: Job, ref: ReferenceData, onClick: () -> Unit, modifier: Modifier = Modifier, showStatus: Boolean = false, inset: Dp = PageGutter) {
     val lang = currentLanguage()
-    XnCard(modifier, onClick = onClick) {
-        Row(verticalAlignment = Alignment.Top) {
-            IconTile(tradeIcon(ref.trade(job.tradeId)?.icon))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(job.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                job.employer?.let { emp ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Outlined.Business, contentDescription = null, modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(emp.displayName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                        if (emp.employerProfile?.isVerified == true) VerifiedIcon(size = 14.dp)
-                    }
-                }
-            }
+    val c = siteColors
+    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = inset, vertical = 20.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(job.title, style = MaterialTheme.typography.titleMedium)
             if (showStatus) JobStatusBadge(job.status)
         }
-        Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (job.locationId != null) MetaItem(Icons.Outlined.Place, ref.locationName(job.locationId, lang))
-            MetaItem(Icons.Outlined.Groups, pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded, job.workersNeeded))
-            job.startDate?.let { MetaItem(Icons.Outlined.CalendarMonth, Formatters.date(it, lang)) }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(money(job.payAmount, lang, perDay = job.payType == PayType.Daily), style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                if (job.payType == PayType.Fixed) {
-                    Text(stringResource(R.string.jobs_payFixed), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            Text(Formatters.timeAgo(job.createdAt, lang), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        EmployerLine(job, Modifier.padding(top = 4.dp))
+        Text(
+            dotted(
+                ref.locationName(job.locationId, lang),
+                pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded, job.workersNeeded),
+                job.startDate?.let { Formatters.shortDate(it, lang) },
+            ),
+            style = MaterialTheme.typography.bodyMedium, color = c.mutedText, modifier = Modifier.padding(top = 4.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(payText(job, lang), style = figures(), modifier = Modifier.weight(1f).alignByBaseline())
+            Text(
+                Formatters.timeAgo(job.createdAt, lang),
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.mutedText,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
     }
 }
 
-/** WorkerCard.tsx */
-@OptIn(ExperimentalLayoutApi::class)
+/** One entry of the workers directory (WorkerCard.tsx); [showBio] adds two lines of the presentation. */
 @Composable
-fun WorkerCard(worker: WorkerSummary, ref: ReferenceData, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun WorkerCard(
+    worker: WorkerSummary,
+    ref: ReferenceData,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showBio: Boolean = true,
+    inset: Dp = PageGutter,
+) {
     val lang = currentLanguage()
-    XnCard(modifier, onClick = onClick) {
-        Row(verticalAlignment = Alignment.Top) {
-            Avatar(worker.avatarUrl, worker.fullName, 56.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(worker.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (worker.isVerified) VerifiedIcon()
-                }
+    val c = siteColors
+    Row(
+        modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = inset, vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Avatar(worker.avatarUrl, worker.fullName, 56.dp)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(worker.fullName, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                if (worker.isVerified) VerifiedIcon()
+            }
+            FlowRow(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(ref.tradeName(worker.mainTradeId, lang).ifEmpty { stringResource(R.string.workers_noTrade) }, style = MaterialTheme.typography.bodyLarge)
+                RatingScore(worker.avgRating, worker.reviewCount, lang)
+            }
+            Text(
+                dotted(
+                    ref.locationName(worker.locationId, lang),
+                    pluralStringResource(R.plurals.workers_yearsExp, worker.yearsExperience, worker.yearsExperience),
+                ),
+                style = MaterialTheme.typography.bodyMedium, color = c.mutedText, modifier = Modifier.padding(top = 2.dp),
+            )
+            if (showBio && worker.bio.isNotBlank()) {
                 Text(
-                    ref.tradeName(worker.mainTradeId, lang).ifEmpty { stringResource(R.string.workers_noTrade) },
-                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = accentText(), maxLines = 1,
+                    worker.bio,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.foreground.copy(alpha = SOFT),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 10.dp),
                 )
-                RatingStars(worker.avgRating, lang, count = worker.reviewCount)
+            }
+            FlowRow(
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                RateText(worker.dailyRate, lang)
+                AvailabilityBadge(worker.availability)
             }
         }
-        if (worker.bio.isNotBlank()) {
-            Spacer(Modifier.height(10.dp))
-            Text(worker.bio, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
-                overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (worker.locationId != null) MetaItem(Icons.Outlined.Place, ref.locationName(worker.locationId, lang))
-            MetaItem(Icons.Outlined.WorkOutline, pluralStringResource(R.plurals.workers_yearsExp, worker.yearsExperience, worker.yearsExperience))
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AvailabilityBadge(worker.availability)
-            Spacer(Modifier.weight(1f))
-            worker.dailyRate?.let {
-                Text(money(it, lang, perDay = true), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary)
-            }
-        }
+    }
+}
+
+/** "5 000 FDJ / jour", or "on request". */
+@Composable
+fun RateText(rate: Long?, lang: AppLanguage, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.titleMedium) {
+    if (rate != null) {
+        Text(amountText(money(rate, lang), stringResource(R.string.common_perDay)), style = figures(style), modifier = modifier)
+    } else {
+        Text(stringResource(R.string.workers_rateOnRequest), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = modifier)
     }
 }
 
@@ -156,35 +201,39 @@ fun budgetText(min: Long?, max: Long?, lang: AppLanguage): String = when {
     else -> stringResource(R.string.tenders_budgetOpen)
 }
 
-/** TenderCard.tsx */
-@OptIn(ExperimentalLayoutApi::class)
+/** One call for tenders: project, place, budget, deadline (TenderCard.tsx). */
 @Composable
-fun TenderCard(tender: Tender, ref: ReferenceData, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TenderCard(tender: Tender, ref: ReferenceData, onClick: () -> Unit, modifier: Modifier = Modifier, inset: Dp = PageGutter) {
     val lang = currentLanguage()
-    XnCard(modifier, onClick = onClick) {
-        Row(verticalAlignment = Alignment.Top) {
-            IconTile(if (tender.tradeId != null) tradeIcon(ref.trade(tender.tradeId)?.icon) else Icons.Outlined.Description, accent = false)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tender.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                    overflow = TextOverflow.Ellipsis)
-                MetaItem(Icons.Outlined.Person, tender.contactName)
-            }
+    val c = siteColors
+    val small = MaterialTheme.typography.bodyMedium
+    Column(modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = inset, vertical = 20.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tender.title, style = MaterialTheme.typography.titleMedium)
             if (tender.status != TenderStatus.Open) TenderStatusBadge(tender.status)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(tender.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
-            overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(10.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (tender.locationId != null) MetaItem(Icons.Outlined.Place, ref.locationName(tender.locationId, lang))
-            tender.deadline?.let { MetaItem(Icons.Outlined.Event, stringResource(R.string.tenders_deadlineShort, Formatters.date(it, lang))) }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(budgetText(tender.budgetMin, tender.budgetMax, lang), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-            Text(Formatters.timeAgo(tender.createdAt, lang), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(tender.description, style = small, color = c.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+        Text(
+            dotted(ref.tradeName(tender.tradeId, lang), tender.contactName, Formatters.timeAgo(tender.createdAt, lang)),
+            style = small, color = c.mutedText, modifier = Modifier.padding(top = 4.dp),
+        )
+        Text(ref.locationName(tender.locationId, lang).ifEmpty { "—" }, style = small, modifier = Modifier.padding(top = 12.dp))
+        Text(
+            budgetText(tender.budgetMin, tender.budgetMax, lang), style = MaterialTheme.typography.titleSmall.merge(TabularFigures),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        tender.deadline?.let {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.mutedText)) { append(stringResource(R.string.tenders_fDeadline) + " · ") }
+                    append(Formatters.date(it, lang))
+                },
+                style = small, modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }

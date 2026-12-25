@@ -2,6 +2,7 @@ package com.xirfadnet.app.core.i18n
 
 import android.icu.text.RelativeDateTimeFormatter
 import android.icu.util.ULocale
+import android.text.format.DateFormat.getBestDateTimePattern
 import java.text.DateFormat
 import java.text.NumberFormat
 import java.time.Instant
@@ -10,6 +11,7 @@ import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
 import java.util.Date
 import kotlin.math.abs
@@ -18,6 +20,34 @@ import kotlin.math.roundToLong
 /** Number, money and date formatting with the same locales as the website (fr, en-GB, ar-DJ). */
 @Suppress("TooManyFunctions") // one small function per format of the website
 object Formatters {
+    /** The formatters of one language, each built once: creating them is slow and lists need several per row. */
+    private class Kit(lang: AppLanguage) {
+        private val locale = lang.formatLocale
+        val integer: NumberFormat by lazy { NumberFormat.getIntegerInstance(locale) }
+        val oneDecimal: NumberFormat by lazy {
+            NumberFormat.getNumberInstance(locale).apply {
+                minimumFractionDigits = 1
+                maximumFractionDigits = 1
+            }
+        }
+        val shortDecimal: NumberFormat by lazy { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
+        val mediumDate: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }
+        val shortTime: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
+        val dayMonth: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofPattern(getBestDateTimePattern(locale, "dMMM"), locale)) }
+        val monthYear: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofPattern("LLLL yyyy", locale)) }
+        val relative: RelativeDateTimeFormatter by lazy { RelativeDateTimeFormatter.getInstance(ULocale.forLocale(locale)) }
+
+        /** Dates use the same digits as numbers (Arabic-Indic ones in Arabic). */
+        private fun localized(f: DateTimeFormatter) = f.withLocale(locale).withDecimalStyle(DecimalStyle.of(locale))
+    }
+
+    private val kits = AppLanguage.entries.associateWith { Kit(it) }
+
+    private fun kit(lang: AppLanguage) = kits.getValue(lang)
+
+    /** NumberFormat keeps state while formatting, so only one thread may use an instance at a time. */
+    private fun NumberFormat.text(value: Number): String = synchronized(this) { format(value) }
+
     private const val MINUTE = 60L
     private const val HOUR = 3_600L
     private const val DAY = 86_400L
@@ -25,18 +55,13 @@ object Formatters {
     private const val MONTH = 2_592_000L
     private const val YEAR = 31_536_000L
 
-    fun number(value: Number, lang: AppLanguage): String = NumberFormat.getIntegerInstance(lang.formatLocale).format(value)
+    fun number(value: Number, lang: AppLanguage): String = kit(lang).integer.text(value)
 
     /** Ratings keep one decimal ("4.5" / "4,5"), as `toFixed(1)` on the website but localised. */
-    fun decimal1(value: Double, lang: AppLanguage): String =
-        NumberFormat.getNumberInstance(lang.formatLocale).apply {
-            minimumFractionDigits = 1
-            maximumFractionDigits = 1
-        }.format(value)
+    fun decimal1(value: Double, lang: AppLanguage): String = kit(lang).oneDecimal.text(value)
 
     /** "3", "4", "4.5" (filter options): at most one decimal, none when whole. */
-    fun decimalShort(value: Double, lang: AppLanguage): String =
-        NumberFormat.getNumberInstance(lang.formatLocale).apply { maximumFractionDigits = 1 }.format(value)
+    fun decimalShort(value: Double, lang: AppLanguage): String = kit(lang).shortDecimal.text(value)
 
     fun date(date: Date, lang: AppLanguage): String = DateFormat.getDateInstance(DateFormat.MEDIUM, lang.formatLocale).format(date)
 
@@ -49,28 +74,30 @@ object Formatters {
             .getOrNull()
     }
 
-    /** Medium date ("9 déc. 2026"), like `formatDate(d, lang)`. A plain date is not shifted by time zones. */
-    fun date(value: String?, lang: AppLanguage): String {
-        if (value.isNullOrBlank()) return ""
-        val local = if (value.length == DATE_LENGTH) {
-            runCatching { LocalDate.parse(value) }.getOrNull()
-        } else {
-            parseInstant(value)?.atZone(ZoneId.systemDefault())?.toLocalDate()
-        } ?: return ""
-        return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(lang.formatLocale).format(local)
+    /** The day meant by [value]: a plain date is not shifted by time zones. */
+    private fun localDate(value: String?): LocalDate? = when {
+        value.isNullOrBlank() -> null
+        value.length == DATE_LENGTH -> runCatching { LocalDate.parse(value) }.getOrNull()
+        else -> parseInstant(value)?.atZone(ZoneId.systemDefault())?.toLocalDate()
     }
+
+    /** Medium date ("9 déc. 2026"), like `formatDate(d, lang)`. */
+    fun date(value: String?, lang: AppLanguage): String = localDate(value)?.let { kit(lang).mediumDate.format(it) }.orEmpty()
+
+    /** Day and short month ("9 déc."), for lists. */
+    fun shortDate(value: String?, lang: AppLanguage): String = localDate(value)?.let { kit(lang).dayMonth.format(it) }.orEmpty()
 
     /** Short local time ("14:05" / "2:05 pm"), like `formatDate(d, lang, { timeStyle: "short" })`. */
     fun time(value: String?, lang: AppLanguage): String {
         val instant = parseInstant(value) ?: return ""
-        return DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(lang.formatLocale).format(instant.atZone(ZoneId.systemDefault()))
+        return kit(lang).shortTime.format(instant.atZone(ZoneId.systemDefault()))
     }
 
     /** "décembre 2026", for "member since". */
     fun monthYear(value: String?, lang: AppLanguage): String {
         val instant = parseInstant(value) ?: return ""
         val ym = YearMonth.from(instant.atZone(ZoneId.systemDefault()))
-        return DateTimeFormatter.ofPattern("LLLL yyyy", lang.formatLocale).format(ym)
+        return kit(lang).monthYear.format(ym)
     }
 
     /** Relative time with the website's thresholds (`timeAgo`, Intl numeric "auto": "hier", "il y a 3 jours"). */
@@ -79,8 +106,7 @@ object Formatters {
         val diff = instant.epochSecond - now.epochSecond
         val (unit, seconds) = unitFor(abs(diff))
         val amount = (diff.toDouble() / seconds).roundToLong()
-        val fmt = RelativeDateTimeFormatter.getInstance(ULocale.forLocale(lang.formatLocale))
-        return relative(fmt, unit, amount)
+        return relative(kit(lang).relative, unit, amount)
     }
 
     private fun unitFor(absSeconds: Long): Pair<RelativeDateTimeFormatter.RelativeUnit, Long> = when {

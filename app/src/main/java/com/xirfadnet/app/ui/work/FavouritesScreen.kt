@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -32,14 +30,15 @@ import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.WorkerCard
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 @HiltViewModel
 class FavouritesViewModel @Inject constructor(
@@ -87,7 +86,7 @@ fun FavouritesScreen(onWorker: (String) -> Unit, onBrowse: () -> Unit, viewModel
                     item {
                         EmptyState(
                             stringResource(R.string.favourites_empty),
-                            icon = Icons.Outlined.FavoriteBorder,
+                            icon = Lucide.Heart,
                             description = stringResource(R.string.favourites_emptyText),
                             action = { Button(onClick = onBrowse) { Text(stringResource(R.string.nav_workers)) } },
                         )

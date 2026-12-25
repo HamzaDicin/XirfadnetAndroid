@@ -2,57 +2,161 @@ package com.xirfadnet.app.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedSecureTextField
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
+
+internal val FieldHeight = 48.dp
+private val TextAreaHeight = 112.dp
+private const val HALO_ALPHA = 0.4f
+private const val DISABLED_FIELD = 0.5f
+
+/** The box of a text field or a select: grey line, navy with a soft halo while focused, red when invalid. */
+@Composable
+internal fun Modifier.fieldBox(focused: Boolean, invalid: Boolean): Modifier {
+    val c = siteColors
+    val shape = MaterialTheme.shapes.medium
+    val halo = c.ring.copy(alpha = HALO_ALPHA)
+    val line = when {
+        focused -> c.ring
+        invalid -> c.danger
+        else -> c.input
+    }
+    return drawBehind {
+        if (focused) {
+            val w = 2.dp.toPx()
+            drawRoundRect(halo, Offset(-w, -w), Size(size.width + 2 * w, size.height + 2 * w), CornerRadius(8.dp.toPx()))
+        }
+    }.background(c.card, shape).border(1.dp, line, shape)
+}
+
+/** Label above a control (14 medium), with a red star when it must be filled. */
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier, required: Boolean = false) {
+    val danger = siteColors.danger
+    Text(
+        buildAnnotatedString {
+            append(text)
+            if (required) withStyle(MaterialTheme.typography.bodyMedium.toSpanStyle().copy(color = danger)) { append(" *") }
+        },
+        modifier = modifier,
+        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        color = siteColors.foreground,
+    )
+}
+
+/** The line under a control: the error (announced by screen readers) or, without one, the hint. */
+@Composable
+fun FieldNote(error: String?, hint: String?, modifier: Modifier = Modifier) {
+    when {
+        error != null -> Text(
+            error, color = siteColors.danger, style = MaterialTheme.typography.labelMedium,
+            modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        hint != null -> Text(
+            hint,
+            color = siteColors.mutedText,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+            modifier = modifier,
+        )
+    }
+}
+
+/** Label, box and note around the text being typed. A tap on the label also starts typing, as on the website. */
+@Suppress("LongParameterList")
+@Composable
+private fun FieldFrame(
+    label: String,
+    required: Boolean,
+    error: String?,
+    hint: String?,
+    focused: Boolean,
+    minHeight: Dp,
+    placeholder: String?,
+    textStyle: TextStyle,
+    enabled: Boolean,
+    trailing: (@Composable () -> Unit)? = null,
+    input: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_FIELD), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FieldLabel(label, required = required)
+        Row(
+            Modifier.fillMaxWidth().fieldBox(focused, error != null).heightIn(min = minHeight),
+            verticalAlignment = if (minHeight > FieldHeight) Alignment.Top else Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 11.dp)) {
+                if (placeholder != null) {
+                    Text(placeholder, style = textStyle, color = siteColors.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                input()
+            }
+            trailing?.invoke()
+        }
+        FieldNote(error, hint)
+    }
+}
 
 /**
  * A labelled text field. [error] and [hint] are string resources; [ltr] keeps phone numbers,
- * e-mails and passwords left-to-right inside Arabic screens, as the website does.
+ * e-mails and passwords left-to-right inside Arabic screens, as the website does. [autofill]
+ * lets the phone's password manager fill the field.
  */
 @Composable
 fun FormField(
@@ -71,32 +175,61 @@ fun FormField(
     singleLine: Boolean = true,
     password: Boolean = false,
     enabled: Boolean = true,
+    autofill: ContentType? = null,
 ) {
-    val labelText = stringResource(label) + if (required) " *" else ""
-    val supporting: (@Composable () -> Unit)? = when {
-        error != null -> { { Text(stringResource(error), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) } }
-        hint != null -> { { Text(stringResource(hint)) } }
-        else -> null
+    val style = MaterialTheme.typography.bodyLarge.copy(
+        color = siteColors.foreground, textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
+    )
+    val options = if (singleLine && keyboardOptions.imeAction == ImeAction.Unspecified) {
+        keyboardOptions.copy(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next)
+    } else {
+        keyboardOptions
     }
-    val textStyle = if (ltr) MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr) else MaterialTheme.typography.bodyLarge
+    val field = modifier.fillMaxWidth().errorTarget(error != null).then(if (autofill != null) Modifier.semantics { contentType = autofill } else Modifier)
+    val labelText = stringResource(label)
+    val errorText = error?.let { stringResource(it) }
+    val hintText = hint?.let { stringResource(it) }
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
     if (password) {
-        PasswordField(value, onValueChange, labelText, modifier, error != null, supporting, textStyle, keyboardOptions, onDone, enabled)
+        PasswordField(value, onValueChange, field, style, options, onDone, enabled, source) { visible, toggle, input ->
+            FieldFrame(
+                labelText, required, errorText, hintText, focused, FieldHeight, null, style, enabled,
+                trailing = { PasswordToggle(visible, toggle) },
+                input = input,
+            )
+        }
         return
     }
-    OutlinedTextField(
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
-        label = { Text(labelText) },
-        placeholder = placeholder?.let { { Text(it, style = TextStyle(textDirection = TextDirection.Ltr)) } },
-        isError = error != null,
-        supportingText = supporting,
-        singleLine = singleLine,
+        modifier = field,
         enabled = enabled,
-        textStyle = textStyle,
-        keyboardOptions = keyboardOptions,
+        textStyle = style,
+        keyboardOptions = options,
         keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
-        shape = MaterialTheme.shapes.medium,
+        singleLine = singleLine,
+        interactionSource = source,
+        cursorBrush = SolidColor(siteColors.primary),
+        decorationBox = { input ->
+            FieldFrame(
+                labelText, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextAreaHeight,
+                placeholder.takeIf { value.isEmpty() }, style, enabled, input = input,
+            )
+        },
+    )
+}
+
+@Composable
+private fun PasswordToggle(visible: Boolean, onToggle: () -> Unit) {
+    XnIconButton(
+        if (visible) Lucide.EyeOff else Lucide.Eye,
+        stringResource(if (visible) R.string.auth_hidePassword else R.string.auth_showPassword),
+        onToggle,
+        Modifier.padding(end = 4.dp),
+        tint = siteColors.mutedText,
+        iconSize = 18.dp,
     )
 }
 
@@ -105,91 +238,95 @@ fun FormField(
 private fun PasswordField(
     value: String,
     onValueChange: (String) -> Unit,
-    label: String,
     modifier: Modifier,
-    isError: Boolean,
-    supporting: (@Composable () -> Unit)?,
     textStyle: TextStyle,
-    keyboardOptions: KeyboardOptions,
+    options: KeyboardOptions,
     onDone: (() -> Unit)?,
     enabled: Boolean,
+    source: MutableInteractionSource,
+    frame: @Composable (visible: Boolean, toggle: () -> Unit, input: @Composable () -> Unit) -> Unit,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
     val state = rememberTextFieldState(value)
     val latest by rememberUpdatedState(onValueChange)
     LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { latest(it) } }
     LaunchedEffect(value) { if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value) }
-    OutlinedSecureTextField(
+    BasicSecureTextField(
         state = state,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         enabled = enabled,
         textStyle = textStyle,
-        label = { Text(label) },
-        isError = isError,
-        supportingText = supporting,
-        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
-        keyboardOptions = keyboardOptions,
+        keyboardOptions = options,
         onKeyboardAction = if (onDone != null) KeyboardActionHandler { onDone() } else null,
-        shape = MaterialTheme.shapes.medium,
-        trailingIcon = {
-            IconButton(onClick = { visible = !visible }) {
-                Icon(
-                    if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                    contentDescription = stringResource(if (visible) R.string.auth_hidePassword else R.string.auth_showPassword),
-                )
+        interactionSource = source,
+        cursorBrush = SolidColor(siteColors.primary),
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+        decorator = { input -> frame(visible, { visible = !visible }, input) },
+    )
+}
+
+/** A one-line search box with a magnifier, a clear button and "search" on the keyboard. */
+@Composable
+fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
+    val style = MaterialTheme.typography.bodyLarge.copy(color = siteColors.foreground, textDirection = TextDirection.Content)
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val focus = LocalFocusManager.current
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        textStyle = style,
+        singleLine = true,
+        interactionSource = source,
+        cursorBrush = SolidColor(siteColors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = {
+                focus.clearFocus()
+                onSearch()
+            },
+        ),
+        decorationBox = { input ->
+            Row(Modifier.fillMaxWidth().fieldBox(focused, invalid = false).heightIn(min = FieldHeight), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Search, contentDescription = null, tint = siteColors.mutedText, modifier = Modifier.padding(start = 14.dp, end = 12.dp).size(16.dp))
+                Box(Modifier.weight(1f).padding(vertical = 11.dp)) {
+                    if (value.isEmpty()) Text(placeholder, style = style, color = siteColors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    input()
+                }
+                if (value.isNotEmpty()) {
+                    XnIconButton(
+                        Lucide.Close, stringResource(R.string.filters_clear), { onValueChange("") }, Modifier.padding(end = 4.dp),
+                        tint = siteColors.mutedText, iconSize = 16.dp,
+                    )
+                } else {
+                    Box(Modifier.padding(end = 14.dp).defaultMinSize(minHeight = 1.dp))
+                }
             }
         },
     )
 }
 
-/** Full-width button with a spinner while [loading]; [accent] uses the orange brand colour. */
-@Composable
-fun LoadingButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    loading: Boolean = false,
-    accent: Boolean = false,
-    enabled: Boolean = true,
-) {
-    val extra = LocalExtraColors.current
-    Button(
-        onClick = onClick,
-        enabled = enabled && !loading,
-        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = if (accent) ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent) else ButtonDefaults.buttonColors(),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (loading) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
-            Text(text, style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
 /** A form-level error, announced by screen readers. */
 @Composable
 fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier
+    val c = siteColors
+    Text(
+        text,
+        color = c.danger,
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.errorContainer)
+            .background(c.danger.copy(alpha = TINT), MaterialTheme.shapes.large)
             .padding(12.dp)
             .semantics { liveRegion = LiveRegionMode.Assertive },
-    ) {
-        Text(text, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium)
-    }
+    )
 }
+
+private const val TINT = 0.1f
 
 /** A quiet information box (the website's muted panels). */
 @Composable
 fun InfoBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(12.dp),
-    ) { content() }
+    Box(modifier.fillMaxWidth().background(siteColors.muted, MaterialTheme.shapes.medium).padding(16.dp)) { content() }
 }

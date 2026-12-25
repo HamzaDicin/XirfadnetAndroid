@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,6 +76,7 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
 import com.xirfadnet.app.ui.navigation.JobFormRoute
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -376,7 +374,7 @@ fun DateField(value: String, @StringRes labelRes: Int, onChange: (String) -> Uni
                 readOnly = true,
                 singleLine = true,
                 label = { Text(label) },
-                trailingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+                trailingIcon = { Icon(Lucide.Calendar, contentDescription = null) },
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -388,7 +386,7 @@ fun DateField(value: String, @StringRes labelRes: Int, onChange: (String) -> Uni
             )
         }
         if (value.isNotBlank()) {
-            IconButton(onClick = { onChange("") }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_delete)) }
+            IconButton(onClick = { onChange("") }) { Icon(Lucide.Close, contentDescription = stringResource(R.string.common_delete)) }
         }
     }
     if (open) {

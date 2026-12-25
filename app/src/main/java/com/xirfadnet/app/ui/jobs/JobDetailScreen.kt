@@ -13,17 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -57,7 +46,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.xirfadnet.app.R
-import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.Loadable
@@ -90,7 +78,6 @@ import com.xirfadnet.app.ui.components.LoadingButton
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnCard
-import com.xirfadnet.app.ui.components.accentText
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.tradeIcon
@@ -99,8 +86,10 @@ import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.messageEmployerLabel
 import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.navigation.JobDetailRoute
+import com.xirfadnet.app.ui.navigation.SiteUrls
 import com.xirfadnet.app.ui.report.ReportButton
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -238,7 +227,7 @@ fun JobDetailScreen(actions: JobDetailActions, viewModel: JobDetailViewModel = h
             is Loadable.Ready -> {
                 val value = j.value
                 if (value == null) {
-                    EmptyState(stringResource(R.string.jobs_notFound), icon = Icons.Outlined.WorkOutline, action = {
+                    EmptyState(stringResource(R.string.jobs_notFound), icon = Lucide.Briefcase, action = {
                         Button(onClick = actions.back) { Text(stringResource(R.string.jobs_backToList)) }
                     })
                 } else {
@@ -266,7 +255,7 @@ private fun JobContent(job: Job, ref: ReferenceData, auth: AuthState, shareUrl: 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     JobStatusBadge(job.status)
                     ref.tradeName(job.tradeId, lang).takeIf { it.isNotEmpty() }?.let {
-                        Text(it, style = MaterialTheme.typography.labelLarge, color = accentText())
+                        Text(it, style = MaterialTheme.typography.labelLarge, color = siteColors.accentText)
                     }
                 }
                 if (!job.isApproved) {
@@ -290,14 +279,14 @@ private fun JobContent(job: Job, ref: ReferenceData, auth: AuthState, shareUrl: 
             pluralStringResource(res, n, n)
         } ?: stringResource(R.string.app_none)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Detail(Icons.Outlined.Payments, stringResource(R.string.jobs_pay), pay)
-            Detail(Icons.Outlined.Place, stringResource(R.string.jobs_location), ref.locationName(job.locationId,
+            Detail(Lucide.Clock, stringResource(R.string.jobs_pay), pay)
+            Detail(Lucide.MapPin, stringResource(R.string.jobs_location), ref.locationName(job.locationId,
                 lang).ifEmpty { stringResource(R.string.app_none) })
-            Detail(Icons.Outlined.Groups, stringResource(R.string.jobs_workers), pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded,
+            Detail(Lucide.Users, stringResource(R.string.jobs_workers), pluralStringResource(R.plurals.jobs_workersNeeded, job.workersNeeded,
                 job.workersNeeded))
-            Detail(Icons.Outlined.CalendarMonth, stringResource(R.string.jobs_startDate),
+            Detail(Lucide.Calendar, stringResource(R.string.jobs_startDate),
                 job.startDate?.let { Formatters.date(it, lang) } ?: stringResource(R.string.jobs_flexible))
-            Detail(Icons.Outlined.Schedule, stringResource(R.string.jobs_duration), duration)
+            Detail(Lucide.Clock, stringResource(R.string.jobs_duration), duration)
         }
         Spacer(Modifier.height(20.dp))
         Text(stringResource(R.string.jobs_description), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -308,7 +297,7 @@ private fun JobContent(job: Job, ref: ReferenceData, auth: AuthState, shareUrl: 
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { Intents.share(context, job.title, shareUrl, shareTitle) }) {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
             }
             Spacer(Modifier.weight(1f))
@@ -343,12 +332,12 @@ private fun OwnerCard(job: Job, actions: JobDetailActions) {
         Text(stringResource(R.string.jobs_yourJob), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         Button(onClick = { actions.applicants(job.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Groups, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Users, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.jobs_viewApplicants), modifier = Modifier.padding(start = 6.dp))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { actions.edit(job.id) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.common_edit), modifier = Modifier.padding(start = 6.dp))
         }
     }
@@ -363,7 +352,7 @@ private fun ApplyCard(
     viewModel: JobDetailViewModel,
     startChat: StartChat,
 ) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     var message by rememberSaveable { mutableStateOf("") }
     XnCard(padding = 20.dp) {
         Text(stringResource(R.string.apply_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
@@ -380,7 +369,7 @@ private fun ApplyCard(
                             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(extra.success.copy(alpha = 0.1f)).padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
+                            Icon(Lucide.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
                             Text(stringResource(R.string.apply_already), color = extra.success, style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.padding(start = 8.dp))
                         }
@@ -441,7 +430,7 @@ internal fun Detail(icon: ImageVector, label: String, value: String) {
 
 @Composable
 private fun SignedOutApply(actions: JobDetailActions) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         Text(stringResource(R.string.apply_loginPrompt), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(12.dp))
@@ -471,7 +460,7 @@ private fun EmployerCard(job: Job) {
                     if (emp.employerProfile?.isVerified == true) VerifiedIcon()
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(Icons.Outlined.Business, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(Lucide.Building, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         stringResource(
                             if (emp.employerProfile?.employerType == EmployerType.Company) R.string.employerType_company else R.string.employerType_individual,

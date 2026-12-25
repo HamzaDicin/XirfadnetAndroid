@@ -13,16 +13,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Done
-import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -77,15 +72,16 @@ import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.navigation.ChatRoute
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 data class ChatState(
     val userId: String? = null,
@@ -236,7 +232,7 @@ private fun ChatHeader(conv: Conversation, signedIn: AuthState.SignedIn, actions
     // As the website: the employer can open the worker's profile; workers have no employer page.
     val canOpenProfile = signedIn.profile?.role == Role.Employer && other != null
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = actions.back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = stringResource(R.string.common_back)) }
+        IconButton(onClick = actions.back) { Icon(Lucide.ArrowLeft, contentDescription = stringResource(R.string.common_back)) }
         Avatar(other?.avatarUrl, name, 40.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -330,9 +326,9 @@ private fun Bubble(m: Message, mine: Boolean) {
                     if (mine) {
                         val read = m.readAt != null
                         Icon(
-                            if (read) Icons.Outlined.DoneAll else Icons.Outlined.Done,
+                            if (read) Lucide.CheckCheck else Lucide.Check,
                             contentDescription = stringResource(if (read) R.string.messages_read else R.string.messages_sent),
-                            tint = if (read) LocalExtraColors.current.accent else fg.copy(alpha = 0.7f),
+                            tint = if (read) siteColors.accent else fg.copy(alpha = 0.7f),
                             modifier = Modifier.padding(start = 4.dp).size(14.dp),
                         )
                     }
@@ -345,7 +341,7 @@ private fun Bubble(m: Message, mine: Boolean) {
 @Composable
 private fun SendBox(sending: Boolean, suspended: Boolean, send: (String, () -> Unit) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val placeholder = stringResource(R.string.messages_placeholder)
     Column(Modifier.fillMaxWidth().padding(12.dp)) {
         if (suspended) {
@@ -372,7 +368,7 @@ private fun SendBox(sending: Boolean, suspended: Boolean, send: (String, () -> U
                 if (sending) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = extra.onAccent, strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.messages_send))
+                    Icon(Lucide.Send, contentDescription = stringResource(R.string.messages_send))
                 }
             }
         }

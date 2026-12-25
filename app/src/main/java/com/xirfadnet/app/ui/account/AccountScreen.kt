@@ -12,8 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -43,6 +41,7 @@ import com.xirfadnet.app.ui.auth.NewPasswordForm
 import com.xirfadnet.app.ui.auth.ResetPasswordViewModel
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.dashboard.roleLabel
+import com.xirfadnet.app.ui.theme.Lucide
 
 /** The website footer's links, shown at the bottom of Account. */
 data class AccountLinks(
@@ -89,7 +88,7 @@ fun AccountScreen(
             NewPasswordForm(pw, passwordViewModel::onPassword, passwordViewModel::onConfirm, passwordViewModel::submit)
         }
         OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = MaterialTheme.shapes.medium) {
-            Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
+            Icon(Lucide.LogOut, contentDescription = null)
             Text("  " + stringResource(R.string.nav_logout))
         }
         if (!state.isAdmin) {

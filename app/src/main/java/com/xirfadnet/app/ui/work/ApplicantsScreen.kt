@@ -17,13 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,7 +88,8 @@ import com.xirfadnet.app.ui.messages.MessageButton
 import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.navigation.ApplicantsRoute
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -283,7 +277,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.applicantItems(
             item {
                 EmptyState(
                     stringResource(R.string.applicants_empty),
-                    icon = Icons.Outlined.Groups,
+                    icon = Lucide.Users,
                     description = stringResource(R.string.applicants_emptyText),
                     action = { OutlinedButton(onClick = { actions.findWorkers(job.tradeId) }) { Text(stringResource(R.string.applicants_findWorkers)) } },
                 )
@@ -308,7 +302,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.applicantItems(
 @Composable
 private fun JobHeader(job: Job, ref: ReferenceData, canComplete: Boolean, onComplete: () -> Unit) {
     val lang = currentLanguage()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     XnCard(padding = 20.dp) {
         JobStatusBadge(job.status)
         Text(
@@ -332,7 +326,7 @@ private fun JobHeader(job: Job, ref: ReferenceData, canComplete: Boolean, onComp
                 colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = MaterialTheme.colorScheme.surface),
                 modifier = Modifier.padding(top = 12.dp).height(48.dp),
             ) {
-                Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.applicants_markCompleted), modifier = Modifier.padding(start = 6.dp))
             }
         }
@@ -358,7 +352,7 @@ private fun ApplicantCard(
 ) {
     val lang = currentLanguage()
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val w = a.worker
     val status = a.application.status
     val completed = job.status == JobStatus.Completed
@@ -401,13 +395,13 @@ private fun ApplicantCard(
                     onClick = { onStatus(ApplicationStatus.Accepted) },
                     colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = MaterialTheme.colorScheme.surface),
                 ) {
-                    Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.applicants_accept), modifier = Modifier.padding(start = 4.dp))
                 }
             }
             if (status != ApplicationStatus.Rejected && !completed) {
                 OutlinedButton(onClick = { onStatus(ApplicationStatus.Rejected) }) {
-                    Icon(Icons.Outlined.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Lucide.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.applicants_reject), modifier = Modifier.padding(start = 4.dp))
                 }
             }
@@ -419,13 +413,13 @@ private fun ApplicantCard(
             if (completed && status == ApplicationStatus.Accepted) {
                 if (rating != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(48.dp)) {
-                        Icon(Icons.Filled.Star, contentDescription = null, tint = extra.accent, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.StarFilled, contentDescription = null, tint = extra.accent, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.applicants_reviewed, rating), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
                     }
                 } else {
                     Button(onClick = onRate, colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent)) {
-                        Icon(Icons.Outlined.StarOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.Star, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(stringResource(R.string.applicants_rate), modifier = Modifier.padding(start = 4.dp))
                     }
                 }

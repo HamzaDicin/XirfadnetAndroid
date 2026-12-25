@@ -17,12 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Apartment
-import androidx.compose.material.icons.outlined.Assignment
-import androidx.compose.material.icons.outlined.Engineering
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -82,7 +76,8 @@ import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -121,7 +116,7 @@ private data class ChartColors(val orange: Color, val navy: Color, val blue: Col
 
 @Composable
 private fun chartColors(): ChartColors =
-    if (LocalExtraColors.current.isDark) {
+    if (siteColors.isDark) {
         ChartColors(Color(0xFFFD8502), Color(0xFF7AA7F5), Color(0xFF38BDF8))
     } else {
         ChartColors(Color(0xFFFD8502), Color(0xFF0A2D6E), Color(0xFF3B82F6))
@@ -189,17 +184,17 @@ private data class StatCard(val icon: ImageVector, val label: String, val value:
 @Composable
 private fun StatCards(s: AdminStats?, lang: AppLanguage) {
     val cards = listOf(
-        StatCard(Icons.Outlined.Engineering, stringResource(R.string.admin_stats_workers), s?.workers),
-        StatCard(Icons.Outlined.Apartment, stringResource(R.string.admin_stats_employers), s?.employers),
+        StatCard(Lucide.HardHat, stringResource(R.string.admin_stats_workers), s?.workers),
+        StatCard(Lucide.Building, stringResource(R.string.admin_stats_employers), s?.employers),
         StatCard(
-            Icons.Outlined.WorkOutline,
+            Lucide.Briefcase,
             stringResource(R.string.admin_stats_jobs),
             s?.jobs,
             s?.let { pluralStringResource(R.plurals.admin_stats_openJobs, it.openJobs.toInt(), it.openJobs.toInt()) },
         ),
-        StatCard(Icons.Outlined.Assignment, stringResource(R.string.admin_stats_applications), s?.applications),
+        StatCard(Lucide.ClipboardList, stringResource(R.string.admin_stats_applications), s?.applications),
         StatCard(
-            Icons.Outlined.PersonAdd,
+            Lucide.UserPlus,
             stringResource(R.string.admin_stats_newSignups),
             s?.newSignups7d,
             s?.let { pluralStringResource(R.plurals.admin_stats_last30, it.newSignups30d.toInt(), it.newSignups30d.toInt()) },
@@ -209,7 +204,7 @@ private fun StatCards(s: AdminStats?, lang: AppLanguage) {
         cards.forEach { c ->
             XnCard(Modifier.weight(1f)) {
                 Column(Modifier.semantics(mergeDescendants = true) {}) {
-                    Icon(c.icon, contentDescription = null, tint = LocalExtraColors.current.accent, modifier = Modifier.size(20.dp))
+                    Icon(c.icon, contentDescription = null, tint = siteColors.accent, modifier = Modifier.size(20.dp))
                     if (c.value == null) {
                         SkeletonBox(Modifier.padding(vertical = 4.dp).width(56.dp).height(28.dp))
                     } else {

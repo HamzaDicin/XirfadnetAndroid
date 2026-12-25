@@ -9,13 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -63,6 +56,7 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.budgetText
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -173,7 +167,7 @@ fun AdminTendersScreen(actions: AdminTendersActions, viewModel: AdminTendersView
             Loadable.Loading -> CardSkeletons()
             is Loadable.Failed -> ErrorState(viewModel::reload, error = rows.error)
             is Loadable.Ready -> if (rows.value.rows.isEmpty()) {
-                EmptyState(stringResource(R.string.tenders_empty), icon = Icons.Outlined.Description)
+                EmptyState(stringResource(R.string.tenders_empty), icon = Lucide.FileText)
             } else {
                 rows.value.rows.forEach { x -> TenderRow(x, names, lang, viewModel, onView = { actions.tender(x.id) }, onDelete = { deleting = x }) }
             }
@@ -232,7 +226,7 @@ private fun TenderRow(x: AdminTender, names: ReferenceData, lang: AppLanguage, v
                 Text(x.contactName, style = MaterialTheme.typography.bodySmall, color = muted)
                 x.contactPhone?.let {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Phone, contentDescription = null, tint = muted, modifier = Modifier.size(14.dp))
+                        Icon(Lucide.Phone, contentDescription = null, tint = muted, modifier = Modifier.size(14.dp))
                         Text(it, style = MaterialTheme.typography.bodySmall.merge(Ltr), color = muted, modifier = Modifier.padding(start = 4.dp))
                     }
                 }
@@ -240,13 +234,13 @@ private fun TenderRow(x: AdminTender, names: ReferenceData, lang: AppLanguage, v
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (!x.isApproved) {
-                    AdminAction(stringResource(R.string.admin_jobs_approve), { viewModel.setApproved(x, true) }, ActionTone.Success, Icons.Outlined.Check)
+                    AdminAction(stringResource(R.string.admin_jobs_approve), { viewModel.setApproved(x, true) }, ActionTone.Success, Lucide.Check)
                 } else {
                     AdminAction(stringResource(R.string.admin_jobs_unapprove), { viewModel.setApproved(x, false) })
                 }
-                if (x.status == TenderStatus.Open) AdminAction(stringResource(R.string.tenders_close), { viewModel.close(x) }, icon = Icons.Outlined.Lock)
-                if (x.isApproved) AdminIconAction(Icons.AutoMirrored.Outlined.OpenInNew, stringResource(R.string.common_view), onView)
-                AdminIconAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), onDelete, danger = true)
+                if (x.status == TenderStatus.Open) AdminAction(stringResource(R.string.tenders_close), { viewModel.close(x) }, icon = Lucide.Lock)
+                if (x.isApproved) AdminIconAction(Lucide.ExternalLink, stringResource(R.string.common_view), onView)
+                AdminIconAction(Lucide.Trash, stringResource(R.string.common_delete), onDelete, danger = true)
             }
         }
     }

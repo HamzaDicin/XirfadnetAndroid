@@ -17,13 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Engineering
-import androidx.compose.material.icons.outlined.MarkEmailRead
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -59,7 +52,8 @@ import com.xirfadnet.app.ui.components.AuthCard
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.LoadingButton
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 @Composable
 fun SignupRoute(
@@ -127,7 +121,7 @@ fun SignupScreen(state: SignupUiState, actions: SignupActions) {
             RoleCard(
                 UserRole.Worker,
                 state.role == UserRole.Worker,
-                Icons.Outlined.Engineering,
+                Lucide.HardHat,
                 R.string.auth_iAm_worker,
                 R.string.auth_iAmHint_worker,
                 actions.onRole,
@@ -136,7 +130,7 @@ fun SignupScreen(state: SignupUiState, actions: SignupActions) {
             RoleCard(
                 UserRole.Employer,
                 state.role == UserRole.Employer,
-                Icons.Outlined.Business,
+                Lucide.Building,
                 R.string.auth_iAm_employer,
                 R.string.auth_iAmHint_employer,
                 actions.onRole,
@@ -152,7 +146,7 @@ fun SignupScreen(state: SignupUiState, actions: SignupActions) {
                     EmployerTypeChip(
                         EmployerType.Individual,
                         state.employerType,
-                        Icons.Outlined.Person,
+                        Lucide.User,
                         R.string.employerType_individual,
                         actions.onEmployerType,
                         Modifier.weight(1f),
@@ -160,7 +154,7 @@ fun SignupScreen(state: SignupUiState, actions: SignupActions) {
                     EmployerTypeChip(
                         EmployerType.Company,
                         state.employerType,
-                        Icons.Outlined.Business,
+                        Lucide.Building,
                         R.string.employerType_company,
                         actions.onEmployerType,
                         Modifier.weight(1f),
@@ -243,7 +237,7 @@ private fun RoleCard(
     onSelect: (UserRole) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     OutlinedCard(
         modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(value) }),
         shape = MaterialTheme.shapes.large,
@@ -304,7 +298,7 @@ private fun EmployerTypeChip(
 private fun CheckEmailScreen(email: String, onLogin: () -> Unit) {
     AuthCard(title = stringResource(R.string.auth_checkEmailTitle)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.MarkEmailRead, contentDescription = null, tint = LocalExtraColors.current.success, modifier = Modifier.size(56.dp))
+            Icon(Lucide.MailCheck, contentDescription = null, tint = siteColors.success, modifier = Modifier.size(56.dp))
             Spacer(Modifier.height(16.dp))
             Text(Txt.auth_checkEmailText(email = email).asString(), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(20.dp))
@@ -321,12 +315,12 @@ private fun DocumentPicker(name: String?, chosen: Boolean, onDocument: (Uri?) ->
         Text(stringResource(R.string.fields_registrationDoc), style = MaterialTheme.typography.labelLarge)
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(onClick = { launcher.launch(arrayOf("image/*", "application/pdf")) }) {
-                Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.app_chooseFile), modifier = Modifier.padding(start = 6.dp))
             }
             if (chosen) {
                 Text(name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                IconButton(onClick = { onDocument(null) }) { Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.app_removeFile)) }
+                IconButton(onClick = { onDocument(null) }) { Icon(Lucide.Close, contentDescription = stringResource(R.string.app_removeFile)) }
             }
         }
         Text(stringResource(R.string.fields_registrationDocHint), style = MaterialTheme.typography.bodySmall,

@@ -75,7 +75,6 @@
   },
   "home": {
     "hero": {
-      "badge": "Verified construction professionals in Djibouti",
       "title": "Find skilled construction workers —",
       "titleAccent": "or your next job site.",
       "subtitle": "Masons, electricians, plumbers, welders and more, from Djibouti-ville to Tadjourah. Post a job in minutes or show your skills to hundreds of employers.",
@@ -112,8 +111,7 @@
     },
     "trades": {
       "title": "Popular trades",
-      "subtitle": "Find the right skills for every stage of your project.",
-      "counts": "{{workers}} workers · {{jobs}} jobs"
+      "subtitle": "Find the right skills for every stage of your project."
     },
     "featured": {
       "title": "Featured workers",
@@ -134,6 +132,18 @@
     "tenders": {
       "title": "Have a small project?",
       "text": "Post a call for tenders for free — no account needed — and receive quotes from local workers and companies."
+    },
+    "trust": {
+      "title": "Know who you are dealing with",
+      "text": "Before you call, you can see what matters: identity, experience and what earlier employers said.",
+      "t1Title": "Checked identity",
+      "t1Text": "Our team gives the Verified badge after reviewing an ID document or a certificate.",
+      "t2Title": "Reviews from real jobs",
+      "t2Text": "Only an employer who accepted the worker and completed the job can leave a review.",
+      "t3Title": "Direct contact, no hidden fees",
+      "t3Text": "You talk in the app, by phone or on WhatsApp, with nobody in between.",
+      "t4Title": "Reports are reviewed",
+      "t4Text": "Does a profile or a job look wrong? Report it and an administrator will review it."
     }
   },
   "jobs": {
@@ -145,6 +155,8 @@
     "post": "Post a job",
     "payDaily": "Daily pay",
     "payFixed": "Fixed price",
+    "count_one": "{{count}} job",
+    "count_other": "{{count}} jobs",
     "workersNeeded_one": "{{count}} worker",
     "workersNeeded_other": "{{count}} workers",
     "notFound": "This job does not exist or is no longer available",
@@ -161,7 +173,10 @@
     "yourJob": "Your job",
     "viewApplicants": "View applicants",
     "messageEmployer": "Message employer",
-    "postedBy": "Posted by"
+    "postedBy": "Posted by",
+    "listen": "Listen to this job",
+    "stopListening": "Stop",
+    "apply": "Apply"
   },
   "duration": {
     "days_one": "{{count}} day",

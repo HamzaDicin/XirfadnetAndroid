@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +54,7 @@ import com.xirfadnet.app.ui.messages.MessageButton
 import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.messageEmployerLabel
 import com.xirfadnet.app.ui.messages.rememberStartChat
+import com.xirfadnet.app.ui.theme.Lucide
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -147,7 +146,7 @@ fun MyApplicationsScreen(
                         item {
                             EmptyState(
                                 stringResource(R.string.myApps_empty),
-                                icon = Icons.Outlined.WorkOutline,
+                                icon = Lucide.Briefcase,
                                 description = stringResource(R.string.myApps_emptyText),
                                 action = { Button(onClick = onBrowse) { Text(stringResource(R.string.myApps_browse)) } },
                             )

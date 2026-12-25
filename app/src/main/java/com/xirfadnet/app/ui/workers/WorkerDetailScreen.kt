@@ -22,19 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.WorkOutline
-import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -93,15 +80,14 @@ import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.Tone
 import com.xirfadnet.app.ui.components.VerifiedIcon
 import com.xirfadnet.app.ui.components.XnCard
-import com.xirfadnet.app.ui.components.accentText
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
 import com.xirfadnet.app.ui.messages.StartChat
 import com.xirfadnet.app.ui.messages.rememberStartChat
 import com.xirfadnet.app.ui.report.ReportButton
-import com.xirfadnet.app.ui.theme.LocalExtraColors
-import com.xirfadnet.app.ui.theme.Navy
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 
 data class WorkerDetailActions(
     val back: () -> Unit,
@@ -143,7 +129,7 @@ fun WorkerDetailScreen(actions: WorkerDetailActions, viewModel: WorkerDetailView
             is Loadable.Ready -> {
                 val value = w.value
                 if (value == null) {
-                    EmptyState(stringResource(R.string.workers_notFound), icon = Icons.Outlined.Groups, action = {
+                    EmptyState(stringResource(R.string.workers_notFound), icon = Lucide.Users, action = {
                         Button(onClick = actions.back) { Text(stringResource(R.string.workers_backToList)) }
                     })
                 } else {
@@ -153,7 +139,7 @@ fun WorkerDetailScreen(actions: WorkerDetailActions, viewModel: WorkerDetailView
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         val shareTitle = stringResource(R.string.app_share)
                         TextButton(onClick = { Intents.share(context, value.summary.fullName, viewModel.shareUrl, shareTitle) }) {
-                            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
                         }
                         Spacer(Modifier.weight(1f))
@@ -187,7 +173,7 @@ private fun ProfileCard(
     val isMe = viewer?.userId == w.id
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
     XnCard(padding = 0.dp) {
-        Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.horizontalGradient(listOf(Navy, Color(0xFF1450B4)))))
+        Box(Modifier.fillMaxWidth().height(96.dp).background(Brush.horizontalGradient(listOf(siteColors.deep, Color(0xFF1450B4)))))
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp)) {
             Avatar(
                 w.avatarUrl,
@@ -201,11 +187,11 @@ private fun ProfileCard(
                     if (w.isVerified) VerifiedIcon(size = 20.dp)
                 }
                 Text(ref.tradeName(w.mainTradeId, lang).ifEmpty { stringResource(R.string.workers_noTrade) },
-                    style = MaterialTheme.typography.titleSmall, color = accentText())
+                    style = MaterialTheme.typography.titleSmall, color = siteColors.accentText)
                 RatingStars(w.avgRating, lang, count = w.reviewCount)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (w.locationId != null) MetaItem(Icons.Outlined.Place, ref.locationName(w.locationId, lang))
-                    MetaItem(Icons.Outlined.WorkOutline, pluralStringResource(R.plurals.workers_yearsExp, w.yearsExperience, w.yearsExperience))
+                    if (w.locationId != null) MetaItem(Lucide.MapPin, ref.locationName(w.locationId, lang))
+                    MetaItem(Lucide.Briefcase, pluralStringResource(R.plurals.workers_yearsExp, w.yearsExperience, w.yearsExperience))
                 }
                 Spacer(Modifier.height(8.dp))
                 val onChat: (() -> Unit)? = if (startChat.busy) null else ({ startChat.start(w.id, null) })
@@ -255,10 +241,10 @@ private fun ContactActions(
     onChat: (() -> Unit)?,
 ) {
     val context = LocalContext.current
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     when {
         isMe -> OutlinedButton(onClick = actions.editProfile, modifier = Modifier.heightIn(min = 48.dp)) {
-            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.nav_editProfile), modifier = Modifier.padding(start = 6.dp))
         }
         viewer?.profile?.role == Role.Employer -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -269,7 +255,7 @@ private fun ContactActions(
                 enabled = onChat != null,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
-                Icon(Icons.AutoMirrored.Outlined.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Lucide.MessageCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.workers_message), modifier = Modifier.padding(start = 6.dp))
             }
             if (wa != null) {
@@ -282,7 +268,7 @@ private fun ContactActions(
             if (favourite != null) {
                 IconToggleButton(checked = favourite, onCheckedChange = { onToggleFavourite() }) {
                     Icon(
-                        if (favourite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (favourite) Lucide.HeartFilled else Lucide.Heart,
                         contentDescription = stringResource(if (favourite) R.string.favourites_remove else R.string.favourites_add),
                         tint = if (favourite) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -344,7 +330,7 @@ fun PhotoViewer(url: String, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             )
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White)
+                Icon(Lucide.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White)
             }
         }
     }
@@ -369,7 +355,7 @@ private fun RateCard(detail: WorkerDetail, showPhone: Boolean, contact: ContactI
         val phone = contact?.phone?.takeIf { it.isNotBlank() }
         if (showPhone && phone != null) {
             TextButton(onClick = { onCall(phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Icons.Outlined.Call, contentDescription = stringResource(R.string.app_call), modifier = Modifier.size(18.dp))
+                Icon(Lucide.Phone, contentDescription = stringResource(R.string.app_call), modifier = Modifier.size(18.dp))
                 Text(phone, modifier = Modifier.padding(start = 6.dp), style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr))
             }
         }
@@ -378,13 +364,13 @@ private fun RateCard(detail: WorkerDetail, showPhone: Boolean, contact: ContactI
 
 @Composable
 private fun Certificates(detail: WorkerDetail) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     Column(
         Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(Icons.Outlined.WorkspacePremium, contentDescription = null, tint = extra.accent, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Award, contentDescription = null, tint = extra.accent, modifier = Modifier.size(18.dp))
             Text(stringResource(R.string.workers_certificates), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         }
         detail.extras.certificates.forEach { c ->
@@ -400,9 +386,9 @@ private fun Certificates(detail: WorkerDetail) {
 @Composable
 private fun Reviews(reviews: Loadable<List<Review>>, onRetry: () -> Unit) {
     val lang = currentLanguage()
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Outlined.Star, contentDescription = null, tint = extra.accent)
+        Icon(Lucide.Star, contentDescription = null, tint = extra.accent)
         Text(stringResource(R.string.reviews_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             modifier = Modifier.semantics { heading() })
     }
@@ -410,7 +396,7 @@ private fun Reviews(reviews: Loadable<List<Review>>, onRetry: () -> Unit) {
         Loadable.Loading -> CardSkeletons(count = 1)
         is Loadable.Failed -> ErrorState(onRetry, error = reviews.error)
         is Loadable.Ready -> if (reviews.value.isEmpty()) {
-            EmptyState(stringResource(R.string.reviews_empty), icon = Icons.Outlined.Star)
+            EmptyState(stringResource(R.string.reviews_empty), icon = Lucide.Star)
         } else {
             reviews.value.forEach { r ->
                 XnCard {

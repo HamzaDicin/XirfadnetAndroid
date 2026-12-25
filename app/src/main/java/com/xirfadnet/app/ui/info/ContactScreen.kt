@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.automirrored.outlined.Chat
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,8 +49,10 @@ import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.telUri
 import com.xirfadnet.app.ui.components.whatsappLink
 import com.xirfadnet.app.ui.jobs.PageTitle
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -64,7 +60,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** Contact.tsx limits. */
 object ContactRules {
@@ -142,7 +137,7 @@ fun ContactScreen(viewModel: ContactViewModel = hiltViewModel()) {
 @Composable
 private fun Sent(onAnother: () -> Unit) {
     Column(Modifier.padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = LocalExtraColors.current.success, modifier = Modifier.size(48.dp))
+        Icon(Lucide.CheckCircle, contentDescription = null, tint = siteColors.success, modifier = Modifier.size(48.dp))
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.contact_sentTitle), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(stringResource(R.string.contact_sentText), style = MaterialTheme.typography.bodyMedium,
@@ -177,12 +172,12 @@ private fun ReachUs(settings: SiteSettings?) {
             SkeletonBox(Modifier.height(112.dp).width(240.dp))
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                ContactLine(Icons.Outlined.Mail, settings.contactEmail, ltr = true) { Intents.email(context, settings.contactEmail) }
-                ContactLine(Icons.Outlined.Phone, settings.contactPhone, ltr = true) { Intents.open(context, telUri(settings.contactPhone)) }
-                ContactLine(Icons.AutoMirrored.Outlined.Chat, stringResource(R.string.app_whatsapp), tint = LocalExtraColors.current.success) {
+                ContactLine(Lucide.Mail, settings.contactEmail, ltr = true) { Intents.email(context, settings.contactEmail) }
+                ContactLine(Lucide.Phone, settings.contactPhone, ltr = true) { Intents.open(context, telUri(settings.contactPhone)) }
+                ContactLine(Lucide.MessageCircle, stringResource(R.string.app_whatsapp), tint = siteColors.success) {
                     Intents.open(context, whatsappLink(settings.contactWhatsapp).toUri())
                 }
-                ContactLine(Icons.Outlined.Place, settings.address, onClick = null)
+                ContactLine(Lucide.MapPin, settings.address, onClick = null)
             }
         }
     }

@@ -16,9 +16,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +44,8 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.AuthRepository
-import com.xirfadnet.app.ui.theme.LocalExtraColors
+import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.siteColors
 import com.xirfadnet.app.ui.work.SignedInViewModel
 import kotlin.math.max
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -107,7 +105,7 @@ fun AdminEvents(viewModel: AdminViewModel, message: (String) -> Unit) {
 @Composable
 fun ExportButton(onClick: () -> Unit) {
     OutlinedButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp)) {
-        Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Lucide.Download, contentDescription = null, modifier = Modifier.size(18.dp))
         Text(stringResource(R.string.admin_exportCsv), modifier = Modifier.padding(start = 6.dp))
     }
 }
@@ -146,7 +144,7 @@ fun AdminSearch(value: String, onChange: (String) -> Unit, placeholder: String) 
         onValueChange = onChange,
         modifier = Modifier.fillMaxWidth(),
         singleLine = true,
-        leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+        leadingIcon = { Icon(Lucide.Search, contentDescription = null) },
         placeholder = { Text(placeholder) },
         label = { Text(label) },
         keyboardOptions = KeyboardOptions.Default,
@@ -180,7 +178,7 @@ enum class ActionTone { Success, Outline, Danger }
 /** The small buttons of the admin cards (Approve, Close, Suspend…). */
 @Composable
 fun AdminAction(text: String, onClick: () -> Unit, tone: ActionTone = ActionTone.Outline, icon: ImageVector? = null, enabled: Boolean = true) {
-    val extra = LocalExtraColors.current
+    val extra = siteColors
     val content: @Composable () -> Unit = {
         icon?.let { Icon(it, contentDescription = null, modifier = Modifier.size(18.dp)) }
         Text(text, modifier = Modifier.padding(start = if (icon != null) 6.dp else 0.dp))
