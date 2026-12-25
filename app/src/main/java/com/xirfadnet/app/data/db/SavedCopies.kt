@@ -10,9 +10,12 @@ import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.EmployerProfile
 import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Job
+import com.xirfadnet.app.data.model.ManagedTender
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.data.model.MyApplication
+import com.xirfadnet.app.data.model.MyBid
 import com.xirfadnet.app.data.model.MyJob
+import com.xirfadnet.app.data.model.MyTender
 import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.PublicStats
 import com.xirfadnet.app.data.model.Tender
@@ -75,8 +78,15 @@ class UserCopies internal constructor(private val dao: UserCacheDao, private val
     val inbox: Saved<Inbox> = copy("inbox", Inbox.serializer())
     val notifications: Saved<List<AppNotification>> = copy("notifications", ListSerializer(AppNotification.serializer()))
 
+    val myTenders: Saved<List<MyTender>> = copy("myTenders", ListSerializer(MyTender.serializer()))
+    val myQuotes: Saved<List<MyBid>> = copy("myQuotes", ListSerializer(MyBid.serializer()))
+
     fun suggestedJobs(trade: Int): Saved<List<Job>> = copy("suggestedJobs:$trade", ListSerializer(Job.serializer()))
     fun applicants(jobId: String): Saved<List<Applicant>> = copy("applicants:$jobId", ListSerializer(Applicant.serializer()))
+
+    /** One of the user's own tenders with the quotes for it. */
+    fun managedTender(token: String): Saved<ManagedTender> = copy("managedTender:$token", ManagedTender.serializer())
+
     fun messages(conversationId: String): Saved<List<Message>> = copy("messages:$conversationId", ListSerializer(Message.serializer()))
 
     /** What the user has written and the server does not have yet. */

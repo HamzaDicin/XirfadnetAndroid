@@ -42,6 +42,7 @@ import com.xirfadnet.app.ui.components.PageHeader
 import com.xirfadnet.app.ui.components.TabItem
 import com.xirfadnet.app.ui.components.TimeText
 import com.xirfadnet.app.ui.components.UnderlineTabs
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.dotted
@@ -118,7 +119,7 @@ private fun ApplicationRow(application: MyApplication, ref: ReferenceData, nav: 
             ApplicationStatusBadge(application.status)
             if (job.status != JobStatus.Open) JobStatusBadge(job.status)
         }
-        Text(job.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        UserText(job.title, MaterialTheme.typography.titleSmall, Modifier.padding(top = 6.dp))
         Text(
             dotted(job.employer?.displayName, ref.locationName(job.locationId, lang), payInLine(job.payAmount, job.payType, lang)),
             style = MaterialTheme.typography.bodyMedium, color = quiet,

@@ -163,7 +163,7 @@ private fun JobHead(job: Job, ref: ReferenceData, someoneAccepted: Boolean, onCo
     val lang = currentLanguage()
     var asking by rememberSaveable { mutableStateOf(false) }
     JobStatusBadge(job.status)
-    Text(job.title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+    UserText(job.title, MaterialTheme.typography.headlineLarge, Modifier.padding(top = 12.dp).semantics { heading() })
     Text(
         dotted(
             ref.locationName(job.locationId, lang), payInLine(job.payAmount, job.payType, lang),

@@ -28,7 +28,16 @@ data class TenderDetail(
 ) {
     /** WhatsApp number, falling back to the phone (as the website). */
     val whatsappNumber: String? get() = contactWhatsapp?.takeIf { it.isNotBlank() } ?: contactPhone?.takeIf { it.isNotBlank() }
+
+    /** As visitors see it. */
+    fun withoutContact(): TenderDetail = copy(contactPhone = null, contactWhatsapp = null, contactEmail = null)
 }
+
+/** What a list already knows of a tender; the lists never have contact details. */
+fun Tender.toDetail() = TenderDetail(
+    id, title, description, tradeId, locationId, budgetMin, budgetMax, deadline, contactName,
+    status = status, isApproved = isApproved, createdBy = createdBy, createdAt = createdAt,
+)
 
 /** The signed-in user's own quote (tender_bids row). */
 @Serializable

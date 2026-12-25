@@ -39,6 +39,7 @@ import com.xirfadnet.app.ui.components.PageHeader
 import com.xirfadnet.app.ui.components.Pill
 import com.xirfadnet.app.ui.components.TimeText
 import com.xirfadnet.app.ui.components.Tone
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.XnMenu
@@ -109,7 +110,7 @@ private fun JobRow(job: MyJob, ref: ReferenceData, nav: Navigator, onStatus: (Jo
                 if (!job.isApproved) Pill(stringResource(R.string.jobs_pendingApproval), Tone.Accent)
                 if (new > 0) Pill(pluralStringResource(R.plurals.myJobs_newApplicants, new, new), Tone.Accent)
             }
-            Text(job.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+            UserText(job.title, MaterialTheme.typography.titleSmall, Modifier.padding(top = 6.dp))
             Text(
                 dotted(ref.tradeName(job.tradeId, lang), ref.locationName(job.locationId, lang), payInLine(job.payAmount, job.payType, lang)),
                 style = MaterialTheme.typography.bodyMedium, color = quiet,

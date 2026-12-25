@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -31,11 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.ui.theme.Lucide
@@ -124,6 +130,33 @@ fun CheckRow(
             contentAlignment = Alignment.Center,
         ) { if (checked) Icon(Lucide.Check, contentDescription = null, tint = c.onPrimary, modifier = Modifier.size(14.dp)) }
         content()
+    }
+}
+
+/** A few choices next to each other in a grey bar; the current one lies on a small card. */
+@Composable
+fun <T> Segments(options: List<PickerOption<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    val c = siteColors
+    val shape = MaterialTheme.shapes.medium
+    val raised = Modifier.dropShadow(shape, Shadow(radius = 2.dp, color = Color.Black.copy(alpha = 0.05f), offset = DpOffset(0.dp, 1.dp)))
+    Row(
+        modifier.background(c.muted, MaterialTheme.shapes.large).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { option ->
+            val active = option.value == selected
+            Text(
+                option.label,
+                Modifier
+                    .then(if (active) raised else Modifier)
+                    .clip(shape)
+                    .background(if (active) c.card else Color.Transparent)
+                    .selectable(active, role = Role.RadioButton, onClick = { onSelect(option.value) })
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodyMedium.let { if (active) it.copy(fontWeight = FontWeight.Medium) else it },
+                color = if (active) c.foreground else c.mutedText,
+            )
+        }
     }
 }
 

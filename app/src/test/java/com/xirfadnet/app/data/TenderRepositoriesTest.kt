@@ -103,6 +103,13 @@ class TenderRepositoriesTest {
         assertTrue(requests[1].query(), requests[1].query().contains("id=eq.b1"))
     }
 
+    @Test fun `a sent quote comes back as the server has saved it`() = runTest {
+        val row = """[{"id":"b1","tender_id":"t1","bidder_id":"w1","amount":5000,"created_at":"2026-12-09T10:00:00Z"}]"""
+        val sent = TenderRepository(client(row)).saveBid("t1", "w1", null, BidInput(5000, null, ""))
+        assertEquals("b1", (sent as AppResult.Success).value.id)
+        assertEquals("2026-12-09T10:00:00Z", sent.value.createdAt)
+    }
+
     @Test fun `my quotes embed the tender, newest first`() = runTest {
         val body = """[{"id":"b1","amount":10,"created_at":"2026-12-09T10:00:00Z","tender":null}]"""
         val bids = (TenderRepository(client(body)).myBids("w1") as AppResult.Success).value

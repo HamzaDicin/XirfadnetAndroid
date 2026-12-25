@@ -1,37 +1,28 @@
 package com.xirfadnet.app.ui.tenders
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -40,408 +31,261 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
-import androidx.navigation.toRoute
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.i18n.Txt
-import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.UiText
-import com.xirfadnet.app.core.ui.toLoadable
-import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.core.result.ErrorKind
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.auth.AuthState
-import com.xirfadnet.app.data.model.BidInput
-import com.xirfadnet.app.data.model.EmployerType
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.ReportTarget
-import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.model.TenderBid
 import com.xirfadnet.app.data.model.TenderDetail
 import com.xirfadnet.app.data.model.TenderStatus
-import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.reference.ReferenceData
-import com.xirfadnet.app.data.reference.ReferenceRepository
-import com.xirfadnet.app.data.supabase.SupabaseConfig
-import com.xirfadnet.app.data.tenders.TenderRepository
+import com.xirfadnet.app.ui.components.BackButton
+import com.xirfadnet.app.ui.components.BadgeRow
+import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.FactList
+import com.xirfadnet.app.ui.components.FormErrors
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.Intents
-import com.xirfadnet.app.ui.components.LoadingButton
+import com.xirfadnet.app.ui.components.Part
+import com.xirfadnet.app.ui.components.RefreshFailed
+import com.xirfadnet.app.ui.components.ScrollPage
+import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.TenderStatusBadge
+import com.xirfadnet.app.ui.components.TitledCard
+import com.xirfadnet.app.ui.components.UserText
+import com.xirfadnet.app.ui.components.WithFormErrors
+import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
 import com.xirfadnet.app.ui.components.budgetText
 import com.xirfadnet.app.ui.components.currentLanguage
+import com.xirfadnet.app.ui.components.dotted
+import com.xirfadnet.app.ui.components.gutter
 import com.xirfadnet.app.ui.components.money
 import com.xirfadnet.app.ui.components.whatsappLink
-import com.xirfadnet.app.ui.jobs.Detail
-import com.xirfadnet.app.ui.navigation.SiteUrls
-import com.xirfadnet.app.ui.navigation.TenderDetailRoute
-import com.xirfadnet.app.ui.report.ReportButton
+import com.xirfadnet.app.ui.navigation.LoginRoute
+import com.xirfadnet.app.ui.navigation.MyTendersRoute
+import com.xirfadnet.app.ui.navigation.Navigator
+import com.xirfadnet.app.ui.navigation.SignupRoute
+import com.xirfadnet.app.ui.navigation.TendersRoute
+import com.xirfadnet.app.ui.report.ShareAndReport
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.note
+import com.xirfadnet.app.ui.theme.reading
 import com.xirfadnet.app.ui.theme.siteColors
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNot
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-/** The quote form as text fields hold it. */
-data class QuoteForm(val amount: String = "", val days: String = "", val message: String = "") {
-    /** null when the amount is missing or negative (tenders.amountRequired). */
-    fun toInput(): BidInput? {
-        val amt = amount.trim().toLongOrNull()?.takeIf { it >= 0 } ?: return null
-        return BidInput(amt, days.trim().toLongOrNull()?.coerceIn(1, Int.MAX_VALUE.toLong())?.toInt(), message.trim().take(TenderRules.QUOTE_MESSAGE_MAX))
-    }
-
-    companion object {
-        fun of(bid: TenderBid?) = if (bid == null) QuoteForm() else QuoteForm(bid.amount.toString(), bid.durationDays?.toString().orEmpty(), bid.message)
-    }
-}
-
-/** Who is looking: drives the contact card and the quote panel. */
-data class TenderViewer(val userId: String? = null, val canBid: Boolean = false)
-
-data class TenderDetailState(
-    val tender: Loadable<TenderDetail?> = Loadable.Loading,
-    val bidCount: Int = 0,
-    val viewer: TenderViewer = TenderViewer(),
-    val myBid: TenderBid? = null,
-    val quote: QuoteForm = QuoteForm(),
-    val busy: Boolean = false,
-)
-
-/** canBid of TenderDetail.tsx: not suspended, and a worker or a company. */
-fun canBid(role: Role?, suspended: Boolean, employerType: EmployerType?): Boolean =
-    !suspended && (role == Role.Worker || (role == Role.Employer && employerType == EmployerType.Company))
-
-@HiltViewModel
-class TenderDetailViewModel @Inject constructor(
-    handle: SavedStateHandle,
-    private val repository: TenderRepository,
-    private val auth: AuthRepository,
-    private val profiles: ProfileRepository,
-    reference: ReferenceRepository,
-    config: SupabaseConfig,
-) : ViewModel() {
-    val id: String = handle.toRoute<TenderDetailRoute>().id
-
-    /** Public link of this tender for the share sheet (the website's /tenders/<id>). */
-    val shareUrl: String = SiteUrls.tenderUrl(config.siteUrl, id)
-    private val _state = MutableStateFlow(TenderDetailState())
-    val state: StateFlow<TenderDetailState> = _state.asStateFlow()
-    val reference: StateFlow<ReferenceData> = reference.data.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), ReferenceData())
-    private val _messages = MutableSharedFlow<UiText>(extraBufferCapacity = 2)
-    val messages: SharedFlow<UiText> = _messages.asSharedFlow()
-
-    init {
-        viewModelScope.launch {
-            auth.state.filterNot { it is AuthState.Loading }
-                .map { it as? AuthState.SignedIn }
-                .distinctUntilChanged { a, b -> a?.userId == b?.userId && a?.profile == b?.profile }
-                .collect { load(it) }
-        }
-    }
-
-    fun retry() {
-        viewModelScope.launch { load(auth.state.value as? AuthState.SignedIn) }
-    }
-
-    private suspend fun load(user: AuthState.SignedIn?) = coroutineScope {
-        _state.update { it.copy(tender = Loadable.Loading) }
-        val tender = async { repository.tender(id, user != null) }
-        val count = async { refreshCount() }
-        val viewer = async { viewer(user) }
-        val bid = async { if (user != null) (repository.myBid(id, user.userId) as? AppResult.Success)?.value else null }
-        val v = viewer.await()
-        val b = bid.await()
-        count.await()
-        _state.update { it.copy(tender = tender.await().toLoadable(), viewer = v, myBid = b, quote = QuoteForm.of(b)) }
-    }
-
-    private suspend fun viewer(user: AuthState.SignedIn?): TenderViewer {
-        val p = user?.profile ?: return TenderViewer(user?.userId)
-        val type = if (p.role == Role.Employer) (profiles.employer(user.userId) as? AppResult.Success)?.value?.employerType else null
-        return TenderViewer(user.userId, canBid(p.role, p.isSuspended, type))
-    }
-
-    private suspend fun refreshCount() {
-        (repository.bidCount(id) as? AppResult.Success)?.let { r -> _state.update { it.copy(bidCount = r.value) } }
-    }
-
-    fun editQuote(transform: (QuoteForm) -> QuoteForm) = _state.update { it.copy(quote = transform(it.quote)) }
-
-    fun submitQuote() {
-        val s = _state.value
-        val uid = s.viewer.userId ?: return
-        if (s.busy) return
-        val input = s.quote.toInput()
-        if (input == null) {
-            _messages.tryEmit(UiText.Res(R.string.tenders_amountRequired))
-            return
-        }
-        viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
-            when (val r = repository.saveBid(id, uid, s.myBid?.id, input)) {
-                is AppResult.Success -> {
-                    _messages.emit(UiText.Res(if (s.myBid != null) R.string.tenders_quoteUpdated else R.string.tenders_quoteSent))
-                    reloadBid(uid)
-                }
-                is AppResult.Failure -> _messages.emit(r.error.message)
-            }
-            _state.update { it.copy(busy = false) }
-        }
-    }
-
-    fun withdrawQuote() {
-        val s = _state.value
-        val uid = s.viewer.userId ?: return
-        val bid = s.myBid ?: return
-        if (s.busy) return
-        viewModelScope.launch {
-            _state.update { it.copy(busy = true) }
-            when (val r = repository.withdrawBid(bid.id)) {
-                is AppResult.Success -> {
-                    _messages.emit(UiText.Res(R.string.tenders_quoteWithdrawn))
-                    reloadBid(uid)
-                }
-                is AppResult.Failure -> _messages.emit(r.error.message)
-            }
-            _state.update { it.copy(busy = false) }
-        }
-    }
-
-    private suspend fun reloadBid(uid: String) {
-        val b = (repository.myBid(id, uid) as? AppResult.Success)?.value
-        _state.update { it.copy(myBid = b, quote = QuoteForm.of(b)) }
-        refreshCount()
-    }
-
-    private companion object {
-        const val STOP_MS = 5_000L
-    }
-}
-
-data class TenderDetailActions(
-    val backToList: () -> Unit,
-    val login: () -> Unit,
-    val signupWorker: () -> Unit,
-    val reported: () -> Unit,
-    val manageMine: () -> Unit,
-    val message: (String) -> Unit,
-)
-
-/** TenderDetail.tsx */
+/** One tender and the reader's own quote for it (TenderDetail.tsx). */
 @Composable
-fun TenderDetailScreen(actions: TenderDetailActions, viewModel: TenderDetailViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
+fun TenderDetailScreen(nav: Navigator, viewModel: TenderDetailViewModel = hiltViewModel()) {
+    val tender by viewModel.tender.collectAsStateWithLifecycle()
+    val auth by viewModel.auth.collectAsStateWithLifecycle()
+    ShowToasts(viewModel.messages, nav::say)
+    ScrollPage(tender.loading, viewModel::refresh) {
+        BackButton(nav::back, Modifier.gutter().padding(bottom = 24.dp))
+        val value = tender.value
+        Column(Modifier.gutter()) {
+            when {
+                value != null -> {
+                    tender.error?.let { RefreshFailed(it, viewModel::refresh, Modifier.padding(bottom = 16.dp)) }
+                    TenderText(value, viewModel)
+                    ShareAndReport(
+                        value.title, viewModel.shareUrl, ReportTarget.Tender, value.id, auth, mine = value.isOf(auth),
+                        next = value.link, nav, Modifier.padding(top = 40.dp),
+                    )
+                    Column(Modifier.padding(top = 40.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        ContactBox(value, auth, tender.loading)
+                        QuoteBox(value, auth, viewModel, nav)
+                    }
+                }
+                tender.loading -> {
+                    SkeletonBox(Modifier.fillMaxWidth(fraction = 0.66f).height(32.dp))
+                    SkeletonBox(Modifier.padding(top = 16.dp).fillMaxWidth().height(192.dp))
+                }
+                tender.error?.kind == ErrorKind.NotFound -> EmptyState(stringResource(R.string.tenders_notFound)) {
+                    XnButton(stringResource(R.string.tenders_backToList), { nav.openTab(TendersRoute) })
+                }
+                else -> ErrorState(viewModel::refresh, error = tender.error)
+            }
+        }
+    }
+}
+
+private val TenderDetail.link get() = "/tenders/$id"
+
+private fun TenderDetail.isOf(auth: AuthState) = createdBy != null && createdBy == auth.user?.userId
+
+@Composable
+private fun TenderText(tender: TenderDetail, viewModel: TenderDetailViewModel) {
+    val count by viewModel.count.collectAsStateWithLifecycle()
     val ref by viewModel.reference.collectAsStateWithLifecycle()
+    val lang = currentLanguage()
+    BadgeRow {
+        TenderStatusBadge(tender.status)
+        count.value?.let {
+            Text(pluralStringResource(R.plurals.tenders_quotesCount, it, it), style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
+        }
+        if (!tender.isApproved) {
+            Text("· " + stringResource(R.string.jobs_pendingApproval), style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText)
+        }
+    }
+    UserText(tender.title, MaterialTheme.typography.headlineLarge, Modifier.padding(top = 12.dp).semantics { heading() })
+    Text(
+        stringResource(R.string.jobs_posted, Formatters.timeAgo(tender.createdAt, lang)), Modifier.padding(top = 12.dp),
+        style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText,
+    )
+    FactList(
+        listOf(
+            stringResource(R.string.tenders_budget) to budgetText(tender.budgetMin, tender.budgetMax, lang),
+            stringResource(R.string.jobs_location) to ref.locationName(tender.locationId, lang).ifEmpty { stringResource(R.string.app_none) },
+            stringResource(R.string.tenders_fTrade) to ref.tradeName(tender.tradeId, lang).ifEmpty { stringResource(R.string.tenders_anyTrade) },
+            stringResource(R.string.tenders_fDeadline) to (tender.deadline?.let { Formatters.date(it, lang) } ?: stringResource(R.string.jobs_flexible)),
+        ),
+        Modifier.padding(top = 32.dp),
+    )
+    SectionTitle(stringResource(R.string.jobs_description), Modifier.padding(top = 36.dp), MaterialTheme.typography.titleLarge)
+    UserText(tender.description, MaterialTheme.typography.reading, Modifier.padding(top = 12.dp), color = siteColors.bodyText)
+}
+
+/** Who has posted the tender; how to reach them is only told to people who are logged in. */
+@Composable
+private fun ContactBox(tender: TenderDetail, auth: AuthState, loading: Boolean) {
     val context = LocalContext.current
-    LaunchedEffect(viewModel) { viewModel.messages.collect { actions.message(it.resolve(context)) } }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (val t = state.tender) {
-            Loadable.Loading -> {
-                SkeletonBox(Modifier.fillMaxWidth(0.66f).height(28.dp))
-                SkeletonBox(Modifier.fillMaxWidth().height(200.dp))
-            }
-            is Loadable.Failed -> ErrorState(viewModel::retry, error = t.error)
-            is Loadable.Ready -> {
-                val x = t.value
-                if (x == null) {
-                    EmptyState(stringResource(R.string.tenders_notFound), icon = Lucide.FileText, action = {
-                        Button(onClick = actions.backToList) { Text(stringResource(R.string.tenders_backToList)) }
-                    })
-                } else {
-                    TenderContent(x, state, ref, viewModel.shareUrl, actions)
-                    ContactCard(x, state.viewer.userId != null)
-                    QuotePanel(x, state, viewModel, actions)
+    XnCard {
+        Text(stringResource(R.string.tenders_postedBy), style = MaterialTheme.typography.bodySmall, color = siteColors.mutedText)
+        UserText(tender.contactName, MaterialTheme.typography.titleSmall, Modifier.padding(top = 2.dp))
+        when {
+            auth == AuthState.SignedOut -> Text(
+                stringResource(R.string.tenders_loginForContact), Modifier.padding(top = 12.dp),
+                style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
+            )
+            tender.contactPhone == null -> if (loading) SkeletonBox(Modifier.padding(top = 12.dp).fillMaxWidth().height(72.dp))
+            else -> {
+                Spacer(Modifier.height(8.dp))
+                ContactLink(Lucide.Phone, tender.contactPhone, stringResource(R.string.app_call)) { Intents.dial(context, tender.contactPhone) }
+                tender.contactEmail?.takeIf { it.isNotBlank() }?.let { address ->
+                    ContactLink(Lucide.Mail, address, stringResource(R.string.fields_email)) { Intents.email(context, address) }
+                }
+                tender.whatsappNumber?.let { number ->
+                    val text = stringResource(R.string.tenders_waText, tender.title)
+                    XnButton(
+                        stringResource(R.string.app_whatsapp), { Intents.open(context, whatsappLink(number, text).toUri()) },
+                        Modifier.padding(top = 4.dp).fillMaxWidth(), kind = ButtonKind.Outline,
+                    )
                 }
             }
         }
     }
 }
 
+/** A phone number or an address that can be tapped; [action] is what screen readers say before it. */
 @Composable
-private fun TenderContent(x: TenderDetail, state: TenderDetailState, ref: ReferenceData, shareUrl: String, actions: TenderDetailActions) {
-    val lang = currentLanguage()
-    val context = LocalContext.current
-    val shareTitle = stringResource(R.string.app_share)
-    val isOwner = state.viewer.userId != null && x.createdBy == state.viewer.userId
-    XnCard(padding = 20.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TenderStatusBadge(x.status)
-            Text(pluralStringResource(R.plurals.tenders_quotesCount, state.bidCount, state.bidCount), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!x.isApproved) {
-                Text("· " + stringResource(R.string.jobs_pendingApproval), style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(x.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.jobs_posted, Formatters.timeAgo(x.createdAt, lang)), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Detail(Lucide.Clock, stringResource(R.string.tenders_budget), budgetText(x.budgetMin, x.budgetMax, lang))
-            Detail(Lucide.MapPin, stringResource(R.string.jobs_location), ref.locationName(x.locationId, lang).ifEmpty { "—" })
-            Detail(Lucide.Wrench, stringResource(R.string.tenders_fTrade), ref.tradeName(x.tradeId,
-                lang).ifEmpty { stringResource(R.string.tenders_anyTrade) })
-            Detail(Lucide.Calendar, stringResource(R.string.tenders_fDeadline),
-                x.deadline?.let { Formatters.date(it, lang) } ?: stringResource(R.string.jobs_flexible))
-        }
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.jobs_description), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(6.dp))
-        Text(x.description, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { Intents.share(context, x.title, shareUrl, shareTitle) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Lucide.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(shareTitle, modifier = Modifier.padding(start = 6.dp))
-            }
-            Spacer(Modifier.weight(1f))
-            if (!isOwner) ReportButton(ReportTarget.Tender, x.id, state.viewer.userId != null, actions.login, actions.reported)
-        }
+private fun ContactLink(icon: ImageVector, text: String, action: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = "$action $text" }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = siteColors.primary, modifier = Modifier.size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), color = siteColors.primary)
     }
 }
 
-/** The poster's name for everyone; phone, e-mail and WhatsApp only for signed-in users. */
+/** What the reader can do: manage their own tender, send a quote, or first log in. */
 @Composable
-private fun ContactCard(x: TenderDetail, signedIn: Boolean) {
-    val context = LocalContext.current
-    val extra = siteColors
-    XnCard(padding = 20.dp) {
-        Text(stringResource(R.string.tenders_postedBy).uppercase(), style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.User, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.width(8.dp))
-            Text(x.contactName, fontWeight = FontWeight.SemiBold)
-        }
-        if (!signedIn) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.tenders_loginForContact), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@XnCard
-        }
-        x.contactPhone?.takeIf { it.isNotBlank() }?.let { phone ->
-            TextButton(onClick = { Intents.dial(context, phone) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Lucide.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(phone, modifier = Modifier.padding(start = 8.dp), style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
-            }
-        }
-        x.contactEmail?.takeIf { it.isNotBlank() }?.let { email ->
-            TextButton(onClick = { Intents.email(context, email) }, modifier = Modifier.heightIn(min = 48.dp)) {
-                Icon(Lucide.Mail, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text(email, modifier = Modifier.padding(start = 8.dp), style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
-            }
-        }
-        x.whatsappNumber?.let { wa ->
-            val text = Txt.tenders_waText(x.title).resolve(context)
-            Button(
-                onClick = { Intents.open(context, whatsappLink(wa, text).toUri()) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = extra.success, contentColor = Color.White),
-            ) { Text(stringResource(R.string.app_whatsapp)) }
-        }
-    }
-}
-
-@Composable
-private fun QuotePanel(x: TenderDetail, state: TenderDetailState, viewModel: TenderDetailViewModel, actions: TenderDetailActions) {
-    val extra = siteColors
-    val viewer = state.viewer
-    val muted: @Composable (Int) -> Unit = { res ->
-        XnCard(padding = 20.dp) { Text(stringResource(res), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
+private fun QuoteBox(tender: TenderDetail, auth: AuthState, viewModel: TenderDetailViewModel, nav: Navigator) {
     when {
-        viewer.userId != null && x.createdBy == viewer.userId -> XnCard(padding = 20.dp) {
+        tender.isOf(auth) -> XnCard {
             Text(stringResource(R.string.tenders_yourTender), style = MaterialTheme.typography.bodyMedium)
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = actions.manageMine, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.tenders_manageMine)) }
+            XnButton(stringResource(R.string.tenders_manageMine), { nav.open(MyTendersRoute) }, Modifier.padding(top = 12.dp).fillMaxWidth())
         }
-        x.status != TenderStatus.Open -> muted(R.string.tenders_notOpen)
-        viewer.userId == null -> XnCard(padding = 20.dp) {
-            Text(stringResource(R.string.tenders_loginToQuote), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = actions.signupWorker,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
-            ) { Text(stringResource(R.string.nav_signup)) }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = actions.login, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.nav_login)) }
+        tender.status != TenderStatus.Open -> QuietCard(stringResource(R.string.tenders_notOpen))
+        auth == AuthState.SignedOut -> QuietCard(stringResource(R.string.tenders_loginToQuote)) {
+            XnButton(
+                stringResource(R.string.nav_signup), { nav.open(SignupRoute()) }, Modifier.padding(top = 16.dp).fillMaxWidth(), kind = ButtonKind.Accent,
+            )
+            // Logging in comes back to this tender
+            XnButton(
+                stringResource(R.string.nav_login), { nav.open(LoginRoute(next = tender.link)) }, Modifier.padding(top = 8.dp).fillMaxWidth(),
+                kind = ButtonKind.Outline,
+            )
         }
-        !viewer.canBid -> muted(R.string.tenders_cannotQuote)
-        else -> QuoteCard(state, viewModel)
+        else -> {
+            val bidder by viewModel.bidder.collectAsStateWithLifecycle()
+            Part(bidder, viewModel::refresh, { SkeletonBox(Modifier.fillMaxWidth().height(192.dp)) }) {
+                if (it.allowed) QuoteCard(it.quote, viewModel) else QuietCard(stringResource(R.string.tenders_cannotQuote))
+            }
+        }
     }
 }
 
 @Composable
-private fun QuoteCard(state: TenderDetailState, viewModel: TenderDetailViewModel) {
-    val lang = currentLanguage()
-    val context = LocalContext.current
-    val extra = siteColors
-    val bid = state.myBid
-    val q = state.quote
-    XnCard(padding = 20.dp) {
-        Text(stringResource(if (bid != null) R.string.tenders_yourQuote else R.string.tenders_sendQuote), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(12.dp))
-        if (bid != null) {
-            Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(extra.success.copy(alpha = 0.1f)).padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Lucide.CheckCircle, contentDescription = null, tint = extra.success, modifier = Modifier.size(20.dp))
-                Text(
-                    Txt.tenders_quoteSentOn(Formatters.date(bid.createdAt, lang)).resolve(context) + " · " + money(bid.amount, lang),
-                    color = extra.success,
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
+private fun QuietCard(text: String, more: @Composable () -> Unit = {}) = XnCard {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText)
+    more()
+}
+
+/** The form of the [quote]; there is one per person, which can be changed as long as the tender is open. */
+@Composable
+private fun QuoteCard(quote: TenderBid?, viewModel: TenderDetailViewModel) {
+    val step by viewModel.step.collectAsStateWithLifecycle()
+    val errors = remember { FormErrors() }
+    TitledCard(stringResource(if (quote == null) R.string.tenders_sendQuote else R.string.tenders_yourQuote)) {
+        WithFormErrors(errors) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                quote?.let { SentQuote(it) }
+                QuoteFields(quote, viewModel)
+                XnButton(
+                    stringResource(if (quote == null) R.string.tenders_sendQuote else R.string.tenders_updateQuote),
+                    {
+                        viewModel.send()
+                        errors.showFirst()
+                    },
+                    Modifier.fillMaxWidth(), kind = ButtonKind.Accent, icon = Lucide.Send, loading = step == QuoteStep.Send, enabled = step == null,
                 )
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-        FormField(q.amount, { v -> viewModel.editQuote { it.copy(amount = v.filter(Char::isDigit)) } }, R.string.tenders_amount, ltr = true,
-            keyboardType = KeyboardType.Number)
-        FormField(q.days, { v -> viewModel.editQuote { it.copy(days = v.filter(Char::isDigit)) } }, R.string.tenders_durationDays, ltr = true,
-            keyboardType = KeyboardType.Number)
-        FormField(q.message, { v -> viewModel.editQuote { it.copy(message = v.take(TenderRules.QUOTE_MESSAGE_MAX)) } }, R.string.tenders_quoteMessage,
-            placeholder = stringResource(R.string.tenders_quotePlaceholder), singleLine = false)
-        Spacer(Modifier.height(4.dp))
-        LoadingButton(
-            stringResource(if (bid != null) R.string.tenders_updateQuote else R.string.tenders_sendQuote),
-            onClick = viewModel::submitQuote,
-            loading = state.busy,
-            accent = true,
-        )
-        if (bid != null) {
-            TextButton(onClick = viewModel::withdrawQuote, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.tenders_withdrawQuote), color = MaterialTheme.colorScheme.error)
+                if (quote != null) {
+                    XnButton(
+                        stringResource(R.string.tenders_withdrawQuote), viewModel::withdraw, Modifier.fillMaxWidth(),
+                        kind = ButtonKind.Ghost, contentColor = siteColors.danger, loading = step == QuoteStep.Withdraw, enabled = step == null,
+                    )
+                }
+                Text(stringResource(R.string.tenders_quotePrivacy), style = MaterialTheme.typography.note, color = siteColors.mutedText)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(R.string.tenders_quotePrivacy), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+@Composable
+private fun SentQuote(quote: TenderBid) {
+    val lang = currentLanguage()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Lucide.CheckCircle, contentDescription = null, tint = siteColors.success, modifier = Modifier.size(20.dp))
+        Text(
+            dotted(stringResource(R.string.tenders_quoteSentOn, Formatters.date(quote.createdAt, lang)), money(quote.amount, lang)),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
+@Composable
+private fun QuoteFields(quote: TenderBid?, viewModel: TenderDetailViewModel) {
+    val draft by viewModel.draft.collectAsStateWithLifecycle()
+    val form = draft.shown(quote)
+    val wrong = draft.errors(quote)
+    FormField(
+        form.amount, { v -> viewModel.edit { it.copy(amount = v.filter(Char::isDigit)) } }, R.string.tenders_amount,
+        error = wrong["amount"], keyboardType = KeyboardType.Number,
+    )
+    FormField(
+        form.days, { v -> viewModel.edit { it.copy(days = v.filter(Char::isDigit)) } }, R.string.tenders_durationDays,
+        error = wrong["days"], keyboardType = KeyboardType.Number, icon = Lucide.Clock,
+    )
+    FormField(
+        form.message, { v -> viewModel.edit { it.copy(message = v.take(TenderRules.QUOTE_MESSAGE_MAX)) } }, R.string.tenders_quoteMessage,
+        placeholder = stringResource(R.string.tenders_quotePlaceholder), singleLine = false,
+    )
 }

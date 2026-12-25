@@ -80,10 +80,17 @@ fun Ltr(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { content() }
 }
 
-/** The words of a user, read in the direction of their own language: French keeps its full stop at the end in the Arabic app. */
+/**
+ * The words of a user, read in the direction of their own language: French keeps its full stop at the end in the Arabic app.
+ * They begin on the side where the page begins, like everything around them.
+ */
 @Composable
 fun UserText(text: String, style: TextStyle, modifier: Modifier = Modifier, color: Color = Color.Unspecified, maxLines: Int = Int.MAX_VALUE) {
-    Text(text, modifier, color, style = style.copy(textDirection = TextDirection.Content), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+    val side = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
+    Text(
+        text, modifier, color, style = style.copy(textDirection = TextDirection.Content, textAlign = side),
+        maxLines = maxLines, overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable

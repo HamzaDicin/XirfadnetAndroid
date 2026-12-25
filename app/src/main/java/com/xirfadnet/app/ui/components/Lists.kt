@@ -164,7 +164,7 @@ fun <T : Any> PagedRows(
     PullToReload(pages.loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PagePadding) {
             header()
-            loadedItems(Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, ruled, row)
+            loadedItems("rows", Loaded(pages.items.ifEmpty { null }, pages.loading, pages.error), key, onRefresh, empty, ruled, row = row)
             if (pages.items.isNotEmpty() && (pages.loadingMore || pages.moreError != null)) item("more") { NextRows(pages.moreError, onMore) }
             footer()
         }
@@ -197,31 +197,34 @@ fun <T : Any> LoadedRows(
     PullToReload(loading, onRefresh, modifier) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
             header()
-            loadedItems(rows, key, onRefresh, empty, ruled = true, row)
+            loadedItems("rows", rows, key, onRefresh, empty, row = row)
         }
     }
 }
 
-/** The rows of a list, or what is known instead of them. */
-private fun <T : Any> LazyListScope.loadedItems(
+/** The rows of one of the lists of a page, or what is known instead of them; its [name] tells it from the others. */
+fun <T : Any> LazyListScope.loadedItems(
+    name: String,
     rows: Loaded<List<T>>,
     key: (T) -> Any,
     onRefresh: () -> Unit,
     empty: @Composable () -> Unit,
-    ruled: Boolean,
+    ruled: Boolean = true,
+    placeholders: Int = 6,
     row: @Composable (T) -> Unit,
 ) {
     val items = rows.value.orEmpty()
     if (items.isEmpty()) {
-        item("nothing") {
+        item("no $name") {
             when {
-                rows.loading && (rows.value == null || rows.error != null) -> if (ruled) RowSkeletons(count = 6) else CardSkeletons(Modifier.gutter())
+                rows.loading && (rows.value == null || rows.error != null) ->
+                    if (ruled) RowSkeletons(count = placeholders) else CardSkeletons(Modifier.gutter())
                 rows.error != null -> ErrorState(onRefresh, Modifier.gutter(), rows.error)
                 else -> Box(Modifier.gutter()) { empty() }
             }
         }
     } else {
-        rows.error?.let { item("refresh failed") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
+        rows.error?.let { item("failed $name") { RefreshFailed(it, onRefresh, Modifier.gutter().padding(bottom = 16.dp)) } }
         if (ruled) ruledItems(items, key) { row(it) } else items(items, key) { row(it) }
     }
 }

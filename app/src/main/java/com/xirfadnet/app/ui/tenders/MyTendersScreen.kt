@@ -1,241 +1,148 @@
 package com.xirfadnet.app.ui.tenders
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.Formatters
-import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.ui.Loadable
-import com.xirfadnet.app.core.ui.toLoadable
-import com.xirfadnet.app.data.auth.AuthRepository
+import com.xirfadnet.app.core.load.map
+import com.xirfadnet.app.core.ui.ShowToasts
 import com.xirfadnet.app.data.model.MyBid
 import com.xirfadnet.app.data.model.MyTender
-import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.model.SavedTender
-import com.xirfadnet.app.data.profile.ProfileRepository
-import com.xirfadnet.app.data.tenders.SavedTendersStore
-import com.xirfadnet.app.data.tenders.TenderRepository
-import com.xirfadnet.app.ui.components.CardSkeletons
+import com.xirfadnet.app.ui.components.BadgeRow
+import com.xirfadnet.app.ui.components.ButtonKind
+import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.EmptyState
-import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.PageHeader
+import com.xirfadnet.app.ui.components.PagePadding
 import com.xirfadnet.app.ui.components.Pill
+import com.xirfadnet.app.ui.components.PullToReload
+import com.xirfadnet.app.ui.components.SectionTitle
 import com.xirfadnet.app.ui.components.TenderStatusBadge
+import com.xirfadnet.app.ui.components.TimeText
 import com.xirfadnet.app.ui.components.Tone
-import com.xirfadnet.app.ui.components.XnCard
+import com.xirfadnet.app.ui.components.UserText
+import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.currentLanguage
+import com.xirfadnet.app.ui.components.dotted
+import com.xirfadnet.app.ui.components.gutter
+import com.xirfadnet.app.ui.components.loadedItems
 import com.xirfadnet.app.ui.components.money
-import com.xirfadnet.app.ui.jobs.PageTitle
+import com.xirfadnet.app.ui.navigation.Navigator
+import com.xirfadnet.app.ui.navigation.TenderDetailRoute
+import com.xirfadnet.app.ui.navigation.TenderManageRoute
+import com.xirfadnet.app.ui.navigation.TenderNewRoute
+import com.xirfadnet.app.ui.navigation.TendersRoute
 import com.xirfadnet.app.ui.theme.Lucide
+import com.xirfadnet.app.ui.theme.TabularFigures
 import com.xirfadnet.app.ui.theme.siteColors
-import com.xirfadnet.app.ui.work.SignedInViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
-import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
-/** Own tenders, plus links saved on this device that are not among them (posted before signing in). */
-data class MyTendersList(val own: List<MyTender>, val saved: List<SavedTender>) {
-    val isEmpty: Boolean get() = own.isEmpty() && saved.isEmpty()
+/** One of the user's tenders, or only the private link to it when it was posted from this phone without an account. */
+private class Mine(val id: String, val title: String, val token: String, val tender: MyTender?)
 
-    companion object {
-        fun of(own: List<MyTender>, saved: List<SavedTender>) = MyTendersList(own, saved.filter { s -> own.none { it.id == s.id } })
-    }
-}
+private val MyTendersList.rows: List<Mine>
+    get() = own.map { Mine(it.id, it.title, it.manageToken, it) } + saved.map { Mine(it.id, it.title, it.token, null) }
 
-data class MyTendersState(
-    val mine: Loadable<MyTendersList> = Loadable.Loading,
-    val canBid: Boolean = false,
-    val bids: Loadable<List<MyBid>> = Loadable.Ready(emptyList()),
-    val refreshing: Boolean = false,
-)
-
-@HiltViewModel
-class MyTendersViewModel @Inject constructor(
-    auth: AuthRepository,
-    private val repository: TenderRepository,
-    private val saved: SavedTendersStore,
-    private val profiles: ProfileRepository,
-) : SignedInViewModel(auth) {
-    private val _state = MutableStateFlow(MyTendersState())
-    val state: StateFlow<MyTendersState> = _state.asStateFlow()
-
-    init {
-        load()
-    }
-
-    /** [pull]: pull-to-refresh keeps the lists on screen under the spinner. */
-    fun load(pull: Boolean = false) {
-        viewModelScope.launch {
-            val u = user()
-            _state.update { if (pull) it.copy(refreshing = true) else it.copy(mine = Loadable.Loading) }
-            val p = u.profile
-            val type = if (p?.role == Role.Employer) (profiles.employer(u.userId) as? AppResult.Success)?.value?.employerType else null
-            // MyTenders.tsx: workers and companies (suspended or not) see their quotes
-            val canBid = canBid(p?.role, suspended = false, employerType = type)
-            _state.update { it.copy(canBid = canBid, bids = if (canBid) Loadable.Loading else Loadable.Ready(emptyList())) }
-            val bids = async { if (canBid) repository.myBids(u.userId).toLoadable() else Loadable.Ready(emptyList()) }
-            val mine = when (val r = repository.myTenders()) {
-                is AppResult.Success -> Loadable.Ready(MyTendersList.of(r.value, saved.saved.first()))
-                is AppResult.Failure -> Loadable.Failed(r.error)
-            }
-            _state.update { it.copy(mine = mine, bids = bids.await(), refreshing = false) }
-        }
-    }
-}
-
-data class MyTendersActions(val post: () -> Unit, val manage: (String) -> Unit, val tender: (String) -> Unit, val browse: () -> Unit)
-
-/** MyTenders.tsx (/dashboard/tenders) */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The tenders the user has posted, and for workers and companies the quotes they have sent (MyTenders.tsx). */
 @Composable
-fun MyTendersScreen(actions: MyTendersActions, viewModel: MyTendersViewModel = hiltViewModel()) {
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    val extra = siteColors
-    PullToRefreshBox(state.refreshing, onRefresh = { viewModel.load(pull = true) }, modifier = Modifier.fillMaxSize()) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            PageTitle(stringResource(R.string.tenders_myTendersTitle), stringResource(R.string.tenders_myTendersSubtitle))
-            Button(
-                onClick = actions.post,
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = extra.accent, contentColor = extra.onAccent),
-            ) {
-                Icon(Lucide.Plus, contentDescription = null)
-                Text(stringResource(R.string.tenders_post))
-            }
-            when (val m = state.mine) {
-                Loadable.Loading -> CardSkeletons(count = 2)
-                is Loadable.Failed -> ErrorState(viewModel::load, error = m.error)
-                is Loadable.Ready -> if (m.value.isEmpty) {
-                    EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Lucide.FileText)
-                } else {
-                    m.value.own.forEach { OwnTender(it, actions) }
-                    m.value.saved.forEach { SavedRow(it, actions) }
+fun MyTendersScreen(nav: Navigator, viewModel: MyTendersViewModel = hiltViewModel()) {
+    val tenders by viewModel.tenders.collectAsStateWithLifecycle()
+    val quotes by viewModel.quotes.collectAsStateWithLifecycle()
+    ShowToasts(viewModel.messages, nav::say)
+    PullToReload(tenders.loading || quotes?.loading == true, viewModel::refresh) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PagePadding) {
+            item("title") {
+                PageHeader(stringResource(R.string.tenders_myTendersTitle), Modifier.gutter(), stringResource(R.string.tenders_myTendersSubtitle)) {
+                    XnButton(stringResource(R.string.tenders_post), { nav.open(TenderNewRoute) }, kind = ButtonKind.Accent, icon = Lucide.Plus)
                 }
             }
-            if (state.canBid) {
-                Spacer(Modifier.height(16.dp))
-                Text(stringResource(R.string.tenders_myQuotesTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() })
-                when (val b = state.bids) {
-                    Loadable.Loading -> CardSkeletons(count = 2)
-                    is Loadable.Failed -> ErrorState(viewModel::load, error = b.error)
-                    is Loadable.Ready -> if (b.value.isEmpty()) {
-                        EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Lucide.Send, action = {
-                            OutlinedButton(onClick = actions.browse) { Text(stringResource(R.string.tenders_browse)) }
-                        })
-                    } else {
-                        b.value.forEach { QuoteRow(it, actions) }
-                    }
+            loadedItems(
+                "tenders", tenders.map { it.rows }, Mine::id, viewModel::refresh,
+                empty = { EmptyState(stringResource(R.string.tenders_noMyTenders), icon = Lucide.FileText) }, placeholders = 2,
+            ) { TenderRow(it, nav) }
+            quotes?.let { sent ->
+                item("quotes") {
+                    SectionTitle(
+                        stringResource(R.string.tenders_myQuotesTitle), Modifier.gutter().padding(top = 40.dp, bottom = 12.dp),
+                        MaterialTheme.typography.headlineSmall,
+                    )
                 }
+                loadedItems("sent", sent, MyBid::id, viewModel::refresh, empty = { NoQuotes(nav) }, placeholders = 2) { QuoteRow(it, nav) }
             }
         }
     }
 }
 
 @Composable
-private fun ManageButton(token: String, actions: MyTendersActions, primary: Boolean) {
-    val content: @Composable () -> Unit = {
-        Icon(Lucide.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(R.string.tenders_manage), modifier = Modifier.padding(start = 6.dp))
-    }
-    if (primary) {
-        Button(onClick = { actions.manage(token) }, modifier = Modifier.heightIn(min = 48.dp)) { content() }
-    } else {
-        OutlinedButton(onClick = { actions.manage(token) }, modifier = Modifier.heightIn(min = 48.dp)) { content() }
+private fun NoQuotes(nav: Navigator) = EmptyState(stringResource(R.string.tenders_noMyQuotes), icon = Lucide.Send) {
+    XnButton(stringResource(R.string.tenders_browse), { nav.openTab(TendersRoute) }, kind = ButtonKind.Outline)
+}
+
+@Composable
+private fun TenderRow(mine: Mine, nav: Navigator) {
+    val tender = mine.tender
+    Column(Modifier.gutter().padding(vertical = 20.dp)) {
+        if (tender != null) {
+            BadgeRow(Modifier.padding(bottom = 4.dp)) {
+                TenderStatusBadge(tender.status)
+                if (!tender.isApproved) Pill(stringResource(R.string.jobs_pendingApproval), Tone.Accent)
+            }
+        }
+        UserText(mine.title, MaterialTheme.typography.titleSmall)
+        TimeText(
+            if (tender == null) {
+                stringResource(R.string.tenders_savedOnDevice)
+            } else {
+                val count = tender.bidCount.toInt()
+                dotted(Formatters.timeAgo(tender.createdAt, currentLanguage()), pluralStringResource(R.plurals.tenders_quotesCount, count, count))
+            },
+        )
+        XnButton(
+            stringResource(R.string.tenders_manage), { nav.open(TenderManageRoute(mine.token)) }, Modifier.padding(top = 12.dp).fillMaxWidth(),
+            kind = if (tender == null) ButtonKind.Outline else ButtonKind.Primary, size = ButtonSize.Small, icon = Lucide.Key,
+        )
     }
 }
 
 @Composable
-private fun OwnTender(x: MyTender, actions: MyTendersActions) {
+private fun QuoteRow(bid: MyBid, nav: Navigator) {
     val lang = currentLanguage()
-    XnCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TenderStatusBadge(x.status)
-                    if (!x.isApproved) Pill(stringResource(R.string.jobs_pendingApproval), Tone.Accent)
-                }
-                Text(x.title, fontWeight = FontWeight.SemiBold)
-                Text(
-                    Formatters.timeAgo(x.createdAt, lang) + " · " + pluralStringResource(R.plurals.tenders_quotesCount, x.bidCount, x.bidCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    val tender = bid.tender
+    Row(
+        Modifier
+            .then(if (tender == null) Modifier else Modifier.clickable { nav.open(TenderDetailRoute(tender.id)) })
+            .gutter().padding(vertical = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            if (tender == null) {
+                Text(stringResource(R.string.tenders_removed), style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText)
+            } else {
+                UserText(tender.title, MaterialTheme.typography.titleSmall)
             }
-            Spacer(Modifier.width(8.dp))
-            ManageButton(x.manageToken, actions, primary = true)
+            TimeText(Formatters.timeAgo(bid.createdAt, lang))
         }
-    }
-}
-
-@Composable
-private fun SavedRow(x: SavedTender, actions: MyTendersActions) {
-    XnCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(x.title, fontWeight = FontWeight.SemiBold)
-                Text(stringResource(R.string.tenders_savedOnDevice), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(8.dp))
-            ManageButton(x.token, actions, primary = false)
-        }
-    }
-}
-
-@Composable
-private fun QuoteRow(b: MyBid, actions: MyTendersActions) {
-    val lang = currentLanguage()
-    val tender = b.tender
-    XnCard(onClick = tender?.let { t -> { actions.tender(t.id) } }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                if (tender != null) {
-                    Text(tender.title, fontWeight = FontWeight.SemiBold)
-                } else {
-                    Text(stringResource(R.string.tenders_removed), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Text(Formatters.timeAgo(b.createdAt, lang), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(money(b.amount, lang), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp))
-            tender?.let { TenderStatusBadge(it.status) }
-        }
+        Text(
+            money(bid.amount, lang), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).merge(TabularFigures),
+            color = siteColors.primary,
+        )
+        if (tender != null) TenderStatusBadge(tender.status)
     }
 }

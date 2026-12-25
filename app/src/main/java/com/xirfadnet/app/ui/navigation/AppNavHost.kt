@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,13 +78,9 @@ import com.xirfadnet.app.ui.messages.ChatScreen
 import com.xirfadnet.app.ui.messages.ConversationsScreen
 import com.xirfadnet.app.ui.notifications.NotificationsScreen
 import com.xirfadnet.app.ui.profile.ProfileEditScreen
-import com.xirfadnet.app.ui.tenders.MyTendersActions
 import com.xirfadnet.app.ui.tenders.MyTendersScreen
-import com.xirfadnet.app.ui.tenders.TenderDetailActions
 import com.xirfadnet.app.ui.tenders.TenderDetailScreen
-import com.xirfadnet.app.ui.tenders.TenderManageActions
 import com.xirfadnet.app.ui.tenders.TenderManageScreen
-import com.xirfadnet.app.ui.tenders.TenderNewActions
 import com.xirfadnet.app.ui.tenders.TenderNewScreen
 import com.xirfadnet.app.ui.tenders.TendersScreen
 import com.xirfadnet.app.ui.theme.siteColors
@@ -256,49 +251,10 @@ private fun NavGraphBuilder.publicPages(pages: Pages) {
 
 private fun NavGraphBuilder.tenderPages(pages: Pages) {
     page<TendersRoute>(pages) { nav, _ -> TendersScreen(nav) }
-    page<TenderDetailRoute>(pages) { nav, entry ->
-        val sent = stringResource(R.string.report_sent)
-        TenderDetailScreen(
-            TenderDetailActions(
-                backToList = nav::back,
-                login = { nav.open(LoginRoute(next = "/tenders/${entry.toRoute<TenderDetailRoute>().id}")) },
-                signupWorker = { nav.open(SignupRoute()) },
-                reported = { nav.say(sent) },
-                manageMine = { nav.open(MyTendersRoute) },
-                message = nav::say,
-            ),
-        )
-    }
-    page<TenderNewRoute>(pages) { nav, _ ->
-        TenderNewScreen(
-            TenderNewActions(
-                manage = { token -> nav.replace(TenderManageRoute(token)) },
-                backToList = { nav.openTab(TendersRoute) },
-                terms = { nav.open(LegalRoute(privacy = false)) },
-                message = nav::say,
-            ),
-        )
-    }
-    page<TenderManageRoute>(pages) { nav, _ ->
-        TenderManageScreen(
-            TenderManageActions(
-                viewPublic = { nav.open(TenderDetailRoute(it)) },
-                worker = { nav.open(WorkerDetailRoute(it)) },
-                backToList = { nav.openTab(TendersRoute) },
-                message = nav::say,
-            ),
-        )
-    }
-    accountPage<MyTendersRoute>(pages) { nav, _ ->
-        MyTendersScreen(
-            MyTendersActions(
-                post = { nav.open(TenderNewRoute) },
-                manage = { nav.open(TenderManageRoute(it)) },
-                tender = { nav.open(TenderDetailRoute(it)) },
-                browse = { nav.openTab(TendersRoute) },
-            ),
-        )
-    }
+    page<TenderDetailRoute>(pages) { nav, _ -> TenderDetailScreen(nav) }
+    page<TenderNewRoute>(pages) { nav, _ -> TenderNewScreen(nav) }
+    page<TenderManageRoute>(pages) { nav, _ -> TenderManageScreen(nav) }
+    accountPage<MyTendersRoute>(pages) { nav, _ -> MyTendersScreen(nav) }
 }
 
 private fun NavGraphBuilder.loginPages(pages: Pages) {

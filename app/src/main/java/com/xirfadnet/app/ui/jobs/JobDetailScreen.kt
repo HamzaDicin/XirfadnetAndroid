@@ -153,7 +153,7 @@ private fun JobHead(job: Job, ref: ReferenceData, lang: AppLanguage, canApply: B
         if (job.status != JobStatus.Open) JobStatusBadge(job.status)
         if (!job.isApproved) Text(stringResource(R.string.jobs_pendingApproval), style = small, color = siteColors.mutedText)
     }
-    Text(job.title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+    UserText(job.title, MaterialTheme.typography.headlineLarge, Modifier.padding(top = 8.dp).semantics { heading() })
     EmployerLine(job, Modifier.padding(top = 8.dp), page = true)
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 32.dp),

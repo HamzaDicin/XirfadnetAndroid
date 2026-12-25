@@ -2,11 +2,13 @@ package com.xirfadnet.app.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -18,10 +20,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.testing.textStyle
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -121,6 +128,21 @@ class ComponentsTest {
         compose.waitForIdle()
         assertEquals(false, open)
         compose.onNodeWithText("Reason").assertDoesNotExist()
+    }
+
+    @Test fun `the words of a user are read in their own direction, on the side where the page starts`() {
+        compose.setContent {
+            XirfadNetTheme {
+                Column {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { UserText("Roof repair.", TextStyle()) }
+                    UserText("Painting.", TextStyle())
+                }
+            }
+        }
+        val inArabic = compose.onNodeWithText("Roof repair.").textStyle()
+        assertEquals(TextDirection.Content, inArabic.textDirection)
+        assertEquals(TextAlign.Right, inArabic.textAlign)
+        assertEquals(TextAlign.Left, compose.onNodeWithText("Painting.").textStyle().textAlign)
     }
 
     @Test fun `short dates have the day and the short month`() {

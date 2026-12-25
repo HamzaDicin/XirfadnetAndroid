@@ -1,11 +1,7 @@
 package com.xirfadnet.app.data.tenders
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.runCatchingApp
 import com.xirfadnet.app.data.market.Selects
@@ -19,6 +15,7 @@ import com.xirfadnet.app.data.model.TenderBid
 import com.xirfadnet.app.data.model.TenderDetail
 import com.xirfadnet.app.data.model.TenderInput
 import com.xirfadnet.app.data.model.TenderStatus
+import com.xirfadnet.app.data.prefs.SettingsFile
 import com.xirfadnet.app.data.supabase.toAppError
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.jan.supabase.SupabaseClient
@@ -75,15 +72,19 @@ class TenderRepository @Inject constructor(private val supabase: SupabaseClient)
         }.decodeSingleOrNull<TenderBid>()
     }
 
-    /** Inserts the quote, or updates [existingId] (one quote per bidder and tender). */
-    suspend fun saveBid(tenderId: String, userId: String, existingId: String?, bid: BidInput): AppResult<Unit> = runCatchingApp(::mapError) {
+    /**
+     * Inserts the quote, or updates [existingId] (one quote per bidder and tender); one that was withdrawn meanwhile, on
+     * another phone, is sent as a new one. Returns it as the server has saved it.
+     */
+    suspend fun saveBid(tenderId: String, userId: String, existingId: String?, bid: BidInput): AppResult<TenderBid> = runCatchingApp(::mapError) {
         val row = BidRow(tenderId, userId, bid.amount, bid.durationDays, bid.message.trim())
-        if (existingId != null) {
-            supabase.from("tender_bids").update(row) { filter { eq("id", existingId) } }
-        } else {
-            supabase.from("tender_bids").insert(row)
+        val changed = existingId?.let { id ->
+            supabase.from("tender_bids").update(row) {
+                select()
+                filter { eq("id", id) }
+            }.decodeSingleOrNull<TenderBid>()
         }
-        Unit
+        changed ?: supabase.from("tender_bids").insert(row) { select() }.decodeSingle<TenderBid>()
     }
 
     suspend fun withdrawBid(bidId: String): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -146,25 +147,26 @@ class TenderRepository @Inject constructor(private val supabase: SupabaseClient)
     }
 }
 
-private val Context.tenderLinks: DataStore<Preferences> by preferencesDataStore(name = "tender_links")
-
 /**
  * Management links of tenders posted from this device (lib/tenderLinks.ts): anonymous posters
  * have no account, so the private link is their only way back. Newest first, at most 20.
  */
 @Singleton
-class SavedTendersStore @Inject constructor(@param:ApplicationContext private val context: Context, private val json: Json) {
+class SavedTendersStore internal constructor(private val links: SettingsFile, private val json: Json) {
+    @Inject constructor(@ApplicationContext context: Context, json: Json) : this(SettingsFile(context, "tender_links"), json)
+
     private val key = stringPreferencesKey("xn-my-tenders")
     private val serializer = ListSerializer(SavedTender.serializer())
 
-    val saved: Flow<List<SavedTender>> = context.tenderLinks.data.map { decode(it[key]) }
+    val saved: Flow<List<SavedTender>> = links.data.map { decode(it[key]) }
 
     suspend fun save(tender: SavedTender) {
-        context.tenderLinks.edit { it[key] = json.encodeToString(serializer, add(decode(it[key]), tender)) }
+        links.edit { it[key] = json.encodeToString(serializer, add(decode(it[key]), tender)) }
     }
 
-    suspend fun forget(id: String) {
-        context.tenderLinks.edit { prefs -> prefs[key] = json.encodeToString(serializer, decode(prefs[key]).filterNot { it.id == id }) }
+    /** The link does not lead anywhere any more. */
+    suspend fun forget(token: String) {
+        links.edit { prefs -> prefs[key] = json.encodeToString(serializer, decode(prefs[key]).filterNot { it.token == token }) }
     }
 
     private fun decode(raw: String?): List<SavedTender> =

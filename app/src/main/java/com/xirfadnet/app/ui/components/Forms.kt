@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -136,6 +138,7 @@ private fun FieldFrame(
     placeholder: String?,
     textStyle: TextStyle,
     enabled: Boolean,
+    icon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
     input: @Composable () -> Unit,
 ) {
@@ -145,8 +148,12 @@ private fun FieldFrame(
             Modifier.fillMaxWidth().fieldBox(focused, error != null).heightIn(min = minHeight),
             verticalAlignment = if (minHeight > FieldHeight) Alignment.Top else Alignment.CenterVertically,
         ) {
+            icon?.let { Icon(it, contentDescription = null, tint = siteColors.mutedText, modifier = Modifier.padding(start = 12.dp).size(16.dp)) }
             // The full width for both: numbers stay on the left in Arabic, before and after typing
-            Box(Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 11.dp), propagateMinConstraints = true) {
+            Box(
+                Modifier.weight(1f).padding(start = if (icon == null) 14.dp else 8.dp, top = 11.dp, end = 14.dp, bottom = 11.dp),
+                propagateMinConstraints = true,
+            ) {
                 if (placeholder != null) {
                     Text(placeholder, style = textStyle, color = siteColors.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
@@ -162,7 +169,7 @@ private fun FieldFrame(
  * A labelled text field. [error] and [hint] are string resources; [ltr] keeps phone numbers,
  * e-mails and passwords left-to-right inside Arabic screens, as the website does. [autofill]
  * lets the phone's password manager fill the field. A longer text ([singleLine] = false) starts
- * [rows] lines high and grows with what is typed.
+ * [rows] lines high and grows with what is typed. [icon] is shown before the text.
  */
 @Composable
 fun FormField(
@@ -183,6 +190,7 @@ fun FormField(
     enabled: Boolean = true,
     autofill: ContentType? = null,
     rows: Int = TEXT_ROWS,
+    icon: ImageVector? = null,
 ) {
     val style = MaterialTheme.typography.bodyLarge.copy(
         color = siteColors.foreground, textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
@@ -222,7 +230,7 @@ fun FormField(
         decorationBox = { input ->
             FieldFrame(
                 labelText, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextLine * rows + 22.dp,
-                placeholder.takeIf { value.isEmpty() }, style, enabled, input = input,
+                placeholder.takeIf { value.isEmpty() }, style, enabled, icon, input = input,
             )
         },
     )
@@ -332,13 +340,16 @@ fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
 
 private const val TINT = 0.1f
 
-/** What should be known before filling in a form: grey, with an orange edge. */
+/** What should be known before filling in a form. */
 @Composable
-fun NoteBox(text: String, modifier: Modifier = Modifier) {
+fun NoteBox(text: String, modifier: Modifier = Modifier) = NoteBox(modifier) { Text(text, style = MaterialTheme.typography.bodyMedium) }
+
+/** Something that must not be missed: grey, with an orange edge. */
+@Composable
+fun NoteBox(modifier: Modifier = Modifier, padding: Dp = 14.dp, content: @Composable ColumnScope.() -> Unit) {
     val edge = siteColors.accent
-    Text(
-        text, style = MaterialTheme.typography.bodyMedium,
-        modifier = modifier
+    Column(
+        modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(siteColors.muted)
@@ -346,8 +357,22 @@ fun NoteBox(text: String, modifier: Modifier = Modifier) {
                 val w = 3.dp.toPx()
                 drawRect(edge, Offset(if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - w, 0f), Size(w, size.height))
             }
-            .padding(start = 17.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
+            .padding(start = 3.dp)
+            .padding(padding),
+        content = content,
     )
+}
+
+/** One thing to know about the page, with a small [icon] in front of it. */
+@Composable
+fun InfoLine(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().background(siteColors.secondary, MaterialTheme.shapes.large).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = siteColors.primary, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** A quiet information box (the website's muted panels). */

@@ -134,7 +134,7 @@ fun JobCard(job: Job, ref: ReferenceData, onClick: () -> Unit, modifier: Modifie
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(job.title, style = MaterialTheme.typography.titleMedium)
+            UserText(job.title, MaterialTheme.typography.titleMedium)
             if (showStatus) JobStatusBadge(job.status)
         }
         EmployerLine(job, Modifier.padding(top = 4.dp))
@@ -244,7 +244,7 @@ fun TenderCard(tender: Tender, ref: ReferenceData, onClick: () -> Unit, modifier
             verticalArrangement = Arrangement.spacedBy(4.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(tender.title, style = MaterialTheme.typography.titleMedium)
+            UserText(tender.title, MaterialTheme.typography.titleMedium)
             if (tender.status != TenderStatus.Open) TenderStatusBadge(tender.status)
         }
         UserText(tender.description, small, Modifier.padding(top = 4.dp), color = c.mutedText, maxLines = 1)

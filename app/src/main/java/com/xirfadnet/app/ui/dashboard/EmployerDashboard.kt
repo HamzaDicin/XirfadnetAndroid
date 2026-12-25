@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +40,7 @@ import com.xirfadnet.app.ui.components.Stat
 import com.xirfadnet.app.ui.components.StatPanel
 import com.xirfadnet.app.ui.components.TimeText
 import com.xirfadnet.app.ui.components.TitledCard
+import com.xirfadnet.app.ui.components.UserText
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.dotted
@@ -127,9 +127,7 @@ private fun Jobs(all: List<MyJob>, ref: ReferenceData, nav: Navigator) {
     }
     DividedRows(all.take(SHOWN)) { job ->
         Column(Modifier.fillMaxWidth().clickable { nav.open(JobDetailRoute(job.id)) }.padding(vertical = 12.dp)) {
-            Text(
-                job.title, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            UserText(job.title, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), maxLines = 1)
             TimeText(dotted(ref.tradeName(job.tradeId, lang), Formatters.timeAgo(job.createdAt, lang)))
             Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 val count = job.applications.size
