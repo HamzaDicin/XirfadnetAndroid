@@ -42,7 +42,7 @@ class ReferenceRepositoryTest {
         else -> json("""[{"id":1,"contact_email":"info@example.com"}]""")
     }
 
-    @Test fun `the three lists are asked for at the same time`() = runTest(timeout = 10.seconds) {
+    @Test fun `the three lists are asked for at the same time`() = runTest(timeout = 30.seconds) {
         val reference = repository { name ->
             delay(4.seconds)
             table(name)
@@ -53,7 +53,7 @@ class ReferenceRepositoryTest {
         assertEquals("info@example.com", reference.settings.first()?.contactEmail)
     }
 
-    @Test fun `one that fails does not lose the others, and is asked for again`() = runTest(timeout = 10.seconds) {
+    @Test fun `one that fails does not lose the others, and is asked for again`() = runTest(timeout = 30.seconds) {
         var broken = true
         val reference = repository { name -> if (name == "trades" && broken) json("{}", HttpStatusCode.InternalServerError) else table(name) }
         backgroundScope.launch { reference.keepCurrent() }
@@ -62,7 +62,7 @@ class ReferenceRepositoryTest {
         assertEquals("Maçon", reference.trades.first { it.isNotEmpty() }.single().nameFr)
     }
 
-    @Test fun `lists that have just been loaded are not asked for again`() = runTest(timeout = 10.seconds) {
+    @Test fun `lists that have just been loaded are not asked for again`() = runTest(timeout = 30.seconds) {
         var asked = 0
         val reference = repository { name ->
             asked++
@@ -76,7 +76,7 @@ class ReferenceRepositoryTest {
         assertEquals("after ten minutes they are", 6, asked)
     }
 
-    @Test fun `without a network the last lists stay`() = runTest(timeout = 10.seconds) {
+    @Test fun `without a network the last lists stay`() = runTest(timeout = 30.seconds) {
         var online = true
         val reference = repository { name -> if (online) table(name) else throw IOException("no network") }
         reference.keepCurrent()

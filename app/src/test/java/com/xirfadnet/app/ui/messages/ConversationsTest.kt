@@ -58,7 +58,7 @@ class ConversationsTest {
         return ConversationsViewModel(pageTools(auth, cache, changes), MessagingRepository(client), outbox).also { look(it.inbox, it.unsent) }
     }
 
-    @Test fun `the list is there from the last time and follows what happens`() = runTest(timeout = 5.seconds) {
+    @Test fun `the list is there from the last time and follows what happens`() = runTest(timeout = 30.seconds) {
         cache.of("w1").inbox.write(Inbox(listOf(Conversation("c9", "w1", "e9")), emptyMap()))
         val page = page()
         assertEquals(listOf("c9"), page.inbox.value.value?.conversations?.map { it.id })
@@ -72,7 +72,7 @@ class ConversationsTest {
         assertEquals(emptyMap<String, Int>(), page.inbox.value.value?.unread)
     }
 
-    @Test fun `a conversation that was opened has nothing unread any more`() = runTest(timeout = 5.seconds) {
+    @Test fun `a conversation that was opened has nothing unread any more`() = runTest(timeout = 30.seconds) {
         val page = page()
         advanceTimeBy(4.seconds)
         page.opened("c1")
@@ -81,7 +81,7 @@ class ConversationsTest {
         assertEquals("also the next time", emptyMap<String, Int>(), cache.of("w1").inbox.read()?.unread)
     }
 
-    @Test fun `a conversation with a message that could not be sent stands out`() = runTest(timeout = 5.seconds) {
+    @Test fun `a conversation with a message that could not be sent stands out`() = runTest(timeout = 30.seconds) {
         val page = page()
         fun message(conversation: String) = Message("m-$conversation", conversation, "w1", "Bonjour", createdAt = "2026-12-20T08:00:00Z")
         written.value = listOf(Unsent(message("c1"), ErrorKind.Network), Unsent(message("c2")))

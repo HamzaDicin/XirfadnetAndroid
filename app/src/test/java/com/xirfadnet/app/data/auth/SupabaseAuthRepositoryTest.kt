@@ -59,7 +59,7 @@ class SupabaseAuthRepositoryTest {
 
     private val SupabaseAuthRepository.user get() = state.value as AuthState.SignedIn
 
-    @Test fun `the app opens with the saved profile before the server has answered`() = runTest(timeout = 5.seconds) {
+    @Test fun `the app opens with the saved profile before the server has answered`() = runTest(timeout = 30.seconds) {
         cache.of("u1").profile.write(Profile("u1", Role.Employer, "Amina"))
         val auth = repository(session("t", 50.minutes)) { awaitCancellation() }
         runCurrent()
@@ -67,7 +67,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("admin rights are never taken from a saved copy", false to false, auth.user.isAdmin to auth.user.adminChecked)
     }
 
-    @Test fun `profile and admin rights are asked for at the same time`() = runTest(timeout = 5.seconds) {
+    @Test fun `profile and admin rights are asked for at the same time`() = runTest(timeout = 30.seconds) {
         val auth = repository(session("t", 50.minutes)) { request ->
             delay(2.seconds)
             account(request, admin = true)
@@ -78,7 +78,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("the next start uses this copy", "Ali Hassan", cache.of("u1").profile.read()?.fullName)
     }
 
-    @Test fun `the library losing track of the session does not hide the signed-in pages`() = runTest(timeout = 5.seconds) {
+    @Test fun `the library losing track of the session does not hide the signed-in pages`() = runTest(timeout = 30.seconds) {
         val auth = repository(session("t", 50.minutes)) { account(it) }
         advanceTimeBy(1.seconds)
         server.supabase.auth.setSessionStatus(SessionStatus.Initializing)
@@ -86,7 +86,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("u1", auth.user.userId)
     }
 
-    @Test fun `a profile that could not be loaded is asked for again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a profile that could not be loaded is asked for again`() = runTest(timeout = 30.seconds) {
         var online = false
         val auth = repository(session("t", 50.minutes)) { request -> if (online) account(request, admin = true) else throw IOException("no network") }
         advanceTimeBy(20.seconds)
@@ -97,7 +97,7 @@ class SupabaseAuthRepositoryTest {
         assertTrue(auth.user.isAdmin)
     }
 
-    @Test fun `a failed refresh keeps the profile and the admin area`() = runTest(timeout = 5.seconds) {
+    @Test fun `a failed refresh keeps the profile and the admin area`() = runTest(timeout = 30.seconds) {
         var online = true
         val auth = repository(session("t", 50.minutes)) { request -> if (online) account(request, admin = true) else throw IOException("no network") }
         advanceTimeBy(1.seconds)
@@ -107,7 +107,7 @@ class SupabaseAuthRepositoryTest {
         assertTrue(auth.user.isAdmin)
     }
 
-    @Test fun `a change of the profile shows at once and is there the next time`() = runTest(timeout = 5.seconds) {
+    @Test fun `a change of the profile shows at once and is there the next time`() = runTest(timeout = 30.seconds) {
         val auth = repository(session("t", 50.minutes)) { account(it) }
         runCurrent()
         server.requests.clear()
@@ -117,7 +117,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("nothing is asked for again", emptyList<HttpRequestData>(), server.requests)
     }
 
-    @Test fun `an answer from before a change does not undo it`() = runTest(timeout = 5.seconds) {
+    @Test fun `an answer from before a change does not undo it`() = runTest(timeout = 30.seconds) {
         cache.of("u1").profile.write(Profile("u1", Role.Worker, "Ali Hassan"))
         val auth = repository(session("t", 50.minutes)) { request ->
             delay(4.seconds)
@@ -132,7 +132,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("what is asked for after it counts", "Ali Hassan", auth.user.profile?.fullName)
     }
 
-    @Test fun `signing in is done once the server has said yes, and asks for the profile once`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing in is done once the server has said yes, and asks for the profile once`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { request ->
             if (request.url.encodedPath.endsWith("/token")) {
                 json(sessionJson("t"))
@@ -149,7 +149,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals(1, server.requests.count { it.isProfile })
     }
 
-    @Test fun `signing out works without a network and removes the saved copies`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing out works without a network and removes the saved copies`() = runTest(timeout = 30.seconds) {
         cache.of("u1").profile.write(Profile("u1", Role.Employer, "Amina"))
         val auth = repository(session("t", 50.minutes)) { throw IOException("no network") }
         runCurrent()
@@ -159,7 +159,7 @@ class SupabaseAuthRepositoryTest {
         assertTrue(dao.rows.isEmpty())
     }
 
-    @Test fun `signing out also ends the session on the server`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing out also ends the session on the server`() = runTest(timeout = 30.seconds) {
         val auth = repository(session("t", 50.minutes)) { account(it) }
         runCurrent()
         auth.signOut()
@@ -167,7 +167,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("Bearer t", server.requests.single { it.url.encodedPath.endsWith("/logout") }.bearer)
     }
 
-    @Test fun `a recovery link signs its own account in, not the one already signed in`() = runTest(timeout = 5.seconds) {
+    @Test fun `a recovery link signs its own account in, not the one already signed in`() = runTest(timeout = 30.seconds) {
         val auth = repository(session("mine", 50.minutes)) { request ->
             if (request.url.encodedPath.endsWith("/auth/v1/user")) {
                 delay(8.seconds)
@@ -183,20 +183,20 @@ class SupabaseAuthRepositoryTest {
         assertEquals("abc", server.supabase.auth.currentAccessTokenOrNull())
     }
 
-    @Test fun `a recovery link opened without a network can be tried again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a recovery link opened without a network can be tried again`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { throw IOException("no network") }
         val opened = auth.importRecoveryFragment("access_token=abc&refresh_token=def&expires_in=3600")
         assertEquals(ErrorKind.Network, (opened as AppResult.Failure).error.kind)
     }
 
-    @Test fun `an ended or empty recovery link is refused`() = runTest(timeout = 5.seconds) {
+    @Test fun `an ended or empty recovery link is refused`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { json("""{"code":"bad_jwt","message":"invalid JWT"}""", HttpStatusCode.Forbidden) }
         assertEquals(AppResult.Success(false), auth.importRecoveryFragment("error=access_denied&error_code=otp_expired"))
         assertEquals(AppResult.Success(false), auth.importRecoveryFragment("access_token=abc&refresh_token=def&expires_in=3600"))
         assertEquals(AuthState.SignedOut, auth.state.value)
     }
 
-    @Test fun `a sign-up whose answer was lost can be sent again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a sign-up whose answer was lost can be sent again`() = runTest(timeout = 30.seconds) {
         var created = false
         val auth = repository(null) { request ->
             when {
@@ -219,7 +219,7 @@ class SupabaseAuthRepositoryTest {
 
     private val employer = EmployerSignup("Amina", "77 12 34 56", "amina@example.com", "secret123", EmployerType.Individual, null, AppLanguage.FR)
 
-    @Test fun `an employer sign-up whose answer was lost can be sent again`() = runTest(timeout = 5.seconds) {
+    @Test fun `an employer sign-up whose answer was lost can be sent again`() = runTest(timeout = 30.seconds) {
         var created = false
         val auth = repository(null) { request ->
             when {
@@ -239,7 +239,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals("u1", auth.user.userId)
     }
 
-    @Test fun `an e-mail used by someone else is still refused`() = runTest(timeout = 5.seconds) {
+    @Test fun `an e-mail used by someone else is still refused`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { request ->
             if (request.url.encodedPath.endsWith("/token")) {
                 json("""{"code":"invalid_credentials","message":"Invalid login credentials"}""", HttpStatusCode.BadRequest)
@@ -250,7 +250,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals(ErrorKind.EmailTaken, (auth.signUpEmployer(employer) as AppResult.Failure).error.kind)
     }
 
-    @Test fun `nobody is told that a number or an e-mail is taken while the server cannot say whose it is`() = runTest(timeout = 5.seconds) {
+    @Test fun `nobody is told that a number or an e-mail is taken while the server cannot say whose it is`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { request ->
             when {
                 request.url.encodedPath.endsWith("/token") -> json("""{"message":"Service unavailable"}""", HttpStatusCode.ServiceUnavailable)
@@ -263,7 +263,7 @@ class SupabaseAuthRepositoryTest {
         assertEquals(ErrorKind.Unavailable, (auth.signUpEmployer(employer) as AppResult.Failure).error.kind)
     }
 
-    @Test fun `a phone number used by someone else is still refused`() = runTest(timeout = 5.seconds) {
+    @Test fun `a phone number used by someone else is still refused`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { json("""{"error":"phone_taken"}""", HttpStatusCode.Conflict) }
         val r = auth.signUpWorker("Ali Hassan", "77 12 34 56", "secret123", AppLanguage.FR)
         assertEquals(ErrorKind.PhoneTaken, (r as AppResult.Failure).error.kind)

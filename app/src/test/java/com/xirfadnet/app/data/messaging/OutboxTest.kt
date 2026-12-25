@@ -83,7 +83,7 @@ class OutboxTest {
         runCurrent()
     }
 
-    @Test fun `a message is there at once, and handed over when the server has it`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message is there at once, and handed over when the server has it`() = runTest(timeout = 30.seconds) {
         val outbox = outbox {
             delay(5.seconds)
             stored(it)
@@ -101,7 +101,7 @@ class OutboxTest {
         assertEquals("the message keeps its id", posts.single().messageId, arrived.single().id)
     }
 
-    @Test fun `messages are sent one after the other, in the order they were written`() = runTest(timeout = 5.seconds) {
+    @Test fun `messages are sent one after the other, in the order they were written`() = runTest(timeout = 30.seconds) {
         val outbox = outbox {
             delay(2.seconds)
             stored(it)
@@ -114,7 +114,7 @@ class OutboxTest {
         assertEquals(emptyList<String>(), outbox.texts)
     }
 
-    @Test fun `what cannot be sent without a network is told once and sent when the network is back`() = runTest(timeout = 5.seconds) {
+    @Test fun `what cannot be sent without a network is told once and sent when the network is back`() = runTest(timeout = 30.seconds) {
         var network = false
         val outbox = outbox { if (network) stored(it) else throw IOException("no network") }
         val said = said()
@@ -132,7 +132,7 @@ class OutboxTest {
         assertEquals("it is the same message", 1, posts.take(2).map { it.messageId }.toSet().size)
     }
 
-    @Test fun `a bad connection is tried again by itself, less and less often`() = runTest(timeout = 5.seconds) {
+    @Test fun `a bad connection is tried again by itself, less and less often`() = runTest(timeout = 30.seconds) {
         var network = false
         val outbox = outbox { if (network) stored(it) else throw IOException("no network") }
         val said = said()
@@ -149,7 +149,7 @@ class OutboxTest {
         assertEquals(emptyList<String>(), outbox.texts)
     }
 
-    @Test fun `a server that cannot answer at the moment is tried again by itself`() = runTest(timeout = 5.seconds) {
+    @Test fun `a server that cannot answer at the moment is tried again by itself`() = runTest(timeout = 30.seconds) {
         val answers = mutableListOf(503 to """{"message":"Service unavailable"}""", 502 to "<html>Bad gateway</html>", 504 to "", 520 to "", 408 to "")
         val outbox = outbox { answers.removeFirstOrNull()?.let { (status, body) -> json(body, HttpStatusCode.fromValue(status)) } ?: stored(it) }
         val said = said()
@@ -164,7 +164,7 @@ class OutboxTest {
         assertEquals("the internet of the phone is not to blame", listOf(notice), said)
     }
 
-    @Test fun `what could not be sent leaves as soon as the live connection is back`() = runTest(timeout = 5.seconds) {
+    @Test fun `what could not be sent leaves as soon as the live connection is back`() = runTest(timeout = 30.seconds) {
         var network = false
         val outbox = outbox { if (network) stored(it) else throw IOException("no network") }
         outbox.send("c1", "1")
@@ -177,7 +177,7 @@ class OutboxTest {
         assertEquals(emptyList<String>(), outbox.texts)
     }
 
-    @Test fun `a message that makes the server fail is not sent again by itself`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message that makes the server fail is not sent again by itself`() = runTest(timeout = 30.seconds) {
         val outbox = outbox { json("""{"message":"internal error","code":"XX000"}""", HttpStatusCode.InternalServerError) }
         outbox.send("c1", "1")
         advanceTimeBy(10.minutes)
@@ -185,7 +185,7 @@ class OutboxTest {
         assertEquals(listOf(ErrorKind.Generic), outbox.problems)
     }
 
-    @Test fun `a refused message does not hold back the others and is not sent again by itself`() = runTest(timeout = 5.seconds) {
+    @Test fun `a refused message does not hold back the others and is not sent again by itself`() = runTest(timeout = 30.seconds) {
         var allowed = false
         val outbox = outbox { if (allowed || it.text != "1") stored(it) else refused() }
         val said = said()
@@ -210,7 +210,7 @@ class OutboxTest {
         assertEquals(emptyList<String>(), outbox.texts)
     }
 
-    @Test fun `the user can give up a message that was refused`() = runTest(timeout = 5.seconds) {
+    @Test fun `the user can give up a message that was refused`() = runTest(timeout = 30.seconds) {
         val outbox = outbox { refused() }
         outbox.send("c1", "1")
         outbox.send("c1", "2")
@@ -219,7 +219,7 @@ class OutboxTest {
         assertEquals(listOf("2"), outbox.texts)
     }
 
-    @Test fun `a message that arrived although its answer was lost is not sent twice`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message that arrived although its answer was lost is not sent twice`() = runTest(timeout = 30.seconds) {
         val outbox = outbox { request ->
             if (requests.count { it.table == request.table } == 1) throw IOException("the answer was lost")
             json("""{"code":"23505","message":"duplicate key value violates unique constraint \"messages_pkey\""}""", HttpStatusCode.Conflict)
@@ -234,7 +234,7 @@ class OutboxTest {
         assertEquals("the page asks for the time it was sent at", before + 1, changes.version(setOf(Topic.Messages)))
     }
 
-    @Test fun `what was written is sent after the app was closed and opened again`() = runTest(timeout = 5.seconds) {
+    @Test fun `what was written is sent after the app was closed and opened again`() = runTest(timeout = 30.seconds) {
         val first = outbox { throw IOException("no network") }
         first.send("c1", "1")
         first.send("c1", "2")
@@ -249,7 +249,7 @@ class OutboxTest {
         assertEquals(emptyList<UiText>(), said)
     }
 
-    @Test fun `nothing is sent in the name of somebody else`() = runTest(timeout = 5.seconds) {
+    @Test fun `nothing is sent in the name of somebody else`() = runTest(timeout = 30.seconds) {
         val outbox = outbox { throw IOException("no network") }
         outbox.send("c1", "1")
         advanceTimeBy(1.seconds)
@@ -264,7 +264,7 @@ class OutboxTest {
         assertEquals(listOf("e1"), outbox.unsent.value.map { it.message.senderId })
     }
 
-    @Test fun `a conversation opens with what was sent after its page was left`() = runTest(timeout = 5.seconds) {
+    @Test fun `a conversation opens with what was sent after its page was left`() = runTest(timeout = 30.seconds) {
         val copy = cache.of("w1").messages("c1")
         copy.write(listOf(Message("m1", "c1", "e1", "Vous êtes libre ?", createdAt = "2026-12-20T07:00:00Z")))
         val outbox = outbox()

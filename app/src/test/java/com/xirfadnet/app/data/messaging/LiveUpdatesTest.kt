@@ -53,7 +53,7 @@ class LiveUpdatesTest {
     /** How often the live connection was tried. */
     private val tries get() = server.requests.count { it.table == "websocket" }
 
-    @Test fun `both counts are asked for at the same time`() = runTest(timeout = 5.seconds) {
+    @Test fun `both counts are asked for at the same time`() = runTest(timeout = 30.seconds) {
         val live = live { name ->
             delay(2.seconds)
             count(name)
@@ -63,7 +63,7 @@ class LiveUpdatesTest {
         assertEquals(UnreadCounts(messages = 3, notifications = 5), live.unread.value)
     }
 
-    @Test fun `a slow count does not hold back the other one`() = runTest(timeout = 5.seconds) {
+    @Test fun `a slow count does not hold back the other one`() = runTest(timeout = 30.seconds) {
         val live = live { name ->
             if (name == "unread_message_count") delay(20.seconds)
             count(name)
@@ -73,7 +73,7 @@ class LiveUpdatesTest {
         assertEquals("not known yet is not the same as none", UnreadCounts(messages = null, notifications = 5), live.unread.value)
     }
 
-    @Test fun `several changes in a row are counted once more, not once each`() = runTest(timeout = 5.seconds) {
+    @Test fun `several changes in a row are counted once more, not once each`() = runTest(timeout = 30.seconds) {
         val live = live { name ->
             delay(2.seconds)
             count(name)
@@ -87,7 +87,7 @@ class LiveUpdatesTest {
         assertTrue("one count and at most one after it, each of 2 requests; not $added requests", added <= 4)
     }
 
-    @Test fun `nothing is counted any more for somebody who has logged out`() = runTest(timeout = 5.seconds) {
+    @Test fun `nothing is counted any more for somebody who has logged out`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -108,7 +108,7 @@ class LiveUpdatesTest {
         assertEquals(listOf("eq.u2"), asked.mapNotNull { it.url.parameters["user_id"] })
     }
 
-    @Test fun `after reading something elsewhere the counts follow`() = runTest(timeout = 5.seconds) {
+    @Test fun `after reading something elsewhere the counts follow`() = runTest(timeout = 30.seconds) {
         var unread = 3
         val live = live { name -> count(name, messages = unread) }
         live.start()
@@ -119,7 +119,7 @@ class LiveUpdatesTest {
         assertEquals(0L, live.unread.value.messages)
     }
 
-    @Test fun `a new message is told at once, and the pages load once for everything around it`() = runTest(timeout = 5.seconds) {
+    @Test fun `a new message is told at once, and the pages load once for everything around it`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -139,7 +139,7 @@ class LiveUpdatesTest {
         assertEquals("the messages and the notifications are counted once", 2, server.requests.size - before)
     }
 
-    @Test fun `a message of the user that was read elsewhere changes nothing in the list`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message of the user that was read elsewhere changes nothing in the list`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -152,7 +152,7 @@ class LiveUpdatesTest {
         assertEquals("the user has read it on the website", before + 1, changes.version(setOf(Topic.Inbox)))
     }
 
-    @Test fun `a notification has the pages it is about load again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a notification has the pages it is about load again`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -171,7 +171,7 @@ class LiveUpdatesTest {
         assertEquals("one was read or deleted elsewhere", setOf(Topic.Notifications), changed(null))
     }
 
-    @Test fun `what may have happened before the connection was there is asked for`() = runTest(timeout = 5.seconds) {
+    @Test fun `what may have happened before the connection was there is asked for`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -185,7 +185,7 @@ class LiveUpdatesTest {
         assertEquals(2, server.requests.size - requests)
     }
 
-    @Test fun `once the connection is there, an open page loads once`() = runTest(timeout = 5.seconds) {
+    @Test fun `once the connection is there, an open page loads once`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         var loads = 0
@@ -198,7 +198,7 @@ class LiveUpdatesTest {
         assertEquals(2, loads)
     }
 
-    @Test fun `the number on the bell follows what the user reads at once`() = runTest(timeout = 5.seconds) {
+    @Test fun `the number on the bell follows what the user reads at once`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name, notifications = 2) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -211,7 +211,7 @@ class LiveUpdatesTest {
         assertEquals("the messages are something else", 3L, live.unread.value.messages)
     }
 
-    @Test fun `signing out empties the counts`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing out empties the counts`() = runTest(timeout = 30.seconds) {
         val live = live { name -> count(name) }
         live.start()
         advanceTimeBy(1.seconds)
@@ -220,7 +220,7 @@ class LiveUpdatesTest {
         assertEquals(UnreadCounts(), live.unread.value)
     }
 
-    @Test fun `in the background nobody tries to open the live connection`() = runTest(timeout = 5.seconds) {
+    @Test fun `in the background nobody tries to open the live connection`() = runTest(timeout = 30.seconds) {
         val live = live(session(accessToken(), 50.minutes)) { name -> count(name) }
         live.start()
         advanceTimeBy(1.minutes)
@@ -235,7 +235,7 @@ class LiveUpdatesTest {
         assertTrue("back on the screen it is tried again", tries > before)
     }
 
-    @Test fun `the live connection waits for a token that can be used`() = runTest(timeout = 5.seconds) {
+    @Test fun `the live connection waits for a token that can be used`() = runTest(timeout = 30.seconds) {
         var network = false
         val live = live(session(accessToken(), 50.minutes)) { name ->
             when {

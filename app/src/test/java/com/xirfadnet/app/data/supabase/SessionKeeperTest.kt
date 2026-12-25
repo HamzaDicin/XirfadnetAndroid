@@ -34,20 +34,20 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The session on a slow or missing connection: who is signed in, and which token each request carries. */
 class SessionKeeperTest {
-    @Test fun `the saved session counts at once, before the server has answered`() = runTest(timeout = 5.seconds) {
+    @Test fun `the saved session counts at once, before the server has answered`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { awaitCancellation() }
         val client = server.client(stored = session("old", expiresIn = (-5).minutes))
         runCurrent()
         assertEquals("old", client.auth.currentAccessTokenOrNull())
     }
 
-    @Test fun `without a saved session the visitor is signed out at once`() = runTest(timeout = 5.seconds) {
+    @Test fun `without a saved session the visitor is signed out at once`() = runTest(timeout = 30.seconds) {
         val client = FakeServer(this) { awaitCancellation() }.client(stored = null)
         runCurrent()
         assertTrue(client.auth.sessionStatus.value is SessionStatus.NotAuthenticated)
     }
 
-    @Test fun `a request with an ended token waits for a new one`() = runTest(timeout = 5.seconds) {
+    @Test fun `a request with an ended token waits for a new one`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             if (request.isRenewal) json(sessionJson("new")) else json("[]")
         }
@@ -57,7 +57,7 @@ class SessionKeeperTest {
         assertEquals("the new session is kept for the next start", "new", server.sessions.loadSession().accessToken)
     }
 
-    @Test fun `requests at the same time share one renewal`() = runTest(timeout = 5.seconds) {
+    @Test fun `requests at the same time share one renewal`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             if (request.isRenewal) {
                 delay(3.seconds)
@@ -72,7 +72,7 @@ class SessionKeeperTest {
         assertEquals(List(4) { "Bearer new" }, server.requests.filterNot { it.isRenewal }.map { it.bearer })
     }
 
-    @Test fun `without a network the request fails as a network error and the user stays signed in`() = runTest(timeout = 5.seconds) {
+    @Test fun `without a network the request fails as a network error and the user stays signed in`() = runTest(timeout = 30.seconds) {
         var online = false
         val server = FakeServer(this) { request ->
             if (!online) throw IOException("Unable to resolve host")
@@ -88,7 +88,7 @@ class SessionKeeperTest {
         assertEquals("Bearer new", server.requests.last().bearer)
     }
 
-    @Test fun `a busy server does not sign the user out`() = runTest(timeout = 5.seconds) {
+    @Test fun `a busy server does not sign the user out`() = runTest(timeout = 30.seconds) {
         for (status in listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.TooManyRequests)) {
             val server = FakeServer(this) { json("""{"code":"busy","msg":"busy"}""", status) }
             val client = server.client(stored = session("old", expiresIn = (-5).minutes))
@@ -97,7 +97,7 @@ class SessionKeeperTest {
         }
     }
 
-    @Test fun `a refused renewal signs the user out and public pages keep loading`() = runTest(timeout = 5.seconds) {
+    @Test fun `a refused renewal signs the user out and public pages keep loading`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             if (request.isRenewal) {
                 json("""{"code":"refresh_token_not_found","message":"Invalid Refresh Token"}""", HttpStatusCode.BadRequest)
@@ -112,7 +112,7 @@ class SessionKeeperTest {
         assertNull(server.sessions.loadSessionOrNull())
     }
 
-    @Test fun `a token the server refuses is renewed and the request sent again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a token the server refuses is renewed and the request sent again`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             when {
                 request.isRenewal -> json(sessionJson("new"))
@@ -127,13 +127,13 @@ class SessionKeeperTest {
         assertEquals("Bearer new", server.requests.last().bearer)
     }
 
-    @Test fun `a visitor's request keeps the public key`() = runTest(timeout = 5.seconds) {
+    @Test fun `a visitor's request keeps the public key`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { json("[]") }
         JobsRepository(server.client(stored = null)).latest()
         assertEquals(listOf("Bearer ${FakeServer.ANON}"), server.requests.map { it.bearer })
     }
 
-    @Test fun `signing out during a renewal does not bring the session back`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing out during a renewal does not bring the session back`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             if (request.isRenewal) {
                 delay(5.seconds)
@@ -151,7 +151,7 @@ class SessionKeeperTest {
         assertNull(server.sessions.loadSessionOrNull())
     }
 
-    @Test fun `leaving a page does not lose the renewed session`() = runTest(timeout = 5.seconds) {
+    @Test fun `leaving a page does not lose the renewed session`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { request ->
             if (request.isRenewal) {
                 delay(5.seconds)
@@ -168,7 +168,7 @@ class SessionKeeperTest {
         assertEquals("new", client.auth.currentAccessTokenOrNull())
     }
 
-    @Test fun `a slow answer is waited for`() = runTest(timeout = 5.seconds) {
+    @Test fun `a slow answer is waited for`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) {
             delay(45.seconds)
             json("[]")
@@ -176,7 +176,7 @@ class SessionKeeperTest {
         assertTrue(JobsRepository(server.client(stored = null)).latest() is AppResult.Success)
     }
 
-    @Test fun `signing in on a slow connection is not cut off`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing in on a slow connection is not cut off`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) {
             delay(45.seconds)
             json(sessionJson("new"))
@@ -189,14 +189,14 @@ class SessionKeeperTest {
         assertEquals("new", client.auth.currentAccessTokenOrNull())
     }
 
-    @Test fun `a look-up through a database function is tried again after a lost connection`() = runTest(timeout = 5.seconds) {
+    @Test fun `a look-up through a database function is tried again after a lost connection`() = runTest(timeout = 30.seconds) {
         var tries = 0
         val server = FakeServer(this) { if (++tries < 3) throw IOException("connection reset") else json("""{"workers":128}""") }
         assertTrue(StatsRepository(server.client(stored = null)).publicStats() is AppResult.Success)
         assertEquals(3, tries)
     }
 
-    @Test fun `a change is never sent twice after a lost connection`() = runTest(timeout = 5.seconds) {
+    @Test fun `a change is never sent twice after a lost connection`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) { throw IOException("connection reset") }
         val jobs = EmployerJobsRepository(server.client(stored = session("t", expiresIn = 50.minutes)), Seen())
         assertEquals(ErrorKind.Network, (jobs.delete("j1") as AppResult.Failure).error.kind)

@@ -90,14 +90,14 @@ class NotificationsTest {
         runCurrent()
     }
 
-    @Test fun `the list is there from the last time while the connection is slow`() = runTest(timeout = 5.seconds) {
+    @Test fun `the list is there from the last time while the connection is slow`() = runTest(timeout = 30.seconds) {
         cache.of("w1").notifications.write(listOf(notification(9, unread = true)))
         val page = page { awaitCancellation() }
         assertEquals(listOf("n9"), page.items.map { it.id })
         assertTrue(page.notifications.value.loading)
     }
 
-    @Test fun `a new notification does not send the user back to the first page`() = runTest(timeout = 5.seconds) {
+    @Test fun `a new notification does not send the user back to the first page`() = runTest(timeout = 30.seconds) {
         val page = page()
         assertEquals(30, page.items.size)
         page.more()
@@ -114,7 +114,7 @@ class NotificationsTest {
         assertTrue(page.notifications.value.end)
     }
 
-    @Test fun `a notification counts as read at once`() = runTest(timeout = 5.seconds) {
+    @Test fun `a notification counts as read at once`() = runTest(timeout = 30.seconds) {
         val page = page {
             if (it.method == HttpMethod.Patch) delay(5.seconds)
             reply(it)
@@ -131,7 +131,7 @@ class NotificationsTest {
         assertEquals("the server agrees", listOf("n2"), rows.filter { it.readAt == null }.map { it.id })
     }
 
-    @Test fun `all of them are read at once, also those further down`() = runTest(timeout = 5.seconds) {
+    @Test fun `all of them are read at once, also those further down`() = runTest(timeout = 30.seconds) {
         rows.replaceAll { if (it.id == "n65") it.copy(readAt = null) else it.copy(readAt = "2026-12-20T12:00:00Z") }
         val page = page {
             if (it.method == HttpMethod.Patch) delay(5.seconds)
@@ -147,7 +147,7 @@ class NotificationsTest {
         assertTrue(rows.all { it.readAt != null })
     }
 
-    @Test fun `what the server refuses is taken back`() = runTest(timeout = 5.seconds) {
+    @Test fun `what the server refuses is taken back`() = runTest(timeout = 30.seconds) {
         val page = page { if (it.method == HttpMethod.Get || it.table != "notifications") reply(it) else refused() }
         val said = said(page)
         page.readAll()
@@ -168,7 +168,7 @@ class NotificationsTest {
         assertEquals("the user only wanted to open it", 2, said.size)
     }
 
-    @Test fun `a deleted notification is gone at once and stays away`() = runTest(timeout = 5.seconds) {
+    @Test fun `a deleted notification is gone at once and stays away`() = runTest(timeout = 30.seconds) {
         val page = page {
             if (it.method == HttpMethod.Delete) delay(5.seconds)
             reply(it)

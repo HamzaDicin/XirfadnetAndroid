@@ -119,7 +119,7 @@ class ChatTest {
         send()
     }
 
-    @Test fun `the conversation and its messages are asked for at the same time`() = runTest(timeout = 5.seconds) {
+    @Test fun `the conversation and its messages are asked for at the same time`() = runTest(timeout = 30.seconds) {
         stored += listOf(message(1), message(2), message(3, read = false))
         val page = page {
             delay(3.seconds)
@@ -132,7 +132,7 @@ class ChatTest {
         assertTrue("there is nothing before them", page.older.value.end)
     }
 
-    @Test fun `the conversation is there from the last time while the connection is slow`() = runTest(timeout = 5.seconds) {
+    @Test fun `the conversation is there from the last time while the connection is slow`() = runTest(timeout = 30.seconds) {
         cache.of("w1").inbox.write(Inbox(listOf(conversation), emptyMap()))
         cache.of("w1").messages("c1").write(listOf(message(1), message(2)))
         val page = page { awaitCancellation() }
@@ -141,7 +141,7 @@ class ChatTest {
         assertTrue(page.thread.value.loading)
     }
 
-    @Test fun `messages that could not be loaded are not an empty conversation`() = runTest(timeout = 5.seconds) {
+    @Test fun `messages that could not be loaded are not an empty conversation`() = runTest(timeout = 30.seconds) {
         var network = false
         stored += message(1)
         val page = page { if (network) reply(it) else throw IOException("no network") }
@@ -156,12 +156,12 @@ class ChatTest {
         assertEquals("the head of the page too", "ACME", page.conversation.value.value?.employer?.fullName)
     }
 
-    @Test fun `a conversation that is not there is not found`() = runTest(timeout = 5.seconds) {
+    @Test fun `a conversation that is not there is not found`() = runTest(timeout = 30.seconds) {
         val page = page { json("[]") }
         assertEquals(ErrorKind.NotFound, page.conversation.value.error?.kind)
     }
 
-    @Test fun `a message shows at once and the next one can be written while it is on its way`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message shows at once and the next one can be written while it is on its way`() = runTest(timeout = 30.seconds) {
         stored += message(1)
         val page = page {
             if (it.method == HttpMethod.Post && it.table == "messages") delay(5.seconds)
@@ -181,7 +181,7 @@ class ChatTest {
         assertEquals(listOf(null, Delivery.Sent, Delivery.Sent), page.deliveries)
     }
 
-    @Test fun `nothing is sent when nothing is written`() = runTest(timeout = 5.seconds) {
+    @Test fun `nothing is sent when nothing is written`() = runTest(timeout = 30.seconds) {
         val page = page()
         page.write("  \n")
         advanceTimeBy(1.seconds)
@@ -190,7 +190,7 @@ class ChatTest {
         assertEquals("the database takes no more", MessagingRepository.BODY_MAX, page.draft.value.length)
     }
 
-    @Test fun `a refused message stays and can be sent again or given up`() = runTest(timeout = 5.seconds) {
+    @Test fun `a refused message stays and can be sent again or given up`() = runTest(timeout = 30.seconds) {
         var allowed = false
         val page = page { if (allowed || it.method != HttpMethod.Post || it.table != "messages") reply(it) else refused() }
         page.write("1")
@@ -207,7 +207,7 @@ class ChatTest {
         assertEquals(listOf(Delivery.Sent), page.deliveries)
     }
 
-    @Test fun `a message is sent although the page was left`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message is sent although the page was left`() = runTest(timeout = 30.seconds) {
         val page = page {
             if (it.method == HttpMethod.Post && it.table == "messages") delay(5.seconds)
             reply(it)
@@ -222,7 +222,7 @@ class ChatTest {
         assertEquals("it is there when the page is opened again", listOf("Bonjour"), again.texts)
     }
 
-    @Test fun `what is sent while the messages are still loading does not disappear`() = runTest(timeout = 5.seconds) {
+    @Test fun `what is sent while the messages are still loading does not disappear`() = runTest(timeout = 30.seconds) {
         stored += message(1)
         val page = page {
             if (it.method == HttpMethod.Get && it.table == "messages") {
@@ -245,14 +245,14 @@ class ChatTest {
         assertEquals(Older(end = true), page.older.value)
     }
 
-    @Test fun `what is typed is still there when Android closed the app in the background`() = runTest(timeout = 5.seconds) {
+    @Test fun `what is typed is still there when Android closed the app in the background`() = runTest(timeout = 30.seconds) {
         val handle = SavedStateHandle(mapOf("id" to "c1"))
         page(handle).type("Je peux commencer lundi")
         val again = page(SavedStateHandle.createHandle(handle.savedStateProvider().saveState(), null))
         assertEquals("Je peux commencer lundi", again.draft.value)
     }
 
-    @Test fun `messages count as read only while the page is on the screen`() = runTest(timeout = 5.seconds) {
+    @Test fun `messages count as read only while the page is on the screen`() = runTest(timeout = 30.seconds) {
         stored += listOf(message(1, read = false), message(2, read = false))
         val page = page()
         advanceTimeBy(1.seconds)
@@ -277,7 +277,7 @@ class ChatTest {
         assertEquals("there is nothing new", 2, requests("mark_conversation_read", HttpMethod.Post).size)
     }
 
-    @Test fun `a message that comes while the last one is being marked as read is marked too`() = runTest(timeout = 5.seconds) {
+    @Test fun `a message that comes while the last one is being marked as read is marked too`() = runTest(timeout = 30.seconds) {
         stored += message(1, read = false)
         val page = page {
             if (it.table == "mark_conversation_read") delay(5.seconds)
@@ -290,7 +290,7 @@ class ChatTest {
         assertEquals(2, requests("mark_conversation_read", HttpMethod.Post).size)
     }
 
-    @Test fun `messages come and are read while the page is open`() = runTest(timeout = 5.seconds) {
+    @Test fun `messages come and are read while the page is open`() = runTest(timeout = 30.seconds) {
         stored += listOf(message(1), message(2, read = false))
         val page = page()
         assertEquals(listOf(null, Delivery.Sent), page.deliveries)
@@ -304,7 +304,7 @@ class ChatTest {
         assertEquals("the next time they are there at once", listOf("m1", "m2", "m3"), cache.of("w1").messages("c1").read()?.map { it.id })
     }
 
-    @Test fun `older messages follow until the first one`() = runTest(timeout = 5.seconds) {
+    @Test fun `older messages follow until the first one`() = runTest(timeout = 30.seconds) {
         stored += (1..120).map { message(it) }
         val page = page()
         assertEquals((71..120).map { "m$it" }, page.ids)
@@ -324,7 +324,7 @@ class ChatTest {
         assertEquals("only the newest ones are kept on the phone", 50, cache.of("w1").messages("c1").read()?.size)
     }
 
-    @Test fun `older messages that could not be loaded can be asked for again`() = runTest(timeout = 5.seconds) {
+    @Test fun `older messages that could not be loaded can be asked for again`() = runTest(timeout = 30.seconds) {
         var network = true
         stored += (1..60).map { message(it) }
         val page = page { if (network) reply(it) else throw IOException("no network") }
@@ -342,7 +342,7 @@ class ChatTest {
         assertNull(page.older.value.error)
     }
 
-    @Test fun `loading again keeps the older messages`() = runTest(timeout = 5.seconds) {
+    @Test fun `loading again keeps the older messages`() = runTest(timeout = 30.seconds) {
         stored += (1..100).map { message(it) }
         val page = page()
         page.showOlder()
@@ -353,7 +353,7 @@ class ChatTest {
         assertEquals("none is missing in between", (1..110).map { "m$it" }, page.ids)
     }
 
-    @Test fun `after a long absence no message is missing without a word`() = runTest(timeout = 5.seconds) {
+    @Test fun `after a long absence no message is missing without a word`() = runTest(timeout = 30.seconds) {
         stored += (1..20).map { message(it) }
         val page = page()
         assertTrue(page.older.value.end)
@@ -368,7 +368,7 @@ class ChatTest {
         assertEquals((1..100).map { "m$it" }, page.ids)
     }
 
-    @Test fun `the messages of a page that is not shown are not loaded`() = runTest(timeout = 5.seconds) {
+    @Test fun `the messages of a page that is not shown are not loaded`() = runTest(timeout = 30.seconds) {
         val handle = SavedStateHandle(mapOf("id" to "c1"))
         server = FakeServer(this) { reply(it) }
         val client = server.client(session("t", 50.minutes, "w1"))

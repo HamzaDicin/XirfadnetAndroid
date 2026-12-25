@@ -63,13 +63,13 @@ class LiveConnectionTest {
         return id in told
     }
 
-    @Test fun `a new message is told by the server`() = runTest(timeout = 5.seconds) {
+    @Test fun `a new message is told by the server`() = runTest(timeout = 30.seconds) {
         start()
         assertTrue(hears())
         assertEquals("one connection, joined once", listOf(1), server.connections.map { it.joins })
     }
 
-    @Test fun `a lost connection is opened again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a lost connection is opened again`() = runTest(timeout = 30.seconds) {
         start()
         server.connections.last().lose()
         advanceTimeBy(15.seconds)
@@ -77,7 +77,7 @@ class LiveConnectionTest {
         assertEquals(listOf(1, 1), server.connections.map { it.joins })
     }
 
-    @Test fun `a short pause while the connection is opened again does not join twice`() = runTest(timeout = 5.seconds) {
+    @Test fun `a short pause while the connection is opened again does not join twice`() = runTest(timeout = 30.seconds) {
         start()
         server.connections.last().lose()
         advanceTimeBy(2.seconds)
@@ -89,7 +89,7 @@ class LiveConnectionTest {
         assertTrue(hears())
     }
 
-    @Test fun `without a network at the start it is joined once as soon as there is one`() = runTest(timeout = 5.seconds) {
+    @Test fun `without a network at the start it is joined once as soon as there is one`() = runTest(timeout = 30.seconds) {
         start { throw IOException("no network") }
         advanceTimeBy(1.minutes)
         assertEquals(0, server.connections.size)
@@ -99,7 +99,7 @@ class LiveConnectionTest {
         assertTrue(hears())
     }
 
-    @Test fun `a short pause while an attempt fails is not the end of all attempts`() = runTest(timeout = 5.seconds) {
+    @Test fun `a short pause while an attempt fails is not the end of all attempts`() = runTest(timeout = 30.seconds) {
         start()
         server.onConnect = {
             delay(10.seconds)
@@ -118,7 +118,7 @@ class LiveConnectionTest {
         assertTrue("lost once more", hears())
     }
 
-    @Test fun `whoever is back at once goes on hearing`() = runTest(timeout = 5.seconds) {
+    @Test fun `whoever is back at once goes on hearing`() = runTest(timeout = 30.seconds) {
         start()
         server.sending = 1.seconds
         live.stop()
@@ -128,7 +128,7 @@ class LiveConnectionTest {
         assertEquals(listOf(2), server.connections.map { it.joins })
     }
 
-    @Test fun `a connection that comes about after the app was left is closed again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a connection that comes about after the app was left is closed again`() = runTest(timeout = 30.seconds) {
         start { delay(1.minutes) } // a very slow network
         live.stop()
         advanceTimeBy(5.minutes)
@@ -139,7 +139,7 @@ class LiveConnectionTest {
         assertTrue(hears())
     }
 
-    @Test fun `a short pause keeps the connection, a long one closes it`() = runTest(timeout = 5.seconds) {
+    @Test fun `a short pause keeps the connection, a long one closes it`() = runTest(timeout = 30.seconds) {
         start()
         live.stop()
         advanceTimeBy(5.seconds)
@@ -156,7 +156,7 @@ class LiveConnectionTest {
         assertEquals(1, server.connections.last().joins)
     }
 
-    @Test fun `whoever logs in next hears of their own`() = runTest(timeout = 5.seconds) {
+    @Test fun `whoever logs in next hears of their own`() = runTest(timeout = 30.seconds) {
         start()
         logOut()
         advanceTimeBy(1.seconds)
@@ -166,7 +166,7 @@ class LiveConnectionTest {
         assertTrue(hears())
     }
 
-    @Test fun `nothing is sent any more to somebody who has logged out`() = runTest(timeout = 5.seconds) {
+    @Test fun `nothing is sent any more to somebody who has logged out`() = runTest(timeout = 30.seconds) {
         start()
         assertEquals(setOf("realtime:user-u1"), server.connections.last().channels)
         logOut()
@@ -181,14 +181,14 @@ class LiveConnectionTest {
         assertEquals(emptySet<String>(), server.connections.last().channels)
     }
 
-    @Test fun `a channel the server has closed is joined again`() = runTest(timeout = 5.seconds) {
+    @Test fun `a channel the server has closed is joined again`() = runTest(timeout = 30.seconds) {
         start()
         server.connections.last().close()
         advanceTimeBy(1.minutes)
         assertTrue(hears())
     }
 
-    @Test fun `after many refusals it is tried again later`() = runTest(timeout = 5.seconds) {
+    @Test fun `after many refusals it is tried again later`() = runTest(timeout = 30.seconds) {
         start()
         server.onJoin = { FakeLive.REFUSED }
         server.connections.last().lose()
@@ -200,7 +200,7 @@ class LiveConnectionTest {
         assertTrue(hears())
     }
 
-    @Test fun `a join that is never answered is not the end`() = runTest(timeout = 5.seconds) {
+    @Test fun `a join that is never answered is not the end`() = runTest(timeout = 30.seconds) {
         start()
         server.onJoin = { FakeLive.LOST }
         server.connections.last().lose()

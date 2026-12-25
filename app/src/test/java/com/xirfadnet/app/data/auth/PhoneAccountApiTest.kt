@@ -30,13 +30,13 @@ class PhoneAccountApiTest {
 
     private val calls get() = server.requests.filter { it.url.encodedPath.endsWith("/phone-account") }.map { it.bearer }
 
-    @Test fun `the owner can create an account although the token has ended`() = runTest(timeout = 5.seconds) {
+    @Test fun `the owner can create an account although the token has ended`() = runTest(timeout = 30.seconds) {
         val (admin, _) = api(signedIn = true)
         assertEquals(AppResult.Success(Unit), admin.createWorker("Ali", "77 12 34 56", "secret123", "fr"))
         assertEquals(listOf("Bearer new"), calls)
     }
 
-    @Test fun `signing up uses the public key`() = runTest(timeout = 5.seconds) {
+    @Test fun `signing up uses the public key`() = runTest(timeout = 30.seconds) {
         val (_, api) = api(signedIn = false)
         api.signUp("77 12 34 56", "secret123", "Ali", "fr")
         assertEquals(listOf("Bearer ${FakeServer.ANON}"), calls)

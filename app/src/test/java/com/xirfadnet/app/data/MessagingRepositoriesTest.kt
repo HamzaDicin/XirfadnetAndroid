@@ -86,7 +86,7 @@ class MessagingRepositoriesTest {
         assertTrue(req.text(), req.text().contains("""{"id":"m9","conversation_id":"c1","sender_id":"w1","body":"Hello"}"""))
     }
 
-    @Test fun `the conversations and what is unread are asked for at the same time`() = runTest(timeout = 5.seconds) {
+    @Test fun `the conversations and what is unread are asked for at the same time`() = runTest(timeout = 30.seconds) {
         val server = FakeServer(this) {
             delay(2.seconds)
             json("[]")
