@@ -45,4 +45,17 @@ class LanguageTest {
         assertTrue(ar, ar.none { it.isWhitespace() || it == '\u00A0' || it == '\u202F' })
         assertTrue(ar, ar.length >= 6)
     }
+
+    @Test fun `ratings have Western digits in Arabic, like the numbers in the texts beside them`() {
+        assertEquals("4.9", Formatters.decimal1(4.9, AppLanguage.AR))
+        assertEquals("4.5", Formatters.decimalShort(4.5, AppLanguage.AR))
+        assertEquals("3", Formatters.decimalShort(3.0, AppLanguage.AR))
+        assertEquals("4,9", Formatters.decimal1(4.9, AppLanguage.FR))
+    }
+
+    @Test fun `what is counted on a dashboard has Western digits in Arabic, an amount has not`() {
+        assertEquals("1200", Formatters.count(1200, AppLanguage.AR))
+        assertEquals("1,200", Formatters.count(1200, AppLanguage.EN))
+        assertTrue(Formatters.number(1200, AppLanguage.AR).none { it in '0'..'9' })
+    }
 }

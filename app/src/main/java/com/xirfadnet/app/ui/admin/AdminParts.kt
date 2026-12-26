@@ -5,13 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +41,7 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.ConfirmDialog
+import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.PickerOption
 import com.xirfadnet.app.ui.components.TabItem
 import com.xirfadnet.app.ui.components.UnderlineTabs
@@ -114,11 +113,7 @@ internal fun Modifier.tablePart(first: Boolean, last: Boolean, colors: SiteColor
 
 /** What somebody has written, on grey. */
 @Composable
-internal fun Quote(text: String) = Box(
-    Modifier.padding(top = 8.dp).fillMaxWidth().background(siteColors.muted.copy(alpha = QUOTE_ALPHA), MaterialTheme.shapes.large).padding(12.dp),
-) { UserText(text, MaterialTheme.typography.bodyMedium) }
-
-private const val QUOTE_ALPHA = 0.6f
+internal fun Quote(text: String) = InfoBox(Modifier.padding(top = 8.dp)) { UserText(text, MaterialTheme.typography.bodyMedium) }
 
 /** The buttons of a row, on as many lines as they need. */
 @Composable

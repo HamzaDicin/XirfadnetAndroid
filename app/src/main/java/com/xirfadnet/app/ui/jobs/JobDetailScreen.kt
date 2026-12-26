@@ -257,7 +257,7 @@ private fun ApplicationForm(viewModel: JobDetailViewModel) {
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     FormField(
         message, { viewModel.message.value = it.take(MESSAGE_MAX) }, R.string.apply_message,
-        placeholder = stringResource(R.string.apply_placeholder), singleLine = false,
+        placeholder = stringResource(R.string.apply_placeholder), singleLine = false, rows = 2, showLabel = false,
     )
     LoadingButton(stringResource(R.string.apply_submit), viewModel::apply, Modifier.padding(top = 4.dp), loading = busy, accent = true, icon = Lucide.Send)
 }

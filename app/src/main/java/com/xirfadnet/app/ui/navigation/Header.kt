@@ -163,7 +163,11 @@ private fun AccountMenu(profile: Profile?, onSignOut: () -> Unit, nav: Navigator
                 .clickable(role = SemanticsRole.DropdownList) { open = true }
                 .semantics { contentDescription = label },
         ) {
-            if (profile == null) SkeletonBox(Modifier.size(36.dp)) else Avatar(profile.avatarUrl, profile.fullName.ifBlank { "?" }, 36.dp)
+            if (profile == null) {
+                SkeletonBox(Modifier.size(36.dp))
+            } else {
+                Avatar(profile.avatarUrl, profile.fullName.ifBlank { "?" }, 36.dp, style = MaterialTheme.typography.titleSmall)
+            }
         }
         XnMenu(open, { open = false }) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(min = 200.dp)) {

@@ -14,6 +14,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 import java.time.format.FormatStyle
 import java.util.Date
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -24,13 +25,16 @@ object Formatters {
     private class Kit(lang: AppLanguage) {
         private val locale = lang.formatLocale
         val integer: NumberFormat by lazy { NumberFormat.getIntegerInstance(locale) }
+
+        /** Ratings and counts have Western digits in Arabic too, like the numbers in the texts beside them. */
+        private val western = if (lang == AppLanguage.AR) Locale.ENGLISH else locale
         val oneDecimal: NumberFormat by lazy {
-            NumberFormat.getNumberInstance(locale).apply {
+            NumberFormat.getNumberInstance(western).apply {
                 minimumFractionDigits = 1
                 maximumFractionDigits = 1
             }
         }
-        val shortDecimal: NumberFormat by lazy { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 1 } }
+        val shortDecimal: NumberFormat by lazy { NumberFormat.getNumberInstance(western).apply { maximumFractionDigits = 1 } }
         val mediumDate: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }
         val shortTime: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
         val dayMonth: DateTimeFormatter by lazy { localized(DateTimeFormatter.ofPattern(getBestDateTimePattern(locale, "dMMM"), locale)) }
@@ -55,9 +59,13 @@ object Formatters {
     private const val MONTH = 2_592_000L
     private const val YEAR = 31_536_000L
 
+    /** Amounts and the figures of the site, with the digits of the language, like `formatNumber` on the website. */
     fun number(value: Number, lang: AppLanguage): String = kit(lang).integer.text(value)
 
-    /** Ratings keep one decimal ("4.5" / "4,5"), as `toFixed(1)` on the website but localised. */
+    /** What is counted on a dashboard or in a chart. The website writes these numbers as they are: no Arabic-Indic digits. */
+    fun count(value: Number, lang: AppLanguage): String = if (lang == AppLanguage.AR) value.toString() else number(value, lang)
+
+    /** Ratings keep one decimal ("4.5" / "4,5"), as `toFixed(1)` on the website but with the comma of the language. */
     fun decimal1(value: Double, lang: AppLanguage): String = kit(lang).oneDecimal.text(value)
 
     /** "3", "4", "4.5" (filter options): at most one decimal, none when whole. */

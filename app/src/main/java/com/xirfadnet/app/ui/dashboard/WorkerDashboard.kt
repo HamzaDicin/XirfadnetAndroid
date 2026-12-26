@@ -194,7 +194,7 @@ private fun StrengthCard(profile: Profile, worker: WorkerProfile, nav: Navigator
         Column {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                 Text(stringResource(R.string.dashboard_complete), style = small, color = c.mutedText, modifier = Modifier.weight(1f))
-                Text(Formatters.number(percent, currentLanguage()) + "%", style = small.copy(fontWeight = FontWeight.Bold))
+                Text(Formatters.count(percent, currentLanguage()) + "%", style = small.copy(fontWeight = FontWeight.Bold))
             }
             Box(Modifier.fillMaxWidth().height(6.dp).background(c.muted, CircleShape)) {
                 Box(Modifier.fillMaxWidth(percent / WHOLE).fillMaxHeight().background(c.primary, CircleShape))

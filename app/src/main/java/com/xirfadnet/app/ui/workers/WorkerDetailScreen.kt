@@ -170,7 +170,7 @@ private fun Head(worker: WorkerSummary, ref: ReferenceData, lang: AppLanguage) {
         dotted(ref.locationName(worker.locationId, lang), pluralStringResource(R.plurals.workers_yearsExp, worker.yearsExperience, worker.yearsExperience)),
         style = MaterialTheme.typography.bodyLarge, color = siteColors.mutedText, modifier = Modifier.padding(top = 4.dp),
     )
-    RatingStars(worker.avgRating, lang, Modifier.padding(top = 12.dp), count = worker.reviewCount, starSize = 16.dp)
+    RatingStars(worker.avgRating, lang, Modifier.padding(top = 12.dp), count = worker.reviewCount)
 }
 
 /** Rate, availability and contact: the three things an employer decides on. */

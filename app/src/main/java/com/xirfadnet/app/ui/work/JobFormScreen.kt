@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -31,6 +32,7 @@ import com.xirfadnet.app.ui.components.DateField
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.ErrorState
+import com.xirfadnet.app.ui.components.FieldLabel
 import com.xirfadnet.app.ui.components.FormErrors
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.LocationPicker
@@ -148,7 +150,11 @@ private fun Conditions(f: JobForm, e: Map<String, Int>, edit: ((JobForm) -> JobF
             PickerOption(DurationUnit.Weeks, stringResource(R.string.jobForm_units_weeks)),
             PickerOption(DurationUnit.Months, stringResource(R.string.jobForm_units_months)),
         )
-        Picker(stringResource(R.string.jobForm_durationUnit), units, f.durationUnit, { v -> edit { it.copy(durationUnit = v) } }, Modifier.weight(1f))
+        // Both share the label of the first, as on the website; the space of the second keeps them on one line
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FieldLabel("", Modifier.clearAndSetSemantics { })
+            Picker(stringResource(R.string.jobForm_durationUnit), units, f.durationUnit, { v -> edit { it.copy(durationUnit = v) } }, showLabel = false)
+        }
     }
     val kinds = listOf(PickerOption(PayType.Daily, stringResource(R.string.jobs_payDaily)), PickerOption(PayType.Fixed, stringResource(R.string.jobs_payFixed)))
     Picker(stringResource(R.string.jobForm_payType), kinds, f.payType, { v -> edit { it.copy(payType = v) } }, Modifier.fillMaxWidth())

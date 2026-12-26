@@ -154,6 +154,7 @@ private fun RoleCard(@StringRes title: Int, @StringRes hint: Int, selected: Bool
             .selectable(selected, role = SemanticsRole.RadioButton, onClick = onSelect)
             .border(if (selected) 2.dp else 1.dp, if (selected) c.primary else c.input, shape)
             .padding(16.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(

@@ -93,7 +93,7 @@ private class Ink(val measurer: TextMeasurer, val style: TextStyle, val lang: Ap
     fun write(text: String, constraints: Constraints = Constraints()): TextLayoutResult =
         measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = NAME_LINES, constraints = constraints)
 
-    fun write(number: Long): TextLayoutResult = measurer.measure(Formatters.number(number, lang), style.merge(TabularFigures))
+    fun write(number: Long): TextLayoutResult = measurer.measure(Formatters.count(number, lang), style.merge(TabularFigures))
 }
 
 private const val NAME_LINES = 2
@@ -119,7 +119,7 @@ private fun rememberScale(series: List<Series>, ink: Ink): Scale = remember(seri
 
 /** "14 Dec, Workers 0, Employers 2": what a screen reader says about a place of a chart. */
 private fun reading(place: String, series: List<Series>, at: Int, lang: AppLanguage): String =
-    (listOf(place) + series.map { "${it.name} ${Formatters.number(it.values[at], lang)}" }).joinToString(", ")
+    (listOf(place) + series.map { "${it.name} ${Formatters.count(it.values[at], lang)}" }).joinToString(", ")
 
 /** How many of something there were in each of the weeks: as areas, or as [bars] next to each other. */
 @Composable
@@ -419,7 +419,7 @@ private fun Tooltip(
                     Box(Modifier.width(10.dp).height(3.dp).background(it.color))
                     Text(it.name, style = style, color = siteColors.mutedText)
                     Text(
-                        Formatters.number(it.values[at], lang), style = style.copy(fontWeight = FontWeight.SemiBold).merge(TabularFigures),
+                        Formatters.count(it.values[at], lang), style = style.copy(fontWeight = FontWeight.SemiBold).merge(TabularFigures),
                         textAlign = TextAlign.End,
                     )
                 }

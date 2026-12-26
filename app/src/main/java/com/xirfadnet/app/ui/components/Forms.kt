@@ -72,6 +72,7 @@ import com.xirfadnet.app.ui.theme.siteColors
 
 internal val FieldHeight = 48.dp
 private val TextLine = 24.dp
+private val TextAreaHeight = 96.dp
 private const val TEXT_ROWS = 4
 private const val HALO_ALPHA = 0.4f
 private const val DISABLED_FIELD = 0.5f
@@ -171,8 +172,9 @@ private fun FieldFrame(
  * A labelled text field. [error] and [hint] are string resources; [ltr] keeps phone numbers,
  * e-mails and passwords left-to-right inside Arabic screens, as the website does. [autofill]
  * lets the phone's password manager fill the field. A longer text ([singleLine] = false) starts
- * [rows] lines high and grows with what is typed. [icon] is shown before the text. A label that is not shown above the
- * field ([showLabel] = false) stands in it as long as it is empty.
+ * [rows] lines high, never lower than the website's smallest box, and grows with what is typed.
+ * [icon] is shown before the text. A label that is not shown above the field ([showLabel] = false)
+ * stands in it as long as it is empty.
  */
 @Composable
 fun FormField(
@@ -235,8 +237,9 @@ fun FormField(
         interactionSource = source,
         cursorBrush = SolidColor(siteColors.primary),
         decorationBox = { input ->
+            val height = if (singleLine) FieldHeight else maxOf(TextLine * rows + 22.dp, TextAreaHeight)
             FieldFrame(
-                labelText.takeIf { showLabel }, required, errorText, hintText, focused, if (singleLine) FieldHeight else TextLine * rows + 22.dp,
+                labelText.takeIf { showLabel }, required, errorText, hintText, focused, height,
                 (placeholder ?: labelText.takeIf { !showLabel }).takeIf { value.isEmpty() }, style, enabled, icon, input = input,
             )
         },
@@ -397,18 +400,22 @@ fun NoteBox(modifier: Modifier = Modifier, padding: Dp = 14.dp, content: @Compos
 
 /** One thing to know about the page, with a small [icon] in front of it. */
 @Composable
-fun InfoLine(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+fun InfoLine(icon: ImageVector, text: String, modifier: Modifier = Modifier, centered: Boolean = false) {
     Row(
         modifier.fillMaxWidth().background(siteColors.secondary, MaterialTheme.shapes.large).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = if (centered) Alignment.CenterVertically else Alignment.Top,
     ) {
-        Icon(icon, contentDescription = null, tint = siteColors.primary, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Icon(icon, contentDescription = null, tint = siteColors.primary, modifier = Modifier.padding(top = if (centered) 0.dp else 2.dp).size(16.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** A quiet information box (the website's muted panels). */
+/** A hint, or what somebody has written, on a quiet grey. */
 @Composable
 fun InfoBox(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.fillMaxWidth().background(siteColors.muted, MaterialTheme.shapes.medium).padding(16.dp)) { content() }
+    val grey = siteColors.muted.copy(alpha = QUIET_ALPHA)
+    Box(modifier.fillMaxWidth().background(grey, MaterialTheme.shapes.large).padding(12.dp)) { content() }
 }
+
+private const val QUIET_ALPHA = 0.6f

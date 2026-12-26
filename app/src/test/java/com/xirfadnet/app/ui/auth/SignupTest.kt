@@ -9,8 +9,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performFirstLinkClick
 import androidx.compose.ui.test.performScrollTo
@@ -35,6 +38,7 @@ import com.xirfadnet.app.data.profile.VerificationRepository
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.MainDispatcherRule
 import com.xirfadnet.app.testing.NoNavigator
+import com.xirfadnet.app.testing.lines
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -149,6 +153,27 @@ class SignupTest {
         compose.waitForIdle()
         assertTrue(page.state.value.form.terms)
     }
+
+    @Test @Config(qualifiers = "fr-w360dp-h760dp-xhdpi")
+    fun `the choice with the shorter text shows it in the middle of its card`() {
+        val page = page()
+        compose.setContent {
+            XirfadNetTheme {
+                val state by page.state.collectAsStateWithLifecycle()
+                SignupScreen(state, page, onLogin = {}, onTerms = {})
+            }
+        }
+        val texts = listOf("Je suis ouvrier" to "Je cherche du travail", "Je suis employeur" to "Je veux recruter")
+        assertEquals(listOf(4, 3), texts.map { (title, hint) -> compose.unmerged(title).lines().size + compose.unmerged(hint).lines().size })
+        texts.forEach { (title, hint) ->
+            val card = compose.onNodeWithText(title).getBoundsInRoot()
+            val above = compose.unmerged(title).getBoundsInRoot().top - card.top
+            val below = card.bottom - compose.unmerged(hint).getBoundsInRoot().bottom
+            assertEquals(title, above.value, below.value, 1f)
+        }
+    }
+
+    private fun ComposeContentTestRule.unmerged(text: String) = onNodeWithText(text, useUnmergedTree = true)
 
     @Test fun `whoever is logged in already does not see the login page`() {
         var left = 0

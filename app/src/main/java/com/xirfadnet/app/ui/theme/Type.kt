@@ -5,6 +5,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -27,11 +28,12 @@ private val CssLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, Li
 /** Figures of equal width, for amounts and counts that sit under each other (tabular-nums). */
 val TabularFigures = TextStyle(fontFeatureSettings = "tnum")
 
-/** The website's text sizes on phones. Headings are slightly tightened, except in Arabic. */
+/** The website's text sizes on phones. Headings are slightly tightened, except in Arabic, and their lines are about equally long. */
 fun typography(arabic: Boolean): Typography {
     val tight = if (arabic) 0.em else (-0.024).em
     fun heading(size: Int, line: Int, weight: FontWeight = FontWeight.SemiBold) = TextStyle(
         fontFamily = XirfadNetSans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tight, lineHeightStyle = CssLineHeight,
+        lineBreak = LineBreak.Heading,
     )
     fun text(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
         fontFamily = XirfadNetSans, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.em, lineHeightStyle = CssLineHeight,

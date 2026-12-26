@@ -54,6 +54,7 @@ import com.xirfadnet.app.ui.components.DialogButtons
 import com.xirfadnet.app.ui.components.EmptyState
 import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.FormField
+import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.JobStatusBadge
 import com.xirfadnet.app.ui.components.LoadedRows
@@ -220,11 +221,7 @@ private fun ApplicantRow(applicant: Applicant, ref: ReferenceData, nav: Navigato
                     RatingStars(worker.avgRating, lang, count = worker.reviewCount)
                 }
                 if (application.message.isNotBlank()) {
-                    UserText(
-                        application.message, MaterialTheme.typography.bodyMedium,
-                        Modifier.padding(top = 8.dp).fillMaxWidth()
-                            .background(siteColors.muted.copy(alpha = MESSAGE_ALPHA), MaterialTheme.shapes.large).padding(12.dp),
-                    )
+                    InfoBox(Modifier.padding(top = 8.dp)) { UserText(application.message, MaterialTheme.typography.bodyMedium) }
                 }
                 TimeText(Formatters.timeAgo(application.createdAt, lang), Modifier.padding(top = 4.dp))
             }
@@ -235,8 +232,6 @@ private fun ApplicantRow(applicant: Applicant, ref: ReferenceData, nav: Navigato
         )
     }
 }
-
-private const val MESSAGE_ALPHA = 0.6f
 
 /** Accept and reject, as long as the work is not done. The answer can be changed. */
 @Composable
@@ -282,7 +277,7 @@ private fun Rating(ratings: Loaded<Map<String, Int>>, onRate: () -> Unit, worker
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(Lucide.StarFilled, contentDescription = null, tint = siteColors.accent, modifier = Modifier.size(16.dp))
         Text(
-            stringResource(R.string.applicants_reviewed, Formatters.number(given, currentLanguage())),
+            stringResource(R.string.applicants_reviewed, Formatters.count(given, currentLanguage())),
             style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
         )
     }
@@ -307,7 +302,7 @@ private fun ReviewSheet(name: String, viewModel: ApplicantsViewModel, workerId: 
             StarInput(rating, { rating = it })
             FormField(
                 comment, { comment = it.take(COMMENT_MAX) }, R.string.reviews_comment,
-                placeholder = stringResource(R.string.reviews_placeholder), singleLine = false,
+                placeholder = stringResource(R.string.reviews_placeholder), singleLine = false, rows = 2,
             )
             sending.error?.let { ErrorBanner(it.message.asString()) }
         }

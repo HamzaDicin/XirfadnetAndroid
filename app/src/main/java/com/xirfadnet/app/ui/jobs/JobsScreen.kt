@@ -3,6 +3,7 @@ package com.xirfadnet.app.ui.jobs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -55,7 +56,7 @@ fun JobsScreen(canPost: Boolean, nav: Navigator, viewModel: JobsViewModel = hilt
                 )
             }
             item("filters") { Filters(query, filter, ref, viewModel) }
-            item("results") { ResultsLine(pages.total, viewModel::clear.takeIf { filter.isActive }, Modifier.gutter()) }
+            item("results") { ResultsLine(pages.total, viewModel::clear.takeIf { filter.isActive }, Modifier.gutter().fillMaxWidth().heightIn(min = 56.dp)) }
         },
         empty = {
             EmptyState(

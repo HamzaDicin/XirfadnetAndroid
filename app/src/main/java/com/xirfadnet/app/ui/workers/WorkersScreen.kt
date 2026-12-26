@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,7 +59,7 @@ fun WorkersScreen(nav: Navigator, viewModel: WorkersViewModel = hiltViewModel())
         header = {
             item("title") { PageHeader(stringResource(R.string.workers_title), Modifier.gutter(), stringResource(R.string.workers_subtitle)) }
             item("filters") { Filters(filter, ref, viewModel) }
-            item("results") { Results(pages.total, filter, viewModel) }
+            item("results") { Results(pages.total, filter, { order -> viewModel.update { it.copy(sort = order) } }, viewModel::clear) }
         },
         empty = {
             EmptyState(
@@ -111,8 +112,9 @@ private fun MoreFilters(filter: WorkerFilter, update: ((WorkerFilter) -> WorkerF
 private fun Check(text: String, checked: Boolean, onChange: (Boolean) -> Unit) =
     CheckRow(checked, onChange, Modifier.fillMaxWidth()) { Text(text, style = MaterialTheme.typography.bodyMedium) }
 
+/** The number of workers and their order share a line, unless the button that clears the filters takes the room. */
 @Composable
-private fun Results(total: Long?, filter: WorkerFilter, viewModel: WorkersViewModel) {
+internal fun Results(total: Long?, filter: WorkerFilter, onSort: (WorkerSort) -> Unit, onClear: () -> Unit) {
     val orders = listOf(
         PickerOption(WorkerSort.Rating, stringResource(R.string.filters_sortRating)),
         PickerOption(WorkerSort.Experience, stringResource(R.string.filters_sortExperience)),
@@ -120,12 +122,12 @@ private fun Results(total: Long?, filter: WorkerFilter, viewModel: WorkersViewMo
         PickerOption(WorkerSort.Newest, stringResource(R.string.filters_sortNewest)),
     )
     FlowRow(
-        Modifier.gutter().fillMaxWidth().padding(top = 12.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+        Modifier.gutter().fillMaxWidth().padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        ResultsLine(total, viewModel::clear.takeIf { filter.isActive }, Modifier.weight(1f).widthIn(min = 130.dp))
+        ResultsLine(total, onClear.takeIf { filter.isActive }, Modifier.padding(end = 16.dp), together = true)
         Picker(
-            stringResource(R.string.filters_sort), orders, filter.sort, { order -> viewModel.update { it.copy(sort = order) } },
+            stringResource(R.string.filters_sort), orders, filter.sort, onSort,
             Modifier.widthIn(max = 208.dp), showLabel = false,
         )
     }

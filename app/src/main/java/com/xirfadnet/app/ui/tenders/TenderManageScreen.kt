@@ -98,7 +98,7 @@ fun TenderManageScreen(nav: Navigator, viewModel: TenderManageViewModel = hiltVi
     LoadedRows(
         tender.map { sortQuotes(it.bids, sort) }, ManagedBid::id, viewModel::refresh,
         header = {
-            item("private") { InfoLine(Lucide.Lock, stringResource(R.string.tenders_managePrivate), Modifier.gutter()) }
+            item("private") { InfoLine(Lucide.Lock, stringResource(R.string.tenders_managePrivate), Modifier.gutter(), centered = true) }
             item("tender") {
                 Column(Modifier.gutter().padding(top = 32.dp, bottom = 48.dp)) {
                     if (value != null) TenderHead(value.tender, ref, viewModel, nav) else SkeletonBox(Modifier.fillMaxWidth().height(128.dp))

@@ -239,7 +239,10 @@ fun TitledCard(
     Column(verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
 }
 
-/** Card title with an [icon] before and a quiet [note] after it, a [subtitle] (with links or without) under it and an [action] at its end. */
+/**
+ * Card title with an [icon] before and a quiet [note] after it, a [subtitle] (with links or without) under it
+ * and an [action] at its end, or under it when both do not fit.
+ */
 @Composable
 fun SectionHeader(
     title: String,
@@ -250,8 +253,11 @@ fun SectionHeader(
     iconTint: Color = siteColors.primary,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.padding(end = if (action == null) 0.dp else 12.dp)) {
             val quiet = MaterialTheme.typography.bodyMedium.toSpanStyle().copy(
                 color = siteColors.mutedText, letterSpacing = MaterialTheme.typography.titleMedium.letterSpacing,
             )

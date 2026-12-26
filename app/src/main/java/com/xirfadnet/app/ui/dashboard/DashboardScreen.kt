@@ -68,7 +68,7 @@ internal fun DashboardPage(profile: Profile, parts: List<Loaded<*>>, onRefresh: 
 /** A figure of the panel: a placeholder (null) while it is on its way, a dash when it could not be loaded. */
 @Composable
 internal fun figure(number: Number?, loading: Boolean): String? =
-    number?.let { Formatters.number(it, currentLanguage()) } ?: stringResource(R.string.app_none).takeUnless { loading }
+    number?.let { Formatters.count(it, currentLanguage()) } ?: stringResource(R.string.app_none).takeUnless { loading }
 
 /** The quiet link at the end of a card's title. */
 @Composable

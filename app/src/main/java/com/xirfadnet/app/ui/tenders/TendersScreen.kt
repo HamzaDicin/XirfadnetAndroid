@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,7 +69,7 @@ fun TendersScreen(nav: Navigator, viewModel: TendersViewModel = hiltViewModel())
             item("title") { PageHeader(stringResource(R.string.tenders_title), Modifier.gutter(), stringResource(R.string.tenders_subtitle), post) }
             if (saved.isNotEmpty()) item("saved") { SavedLinks(saved, nav, Modifier.gutter().padding(bottom = 24.dp)) }
             item("filters") { Filters(filter, ref, viewModel::update) }
-            item("results") { ResultsLine(pages.total, viewModel::clear.takeIf { filter.isActive }, Modifier.gutter()) }
+            item("results") { ResultsLine(pages.total, viewModel::clear.takeIf { filter.isActive }, Modifier.gutter().fillMaxWidth().heightIn(min = 56.dp)) }
         },
         empty = {
             EmptyState(

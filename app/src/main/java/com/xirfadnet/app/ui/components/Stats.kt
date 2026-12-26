@@ -59,7 +59,10 @@ private fun StatCell(stat: Stat, compact: Boolean, modifier: Modifier) {
     val click = stat.onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
     // A line of text is never less high than its letters need: that is taken from the space around the figure
     val padding = if (compact) PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 13.dp) else PaddingValues(20.dp)
-    Column(modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(padding)) {
+    Column(
+        modifier.background(c.card).then(click).semantics(mergeDescendants = true) { }.padding(padding),
+        verticalArrangement = if (compact) Arrangement.SpaceBetween else Arrangement.Top,
+    ) {
         if (compact) {
             StatName(stat)
             val style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 28.sp)

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -122,21 +121,29 @@ fun RefreshFailed(error: AppError, onRetry: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/** "24 results", with a button that clears the filters as long as there are any, and what a page adds at the [end]. */
+/** "24 results" and, as long as there are filters, the button that clears them: at the other end of the line or right beside it ([together]). */
 @Composable
-fun ResultsLine(total: Long?, onClear: (() -> Unit)?, modifier: Modifier = Modifier, end: (@Composable () -> Unit)? = null) {
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun ResultsLine(total: Long?, onClear: (() -> Unit)?, modifier: Modifier = Modifier, together: Boolean = false) {
+    Row(
+        modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (together) Arrangement.spacedBy(8.dp) else Arrangement.SpaceBetween,
+    ) {
         Text(
             total?.toInt()?.let { pluralStringResource(R.plurals.common_results, it, it) }.orEmpty(),
             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             color = siteColors.mutedText,
-            modifier = Modifier.weight(1f).semantics {
+            modifier = Modifier.weight(1f, fill = false).semantics {
                 heading()
                 liveRegion = LiveRegionMode.Polite
             },
         )
-        onClear?.let { XnButton(stringResource(R.string.filters_clear), it, kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = Lucide.Close) }
-        end?.invoke()
+        onClear?.let {
+            XnButton(
+                stringResource(R.string.filters_clear), it, if (together) Modifier else Modifier.outdent(Alignment.End),
+                kind = ButtonKind.Ghost, size = ButtonSize.Small, icon = Lucide.Close,
+            )
+        }
     }
 }
 

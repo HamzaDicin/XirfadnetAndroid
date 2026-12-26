@@ -162,7 +162,7 @@ private fun ReportSheet(target: ReportTarget, targetId: String, onDismiss: () ->
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Picker(stringResource(R.string.report_reason), reasons, reason, { reason = it })
             FormField(
-                details, { details = it.take(REPORT_DETAILS_MAX) }, R.string.report_details, hint = R.string.report_detailsHint, singleLine = false,
+                details, { details = it.take(REPORT_DETAILS_MAX) }, R.string.report_details, hint = R.string.report_detailsHint, singleLine = false, rows = 2,
             )
             state.error?.let { ErrorBanner(it.message.asString()) }
         }

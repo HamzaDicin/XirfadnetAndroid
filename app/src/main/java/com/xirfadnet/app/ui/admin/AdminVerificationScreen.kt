@@ -134,7 +134,7 @@ private fun RejectSheet(viewModel: AdminVerificationViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             FormField(
                 reason, { v -> viewModel.rejecting.edit { it.copy(reason = v.take(RejectRules.MAX)) } }, R.string.admin_verification_reason,
-                singleLine = false,
+                singleLine = false, rows = 2,
             )
             state.error?.let { ErrorBanner(it.asString()) }
         }

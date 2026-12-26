@@ -1,7 +1,6 @@
 package com.xirfadnet.app.ui.auth
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +32,7 @@ import com.xirfadnet.app.ui.components.ErrorBanner
 import com.xirfadnet.app.ui.components.ErrorState
 import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.components.FormFooterLink
+import com.xirfadnet.app.ui.components.InfoBox
 import com.xirfadnet.app.ui.components.LoadingButton
 import com.xirfadnet.app.ui.components.SkeletonBox
 import com.xirfadnet.app.ui.components.XnButton
@@ -65,15 +65,15 @@ fun ForgotPasswordPage(nav: Navigator, viewModel: ForgotPasswordViewModel = hilt
         )
         LoadingButton(stringResource(R.string.auth_sendReset), viewModel::submit, loading = state.loading)
         val look = linkLook()
-        Text(
-            buildAnnotatedString {
-                append(stringResource(R.string.auth_phoneResetHint) + " ")
-                link(stringResource(R.string.nav_contact), look) { nav.open(ContactRoute) }
-            },
-            Modifier.fillMaxWidth().background(siteColors.muted, MaterialTheme.shapes.medium).padding(12.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = siteColors.mutedText,
-        )
+        InfoBox {
+            Text(
+                buildAnnotatedString {
+                    append(stringResource(R.string.auth_phoneResetHint) + " ")
+                    link(stringResource(R.string.nav_contact), look) { nav.open(ContactRoute) }
+                },
+                style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText,
+            )
+        }
     }
 }
 
