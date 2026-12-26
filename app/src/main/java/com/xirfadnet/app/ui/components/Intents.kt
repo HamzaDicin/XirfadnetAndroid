@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.core.net.toUri
+import com.xirfadnet.app.R
 
 /** wa.me link with digits only and an optional pre-filled message (utils.ts whatsappLink). */
 fun whatsappLink(number: String, text: String = ""): String {
@@ -16,21 +18,18 @@ fun whatsappLink(number: String, text: String = ""): String {
 fun telUri(phone: String): Uri = "tel:${phone.replace(Regex("\\s"), "")}".toUri()
 
 object Intents {
-    fun open(context: Context, uri: Uri) {
+    /** Everything that leaves the app starts through this. A phone without an app for it says so, the app goes on. */
+    fun start(context: Context, launch: () -> Unit) {
         try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+            launch()
         } catch (_: ActivityNotFoundException) {
-            // nothing can open it (no browser, no WhatsApp): the button simply does nothing
+            Toast.makeText(context, R.string.app_noApp, Toast.LENGTH_LONG).show()
         }
     }
 
-    fun dial(context: Context, phone: String) {
-        try {
-            context.startActivity(Intent(Intent.ACTION_DIAL, telUri(phone)))
-        } catch (_: ActivityNotFoundException) {
-            // no phone app (tablet)
-        }
-    }
+    fun open(context: Context, uri: Uri) = start(context) { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+
+    fun dial(context: Context, phone: String) = start(context) { context.startActivity(Intent(Intent.ACTION_DIAL, telUri(phone))) }
 
     fun email(context: Context, address: String) = open(context, "mailto:$address".toUri())
 
@@ -41,6 +40,6 @@ object Intents {
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(Intent.EXTRA_TEXT, if (title.isBlank()) url else "$title\n$url")
         }
-        context.startActivity(Intent.createChooser(send, chooserTitle))
+        start(context) { context.startActivity(Intent.createChooser(send, chooserTitle)) }
     }
 }

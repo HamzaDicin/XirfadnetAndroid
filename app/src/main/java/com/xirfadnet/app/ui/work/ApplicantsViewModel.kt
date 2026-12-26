@@ -83,7 +83,10 @@ class ApplicantsViewModel @Inject constructor(
         _reviewing.value = Reviewing(busy = true)
         finish {
             val result = repository.review(jobId, workerId, userId, rating, comment)
-            result.onSuccess { given.update { it + (workerId to rating) } }
+            result.onSuccess {
+                given.update { it + (workerId to rating) }
+                people.refresh() // the average next to the name
+            }
             // Said where it was written, as long as that is still open
             val refused = (result as? AppResult.Failure)?.error?.takeIf { messages.heard }
             if (refused == null) result.tell(UiText.Res(R.string.reviews_thanks))

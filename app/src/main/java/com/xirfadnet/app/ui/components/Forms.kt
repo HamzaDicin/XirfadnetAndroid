@@ -346,7 +346,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                 }
                 if (value.isNotEmpty()) {
                     XnIconButton(
-                        Lucide.Close, stringResource(R.string.filters_clear), { onValueChange("") }, Modifier.padding(end = 4.dp),
+                        Lucide.Close, stringResource(R.string.app_clearField), { onValueChange("") }, Modifier.padding(end = 4.dp),
                         tint = siteColors.mutedText, iconSize = 16.dp,
                     )
                 } else {

@@ -1,5 +1,7 @@
 package com.xirfadnet.app.ui.components
 
+import android.app.Application
+import android.content.Context
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -10,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,17 +30,22 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
 import com.xirfadnet.app.testing.textStyle
+import com.xirfadnet.app.ui.profile.AvatarCard
+import com.xirfadnet.app.ui.profile.ProfileEditState
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 /** Behaviour of the shared controls: what can be tapped, typed and read by a screen reader. */
 @RunWith(AndroidJUnit4::class)
@@ -53,6 +61,35 @@ class ComponentsTest {
         loading = true
         compose.onNodeWithText("Send").assertIsNotEnabled().performClick()
         assertEquals(1, taps)
+    }
+
+    @Test fun `a chosen date can be taken away, and a screen reader says so`() {
+        var date by mutableStateOf("2026-12-31")
+        compose.setContent { XirfadNetTheme { DateField(date, R.string.jobForm_startDate) { date = it } } }
+        compose.onNodeWithContentDescription("Clear").performClick()
+        assertEquals("", date)
+    }
+
+    @Test fun `a phone without an app for files says so`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true) // as a phone: nothing answers, so it throws
+        compose.setContent { XirfadNetTheme { FileField(R.string.fields_registrationDoc, null, {}) } }
+        compose.onNodeWithText("Choose a file").performClick()
+        assertEquals("No app on this phone can do this.", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun `a phone without an app for pictures says so`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        compose.setContent { XirfadNetTheme { AvatarCard(null, ProfileEditState(), {}) } }
+        compose.onNodeWithText("Change photo").performClick()
+        assertEquals("No app on this phone can do this.", ShadowToast.getTextOfLatestToast())
+    }
+
+    @Test fun `a tablet that cannot make calls says so`() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).checkActivities(true)
+        lateinit var context: Context
+        compose.setContent { context = LocalContext.current }
+        compose.runOnIdle { Intents.dial(context, "+253 77 00 00 00") }
+        assertEquals("No app on this phone can do this.", ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun `a picker opens on a tap and gives back the chosen value`() {

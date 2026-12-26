@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,7 @@ import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.ConfirmDialog
 import com.xirfadnet.app.ui.components.FieldNote
+import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.Spinner
 import com.xirfadnet.app.ui.components.TitledCard
 import com.xirfadnet.app.ui.components.XnButton
@@ -70,7 +72,8 @@ private const val IN_A_ROW = 3
 @Composable
 internal fun AvatarCard(profile: Profile?, state: ProfileEditState, onPick: (Uri) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(onPick) }
-    val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val context = LocalContext.current
+    val pick = { Intents.start(context) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
     val sending = state.avatar != null
     XnCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -103,6 +106,7 @@ internal fun PortfolioCard(viewModel: ProfileEditViewModel, state: ProfileEditSt
     val photos by viewModel.photos.collectAsStateWithLifecycle()
     val room = ProfileRepository.MAX_PORTFOLIO - photos.size - state.sending.size
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ProfileRepository.MAX_PORTFOLIO), viewModel::addPhotos)
+    val context = LocalContext.current
     var remove by rememberSaveable { mutableStateOf<String?>(null) }
     TitledCard(stringResource(R.string.workers_portfolio), subtitle = stringResource(R.string.profile_portfolioDesc)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,7 +116,8 @@ internal fun PortfolioCard(viewModel: ProfileEditViewModel, state: ProfileEditSt
                     i < photos.size + state.sending.size -> SendingTile(state.sending[i - photos.size].toString(), tile)
                     else -> AddTile(tile) {
                         // At least 2, or the phone's picker refuses to open
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = maxOf(2, room)))
+                        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = maxOf(2, room))
+                        Intents.start(context) { picker.launch(request) }
                     }
                 }
             }

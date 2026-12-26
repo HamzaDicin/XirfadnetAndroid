@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +43,7 @@ fun FileField(
     enabled: Boolean = true,
 ) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) onChange(uri) }
+    val context = LocalContext.current
     val c = siteColors
     Column(modifier.fillMaxWidth().errorTarget(error != null), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FieldLabel(stringResource(label), required = required)
@@ -50,7 +52,7 @@ fun FileField(
                 .fillMaxWidth()
                 .fieldBox(focused = false, invalid = error != null)
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(enabled = enabled, role = Role.Button) { launcher.launch(PICTURES_AND_PDF) }
+                .clickable(enabled = enabled, role = Role.Button) { Intents.start(context) { launcher.launch(PICTURES_AND_PDF) } }
                 .heightIn(min = FieldHeight)
                 .padding(start = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

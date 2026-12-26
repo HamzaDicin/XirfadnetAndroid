@@ -64,7 +64,7 @@ fun DateField(value: String, @StringRes label: Int, modifier: Modifier = Modifie
             if (value.isBlank()) {
                 Icon(Lucide.Calendar, contentDescription = null, tint = siteColors.mutedText, modifier = Modifier.size(16.dp))
             } else {
-                XnIconButton(Lucide.Close, stringResource(R.string.filters_clear), { onChange("") }, tint = siteColors.mutedText, iconSize = 16.dp)
+                XnIconButton(Lucide.Close, stringResource(R.string.app_clearField), { onChange("") }, tint = siteColors.mutedText, iconSize = 16.dp)
             }
         }
         FieldNote(null, hint?.let { stringResource(it) })

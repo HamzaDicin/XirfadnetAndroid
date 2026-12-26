@@ -26,6 +26,7 @@ import com.xirfadnet.app.data.model.AdminUser
 import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.PayType
 import com.xirfadnet.app.data.reference.ReferenceData
+import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.label
 import com.xirfadnet.app.ui.tenders.statusLabel
 import kotlinx.coroutines.CoroutineScope
@@ -72,7 +73,7 @@ object Csv {
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        Intents.start(context) { context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
 

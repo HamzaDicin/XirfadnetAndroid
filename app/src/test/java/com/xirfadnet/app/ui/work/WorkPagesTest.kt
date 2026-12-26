@@ -271,6 +271,17 @@ class WorkPagesTest {
         assertEquals(listOf(R.string.reviews_thanks), said.map { it.id() })
     }
 
+    @Test fun `the stars of a worker who was just rated change`() = runTest {
+        var rated = false
+        val page = applicants {
+            if (it.method == HttpMethod.Post) rated = true
+            if (it.table == "worker_directory" && rated) json("""[{"id":"w1","full_name":"Ali","avg_rating":4,"review_count":1}]""") else job(it, "completed")
+        }
+        page.review("w1", rating = 4, comment = "")
+        runCurrent()
+        assertEquals(1, page.applicants.value.value?.first()?.worker?.reviewCount)
+    }
+
     @Test fun `a refused rating is explained where it was written`() = runTest {
         val page = applicants { if (it.method == HttpMethod.Post) refused() else job(it, status = "completed") }
         val said = said(page.messages)
