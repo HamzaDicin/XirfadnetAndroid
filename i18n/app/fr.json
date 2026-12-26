@@ -10,6 +10,7 @@
     "share": "Partager",
     "chooseFile": "Choisir un fichier",
     "removeFile": "Retirer le fichier",
+    "fileUnreadable": "Ce fichier n'a pas pu être lu. Choisissez-en un autre.",
     "clearField": "Effacer",
     "call": "Appeler",
     "enlargePhoto": "Agrandir la photo",

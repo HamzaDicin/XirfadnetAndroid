@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -24,16 +25,16 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.load.Pages
-import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.phone.PhoneAccount
+import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.result.toError
-import com.xirfadnet.app.testing.AdminScreenTest
 import com.xirfadnet.app.core.ui.Toasts
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.admin.UserFilter
 import com.xirfadnet.app.data.model.AdminUser
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.reference.ReferenceData
+import com.xirfadnet.app.testing.AdminScreenTest
 import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
@@ -47,6 +48,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The list of users, and the sheets in which they are created and changed. */
 class AdminUsersScreenTest : AdminScreenTest() {
@@ -88,6 +90,18 @@ class AdminUsersScreenTest : AdminScreenTest() {
         text("—").assertIsDisplayed() // no name yet
         assertEquals(1, buttons("Verified").fetchSemanticsNodes().size)
         assertEquals(1, compose.onAllNodesWithText("Suspended").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text sizes
+    fun `role and state on two lines keep away from the number above them`() {
+        users.value = Pages(listOf(worker.copy(isSuspended = true)), total = 1, loading = false)
+        show()
+        val role = text("Worker").getBoundsInRoot()
+        assertTrue("one line", text("Suspended").getBoundsInRoot().top > role.bottom)
+        val gap = role.top - text("+253 77 00 00 11").getBoundsInRoot().bottom
+        assertTrue("$gap", gap >= 5.dp)
     }
 
     @Test fun `administrators can only be edited, and only workers have a page`() {

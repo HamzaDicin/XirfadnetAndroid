@@ -147,9 +147,10 @@ private fun FieldFrame(
 ) {
     Column(Modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED_FIELD), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         label?.let { FieldLabel(it, required = required) }
+        val severalLines = minHeight > FieldHeight
         Row(
             Modifier.fillMaxWidth().fieldBox(focused, error != null).heightIn(min = minHeight),
-            verticalAlignment = if (minHeight > FieldHeight) Alignment.Top else Alignment.CenterVertically,
+            verticalAlignment = if (severalLines) Alignment.Top else Alignment.CenterVertically,
         ) {
             icon?.let { Icon(it, contentDescription = null, tint = siteColors.mutedText, modifier = Modifier.padding(start = 12.dp).size(16.dp)) }
             // The full width for both: numbers stay on the left in Arabic, before and after typing
@@ -158,7 +159,8 @@ private fun FieldFrame(
                 propagateMinConstraints = true,
             ) {
                 if (placeholder != null) {
-                    Text(placeholder, style = textStyle, color = siteColors.mutedText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val most = if (severalLines) Int.MAX_VALUE else 1
+                    Text(placeholder, style = textStyle, color = siteColors.mutedText, maxLines = most, overflow = TextOverflow.Ellipsis)
                 }
                 input()
             }

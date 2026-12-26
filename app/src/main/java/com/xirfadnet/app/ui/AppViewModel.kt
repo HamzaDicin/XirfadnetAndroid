@@ -9,7 +9,6 @@ import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.Toast
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
-import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.messaging.LiveUpdates
 import com.xirfadnet.app.data.messaging.Outbox
 import com.xirfadnet.app.data.messaging.UnreadCounts
@@ -103,12 +102,11 @@ class AppViewModel @Inject constructor(
 
     private suspend fun catchUp() {
         outbox.retry()
-        val user = auth.state.value.user ?: return
-        if (user.profile == null || !user.adminChecked) auth.refreshProfile()
+        auth.keepCurrent()
     }
 
     /** Asks for the profile of whoever is logged in. */
-    suspend fun loadProfile() = auth.refreshProfile()
+    suspend fun loadProfile() = auth.keepCurrent()
 
     fun dismissAnnouncement() {
         _announcementDismissed.value = true

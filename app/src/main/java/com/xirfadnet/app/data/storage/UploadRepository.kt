@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.URLDecoder
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -95,18 +97,23 @@ class UploadRepository @Inject constructor(
     }
 
     /** The file, as long as it has no more than [limit] bytes: a larger one might not even fit into the memory. */
-    private fun read(uri: Uri, limit: Int): ByteArray {
+    private fun read(uri: Uri, limit: Int): ByteArray = try {
+        context.contentResolver.openInputStream(uri)?.use { it.readUpTo(limit) }
+    } catch (_: IOException) {
+        null // gone, or in a cloud that cannot be reached
+    } catch (_: SecurityException) {
+        null // the app it comes from does not hand it out any more
+    } ?: throw Refused(ErrorKind.FileUnreadable)
+
+    private fun InputStream.readUpTo(limit: Int): ByteArray {
         val file = ByteArrayOutputStream()
-        requireNotNull(context.contentResolver.openInputStream(uri)) { "unreadable" }.use { input ->
-            val part = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val size = input.read(part)
-                if (size < 0) break
-                file.write(part, 0, size)
-                if (file.size() > limit) throw Refused(ErrorKind.FileTooLarge)
-            }
+        val part = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val size = read(part)
+            if (size < 0) return file.toByteArray()
+            file.write(part, 0, size)
+            if (file.size() > limit) throw Refused(ErrorKind.FileTooLarge)
         }
-        return file.toByteArray()
     }
 
     private fun mapError(e: Throwable): AppError = if (e is Refused) e.kind.toError() else e.toAppError()

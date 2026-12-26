@@ -17,7 +17,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,13 +41,7 @@ class AppViewModelTest {
         )
     }
 
-    private fun known(profile: Boolean, admin: Boolean) {
-        auth.user()
-        auth.state.update { (it as AuthState.SignedIn).copy(profile = it.profile.takeIf { profile }, adminChecked = admin) }
-    }
-
-    @Test fun `what is missing about the user is asked for when the network returns`() = runTest {
-        known(profile = false, admin = false)
+    @Test fun `what is known about the user is looked at again when the network returns`() = runTest {
         app.foreground(true)
         assertEquals("the start of the app has asked already", 0, auth.refreshes)
         online.value = false
@@ -57,16 +50,12 @@ class AppViewModelTest {
         assertEquals(1, auth.refreshes)
     }
 
-    @Test fun `what is missing about the user is asked for when they come back to the app`() = runTest {
-        known(profile = true, admin = false)
+    @Test fun `what is known about the user is looked at again when they come back to the app`() = runTest {
         app.foreground(true)
         app.foreground(false)
+        assertEquals(0, auth.refreshes)
         app.foreground(true)
         assertEquals(1, auth.refreshes)
-        known(profile = true, admin = true)
-        app.foreground(false)
-        app.foreground(true)
-        assertEquals("nothing is missing", 1, auth.refreshes)
     }
 
     @Test fun `the first page waits for the colours the user has chosen, or it would flash up in others`() = runTest {
@@ -94,13 +83,6 @@ class AppViewModelTest {
         app.foreground(false)
         app.foreground(true)
         verify(exactly = 2) { outbox.retry() }
-    }
-
-    @Test fun `nobody is asked for when nobody is logged in`() = runTest {
-        app.foreground(true)
-        online.value = false
-        online.value = true
-        assertEquals(0, auth.refreshes)
     }
 
     @Test fun `the trades and places are looked at again when the user comes back`() = runTest {

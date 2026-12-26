@@ -26,12 +26,19 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Who is signed in. The session counts as soon as it has been read from the phone, with the saved profile; the
  * server's answers follow, and a missing one is asked for again. Nothing but signing out closes the signed-in pages.
  */
-internal class Account(private val supabase: SupabaseClient, private val saved: UserCache, private val scope: CoroutineScope) {
+internal class Account(
+    private val supabase: SupabaseClient,
+    private val saved: UserCache,
+    private val scope: CoroutineScope,
+    private val clock: TimeSource,
+) {
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -40,6 +47,11 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
     /** Counts the changes made on this phone: an answer that was asked for before one is out of date. */
     private val changes = AtomicInteger()
     private var loading: Job? = null
+
+    /** When the server had answered everything about the user. */
+    private class Answer(val userId: String, val at: TimeMark)
+
+    @Volatile private var lastAnswer: Answer? = null
 
     /** Brings [state] in line with the session. Also called directly after signing in or out, to have the result at once. */
     suspend fun follow() = lock.withLock {
@@ -84,7 +96,7 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
      * Asks for the profile and the admin rights together. What the server answers is used, the rest stays as it was;
      * false when something could not be loaded. Admin rights come only from the database's is_admin().
      */
-    suspend fun load(userId: String): Boolean = coroutineScope {
+    private suspend fun load(userId: String): Boolean = coroutineScope {
         val before = changes.get()
         val profile = async {
             runCatchingApp(Throwable::toAppError) {
@@ -95,7 +107,17 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
             runCatchingApp(Throwable::toAppError) { supabase.postgrest.rpc("is_admin").decodeAs<Boolean>() }
                 .getOrNull()?.also { answer -> updateUser(userId) { it.copy(isAdmin = answer, adminChecked = true) } }
         }
-        listOf(profile.await(), admin.await()).none { it == null }
+        listOf(profile.await(), admin.await()).none { it == null }.also { if (it) lastAnswer = Answer(userId, clock.markNow()) }
+    }
+
+    /**
+     * Asks again when something is missing, or when the last answer is old: an admin may have changed the account
+     * since, for example lifted a suspension. (The website does the same when its tab is shown again.)
+     */
+    suspend fun keepCurrent() {
+        val userId = state.value.user?.userId ?: return
+        val last = lastAnswer?.takeIf { it.userId == userId }
+        if (last == null || last.at.elapsedNow() >= FRESH_FOR) load(userId)
     }
 
     /** The server has confirmed a [change] of the profile. */
@@ -114,5 +136,6 @@ internal class Account(private val supabase: SupabaseClient, private val saved: 
 
     private companion object {
         val RETRY_PAUSES = listOf(5, 10, 20, 40, 60, 120).map { it.seconds }
+        val FRESH_FOR = 30.seconds
     }
 }

@@ -45,7 +45,8 @@ class SupabaseAuthRepositoryTest {
         server = FakeServer(this, answer)
         val config = SupabaseConfig("https://example.supabase.co", FakeServer.ANON, "https://example.com")
         val client = server.client(stored)
-        return SupabaseAuthRepository(client, config, PhoneAccountApi(config, SupabaseModule.json(), server.engine, server.keeper), cache, backgroundScope)
+        val phoneAccounts = PhoneAccountApi(config, SupabaseModule.json(), server.engine, server.keeper)
+        return SupabaseAuthRepository(client, config, phoneAccounts, cache, backgroundScope, testScheduler.timeSource)
     }
 
     private val HttpRequestData.isProfile get() = url.encodedPath.endsWith("/profiles")
@@ -102,9 +103,66 @@ class SupabaseAuthRepositoryTest {
         val auth = repository(session("t", 50.minutes)) { request -> if (online) account(request, admin = true) else throw IOException("no network") }
         advanceTimeBy(1.seconds)
         online = false
-        auth.refreshProfile()
+        advanceTimeBy(1.minutes)
+        auth.keepCurrent()
         assertEquals("Ali Hassan", auth.user.profile?.fullName)
         assertTrue(auth.user.isAdmin)
+    }
+
+    @Test fun `a lifted suspension shows when the user comes back after a while`() = runTest(timeout = 30.seconds) {
+        var suspended = true
+        val auth = repository(session("t", 50.minutes)) { request ->
+            if (request.isProfile) json("""[{"id":"u1","role":"worker","full_name":"Ali Hassan","is_suspended":$suspended}]""") else account(request)
+        }
+        advanceTimeBy(1.seconds)
+        assertEquals(true, auth.user.profile?.isSuspended)
+        suspended = false
+        server.requests.clear()
+        advanceTimeBy(20.seconds)
+        auth.keepCurrent()
+        assertEquals("that was only a moment ago", emptyList<HttpRequestData>(), server.requests)
+        advanceTimeBy(20.seconds)
+        auth.keepCurrent()
+        assertEquals(false, auth.user.profile?.isSuspended)
+    }
+
+    @Test fun `what is missing about the user is asked for at once when they or the network come back`() = runTest(timeout = 30.seconds) {
+        var online = true
+        val auth = repository(session("t", 50.minutes)) { request ->
+            if (request.isProfile && !online) throw IOException("no network") else account(request, admin = true)
+        }
+        online = false
+        advanceTimeBy(1.seconds)
+        assertNull(auth.user.profile)
+        online = true
+        auth.keepCurrent()
+        assertEquals("Ali Hassan", auth.user.profile?.fullName)
+    }
+
+    @Test fun `the answers for the user before do not count for the next one`() = runTest(timeout = 30.seconds) {
+        var online = true
+        var id = "u1"
+        val auth = repository(session("t", 50.minutes)) { request ->
+            if (!online) throw IOException("no network")
+            if (request.isProfile) json("""[{"id":"$id","role":"worker","full_name":"Name of $id"}]""") else account(request)
+        }
+        advanceTimeBy(1.seconds)
+        assertEquals("Name of u1", auth.user.profile?.fullName)
+        id = "u2"
+        online = false
+        server.supabase.auth.importSession(session("t2", 50.minutes, userId = id), autoRefresh = false)
+        advanceTimeBy(1.seconds)
+        assertEquals("u2" to null, auth.user.userId to auth.user.profile)
+        online = true
+        auth.keepCurrent()
+        assertEquals("Name of u2", auth.user.profile?.fullName)
+    }
+
+    @Test fun `nobody is asked for when nobody is logged in`() = runTest(timeout = 30.seconds) {
+        val auth = repository(stored = null) { account(it) }
+        advanceTimeBy(1.seconds)
+        auth.keepCurrent()
+        assertEquals(emptyList<HttpRequestData>(), server.requests)
     }
 
     @Test fun `a change of the profile shows at once and is there the next time`() = runTest(timeout = 30.seconds) {
@@ -128,7 +186,8 @@ class SupabaseAuthRepositoryTest {
         advanceTimeBy(5.seconds)
         assertEquals("Ali Omar", auth.user.profile?.fullName)
         assertEquals("Ali Omar", cache.of("u1").profile.read()?.fullName)
-        auth.refreshProfile()
+        advanceTimeBy(1.minutes)
+        auth.keepCurrent()
         assertEquals("what is asked for after it counts", "Ali Hassan", auth.user.profile?.fullName)
     }
 

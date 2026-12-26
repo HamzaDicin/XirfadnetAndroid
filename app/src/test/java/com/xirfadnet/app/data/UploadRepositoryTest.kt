@@ -39,8 +39,10 @@ class UploadRepositoryTest {
     class Files : ContentProvider() {
         override fun onCreate() = true
         override fun getType(uri: Uri) = if (uri.toString().endsWith("pdf")) "application/pdf" else "image/heic"
-        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
-            ParcelFileDescriptor.open(File(requireNotNull(context).cacheDir, uri.lastPathSegment.orEmpty()), ParcelFileDescriptor.MODE_READ_ONLY)
+        override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+            if (uri.lastPathSegment == "locked.pdf") throw SecurityException()
+            return ParcelFileDescriptor.open(File(requireNotNull(context).cacheDir, uri.lastPathSegment.orEmpty()), ParcelFileDescriptor.MODE_READ_ONLY)
+        }
 
         override fun query(uri: Uri, projection: Array<String>?, selection: String?, selectionArgs: Array<String>?, sortOrder: String?): Cursor =
             MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf(uri.lastPathSegment)) }
@@ -81,6 +83,15 @@ class UploadRepositoryTest {
         ShadowBitmapFactory.setAllowInvalidImageData(false)
         val result = uploads().upload(Bucket.Portfolio, "w1", file("photo.heic", 100))
         assertEquals(ErrorKind.FileType, (result as AppResult.Failure).error.kind)
+    }
+
+    @Test fun `a file that is gone or locked is not told as a missing connection`() = runTest {
+        val uploads = uploads()
+        for (name in listOf("gone.pdf", "locked.pdf")) {
+            val result = uploads.upload(Bucket.Documents, "w1", "content://files/$name".toUri())
+            assertEquals(name, ErrorKind.FileUnreadable, (result as AppResult.Failure).error.kind)
+        }
+        assertEquals(0, sent.size)
     }
 
     private companion object {

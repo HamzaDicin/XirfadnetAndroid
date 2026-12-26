@@ -10,6 +10,7 @@
     "share": "مشاركة",
     "chooseFile": "اختيار ملف",
     "removeFile": "إزالة الملف",
+    "fileUnreadable": "تعذرت قراءة هذا الملف. اختر ملفًا آخر.",
     "clearField": "مسح",
     "call": "اتصال",
     "enlargePhoto": "تكبير الصورة",

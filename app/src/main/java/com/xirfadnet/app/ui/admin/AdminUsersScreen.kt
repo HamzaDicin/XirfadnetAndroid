@@ -161,7 +161,7 @@ private fun UserRow(user: AdminUser, buttons: @Composable () -> Unit) {
                 Ltr { Text(user.login, color = c.mutedText, style = type.note, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FlowRow(Modifier.weight(1f), Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp)) {
+                FlowRow(Modifier.weight(1f).padding(vertical = 4.dp), Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp)) {
                     Pill(stringResource(user.role.label), Tone.Muted)
                     if (user.isSuspended) Pill(stringResource(R.string.admin_users_suspendedBadge), Tone.Danger)
                 }

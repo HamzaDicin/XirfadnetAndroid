@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,7 +21,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
@@ -27,10 +32,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +61,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
 /** Behaviour of the shared controls: what can be tapped, typed and read by a screen reader. */
@@ -110,6 +118,35 @@ class ComponentsTest {
         assertEquals(2, chosen)
         compose.onNodeWithContentDescription("Trade, Welder").assertExists()
         compose.onNodeWithText("Mason").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text sizes
+    fun `a long list ends in the middle of a line, so that one sees that it goes on`() {
+        val options = List(16) { PickerOption(it, "Place $it") }
+        compose.setContent { XirfadNetTheme { Picker("Where", options, 0, {}) } }
+        compose.onNodeWithContentDescription("Where, Place 0").performClick()
+        val lines = options.flatMap { compose.onAllNodesWithText(it.label).fetchSemanticsNodes() }.map { it.boundsInRoot.height }
+        assertTrue("$lines", lines.last { it > 0 } in 12f..36f)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h760dp")
+    fun `the cross of a long form goes up with it and never lies over a field`() {
+        compose.setContent { XirfadNetTheme { XnSheet("Report", {}) { repeat(20) { Text("Line $it", Modifier.height(60.dp)) } } } }
+        compose.onNodeWithContentDescription("Close").assertIsDisplayed()
+        compose.onNodeWithText("Line 19").performScrollTo()
+        compose.onNodeWithContentDescription("Close").assertIsNotDisplayed()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text sizes
+    fun `a hint that is longer than its field does not make it higher`() {
+        compose.setContent {
+            XirfadNetTheme { FormField("", {}, R.string.fields_newPassword, Modifier.width(120.dp).testTag("field"), showLabel = false) }
+        }
+        compose.onNodeWithTag("field").assertHeightIsEqualTo(48.dp)
     }
 
     @Test fun `a menu says which entry is chosen and is as wide as on the website`() {

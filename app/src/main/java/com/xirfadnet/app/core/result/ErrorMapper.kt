@@ -9,6 +9,9 @@ enum class ErrorKind {
     CannotDeleteSelf, TenderNotOpen, OwnTender, TenderRateLimited, Spam, Duplicate, Forbidden,
     FileTooLarge, FileType, NotFound, Network,
 
+    /** The file the user has chosen is gone, or its app does not hand it out. */
+    FileUnreadable,
+
     /** The server was reached, but it, or a gateway on the way, cannot answer at the moment. */
     Unavailable,
     Generic, ;
@@ -84,6 +87,7 @@ object ErrorMapper {
         ErrorKind.Forbidden -> R.string.errors_forbidden
         ErrorKind.FileTooLarge -> R.string.errors_fileTooLarge
         ErrorKind.FileType -> R.string.errors_fileType
+        ErrorKind.FileUnreadable -> R.string.app_fileUnreadable
         ErrorKind.NotFound -> R.string.notFound_title
         ErrorKind.Network -> R.string.errors_network
         ErrorKind.Unavailable -> R.string.errors_generic

@@ -44,7 +44,8 @@ import com.xirfadnet.app.ui.theme.siteColors
 
 data class PickerOption<out T>(val value: T, val label: String)
 
-private val MenuHeight = 400.dp
+/** Seven lines and a half, so that one sees that a longer list goes on. */
+private val MenuHeight = 376.dp
 
 /**
  * A select (the website's NativeSelect): the chosen value in a box that opens a menu. In filter

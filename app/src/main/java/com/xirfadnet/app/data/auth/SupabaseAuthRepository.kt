@@ -1,6 +1,7 @@
 package com.xirfadnet.app.data.auth
 
 import com.xirfadnet.app.core.i18n.AppLanguage
+import com.xirfadnet.app.core.load.PhoneClock
 import com.xirfadnet.app.core.phone.PhoneAccount
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.result.ErrorKind
@@ -30,17 +31,27 @@ import kotlinx.serialization.json.put
 import java.net.URLDecoder
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.TimeSource
 
 /** Signing in, up and out with Supabase; [Account] knows who is signed in. */
 @Singleton
-class SupabaseAuthRepository @Inject constructor(
+class SupabaseAuthRepository internal constructor(
     private val supabase: SupabaseClient,
     private val config: SupabaseConfig,
     private val phoneAccounts: PhoneAccountApi,
     saved: UserCache,
-    @param:ApplicationScope private val scope: CoroutineScope,
+    private val scope: CoroutineScope,
+    clock: TimeSource,
 ) : AuthRepository {
-    private val account = Account(supabase, saved, scope)
+    @Inject constructor(
+        supabase: SupabaseClient,
+        config: SupabaseConfig,
+        phoneAccounts: PhoneAccountApi,
+        saved: UserCache,
+        @ApplicationScope scope: CoroutineScope,
+    ) : this(supabase, config, phoneAccounts, saved, scope, PhoneClock)
+
+    private val account = Account(supabase, saved, scope, clock)
     override val state: StateFlow<AuthState> = account.state
 
     init {
@@ -153,9 +164,7 @@ class SupabaseAuthRepository @Inject constructor(
         }
     }
 
-    override suspend fun refreshProfile() {
-        account.load((state.value as? AuthState.SignedIn ?: return).userId)
-    }
+    override suspend fun keepCurrent() = account.keepCurrent()
 
     override suspend fun profileChanged(change: (Profile) -> Profile) = account.changed(change)
 

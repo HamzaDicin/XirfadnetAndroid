@@ -143,6 +143,7 @@ Every page gets its data from a `Loader` (one thing) or a `PagedLoader` (a list 
 - **One HTTP client** (`NetworkModule`, `SupabaseModule`): 20 s to connect, 30 s of silence and 60 s for an answer, reads are tried
   up to three times, and at most four pictures load at the same time so that the texts come first.
 - **One place for the session.** `SessionKeeper` restores and renews it; requests wait for a valid token instead of failing.
+  The profile and the admin rights (`Account`) are asked for again when the user comes back to the app, as on the website.
 
 ## Web and app differences
 

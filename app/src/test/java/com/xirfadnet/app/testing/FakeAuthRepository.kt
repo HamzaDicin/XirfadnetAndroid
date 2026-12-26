@@ -34,7 +34,7 @@ class FakeAuthRepository : AuthRepository {
     val fragments = mutableListOf<String>()
     val languages = mutableListOf<AppLanguage>()
 
-    /** How often the profile was asked for. */
+    /** How often the profile was looked at again. */
     var refreshes = 0
 
     /** Somebody is signed in. */
@@ -74,7 +74,7 @@ class FakeAuthRepository : AuthRepository {
         return recoveryResult
     }
 
-    override suspend fun refreshProfile() {
+    override suspend fun keepCurrent() {
         refreshes++
     }
 

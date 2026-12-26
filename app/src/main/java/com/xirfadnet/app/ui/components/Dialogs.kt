@@ -134,8 +134,8 @@ fun XnSheet(
         contentWindowInsets = { WindowInsets.safeDrawing },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !busy),
     ) {
-        Box {
-            Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)) {
+        Box(Modifier.verticalScroll(rememberScrollState())) {
+            Column(modifier.fillMaxWidth().padding(20.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 40.dp).semantics { heading() })
                 if (!description.isNullOrBlank()) {
                     Text(description, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText, modifier = Modifier.padding(top = 6.dp))
@@ -143,6 +143,7 @@ fun XnSheet(
                 Column(Modifier.padding(top = 16.dp)) { content(close) }
                 footer?.let { Box(Modifier.padding(top = 20.dp)) { it(close) } }
             }
+            // Goes up with the content, as on the website: above it, it would take the taps meant for a field
             XnIconButton(
                 Lucide.Close, stringResource(R.string.common_close), close,
                 Modifier.align(Alignment.TopEnd).offset(x = (-8).dp).padding(top = 8.dp), tint = siteColors.mutedText, iconSize = 16.dp, enabled = !busy,

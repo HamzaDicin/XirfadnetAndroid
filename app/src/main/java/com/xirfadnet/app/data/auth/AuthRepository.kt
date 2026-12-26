@@ -63,8 +63,8 @@ interface AuthRepository {
      */
     suspend fun importRecoveryFragment(fragment: String): AppResult<Boolean>
 
-    /** Loads the profile and the admin rights again; what cannot be loaded stays as it was. */
-    suspend fun refreshProfile()
+    /** Loads the profile and the admin rights again when they are old or missing; what cannot be loaded stays as it was. */
+    suspend fun keepCurrent()
 
     /** The server has confirmed a [change] of the profile: it shows everywhere at once, without asking for it again. */
     suspend fun profileChanged(change: (Profile) -> Profile)
