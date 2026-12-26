@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -38,6 +39,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -49,6 +51,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -246,6 +250,26 @@ class ComponentsTest {
         typingUntil("the phone's pictures") { compose.onNodeWithText("Change photo").performClick() }
     }
 
+    @Test fun `the keyboard leads to the end of what is in the next field, where it can be corrected`() {
+        var phone by mutableStateOf("")
+        compose.setContent {
+            XirfadNetTheme {
+                Column {
+                    FormField("Ali", {}, R.string.fields_fullName, Modifier.testTag("name"))
+                    FormField(phone, { phone = it }, R.string.fields_phone, Modifier.testTag("phone"))
+                    FormField("+253 77 22 22 22", {}, R.string.fields_whatsapp, Modifier.testTag("whatsapp"))
+                }
+            }
+        }
+        fun cursor(field: String) = compose.onNodeWithTag(field).fetchSemanticsNode().config[SemanticsProperties.TextSelectionRange]
+        phone = "+253 77 11 11 11" // comes from the server a little later
+        compose.onNodeWithTag("name").performClick().performImeAction()
+        compose.onNodeWithTag("phone").assertIsFocused()
+        assertEquals(TextRange(phone.length), cursor("phone"))
+        compose.onNodeWithTag("whatsapp").performTouchInput { click(Offset(16.dp.toPx(), centerY)) }
+        assertEquals("a finger puts it where it wants", TextRange(0), cursor("whatsapp"))
+    }
+
     @Test fun `sending a form ends the typing, or else the answer could be behind the keyboard`() {
         var sent = 0
         compose.setContent {
@@ -316,6 +340,13 @@ class ComponentsTest {
         busy = false
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(1 to 1, confirmed to dismissed)
+    }
+
+    @Test fun `a tap on an empty place of a sheet ends the typing`() {
+        compose.setContent { XirfadNetTheme { XnSheet("Report", {}) { FormField("", {}, R.string.fields_bio, Modifier.testTag("field")) } } }
+        compose.onNodeWithTag("field").performClick().assertIsFocused()
+        compose.onNodeWithText("Report").performClick()
+        compose.onNodeWithTag("field").assertIsNotFocused()
     }
 
     @Test fun `a sheet slides away with its close button`() {

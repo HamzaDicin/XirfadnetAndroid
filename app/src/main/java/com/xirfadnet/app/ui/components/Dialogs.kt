@@ -136,7 +136,7 @@ fun XnSheet(
         contentWindowInsets = { WindowInsets.safeDrawing },
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !busy),
     ) {
-        Box(Modifier.verticalScroll(rememberScrollState())) {
+        Box(Modifier.verticalScroll(rememberScrollState()).stopTypingOnTap()) {
             Column(modifier.fillMaxWidth().padding(20.dp)) {
                 Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(end = 40.dp).semantics { heading() })
                 if (!description.isNullOrBlank()) {

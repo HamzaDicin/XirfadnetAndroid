@@ -12,6 +12,8 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -22,8 +24,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.xirfadnet.app.R
 import com.xirfadnet.app.data.prefs.ThemeMode
 import com.xirfadnet.app.testing.keyboard
+import com.xirfadnet.app.ui.components.FormField
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,7 +52,7 @@ class AppFrameTest {
                 messages,
                 header = { Box(Modifier.fillMaxWidth().height(64.dp)) },
                 bottomBar = { Box(Modifier.fillMaxWidth().height(56.dp)) },
-            ) { Box(Modifier.fillMaxSize().testTag("page")) }
+            ) { Box(Modifier.fillMaxSize().testTag("page")) { FormField("", {}, R.string.fields_bio, Modifier.testTag("field")) } }
         }
     }
 
@@ -68,6 +72,12 @@ class AppFrameTest {
         assertEquals("the keyboard is open", 0f, page().top.value, 1f)
         compose.keyboard(0.dp)
         assertEquals("and closed again", 64f, page().top.value, 1f)
+    }
+
+    @Test fun `a tap on an empty place ends the typing, as in a browser`() {
+        compose.onNodeWithTag("field").performClick().assertIsFocused()
+        compose.onNodeWithTag("page").performClick()
+        compose.onNodeWithTag("field").assertIsNotFocused()
     }
 
     private fun show(message: String, done: Boolean = true): SemanticsNodeInteraction {

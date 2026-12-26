@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,12 +58,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -236,25 +239,13 @@ fun FormField(
         }
         return
     }
-    BasicTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = field,
-        enabled = enabled,
-        textStyle = style,
-        keyboardOptions = options,
-        keyboardActions = if (send != null) KeyboardActions(onDone = { send() }) else KeyboardActions.Default,
-        singleLine = singleLine,
-        interactionSource = source,
-        cursorBrush = SolidColor(siteColors.primary),
-        decorationBox = { input ->
-            val height = if (singleLine) FieldHeight else maxOf(TextLine * rows + 22.dp, TextAreaHeight)
-            FieldFrame(
-                labelText.takeIf { showLabel }, required, errorText, hintText, focused, height,
-                (placeholder ?: labelText.takeIf { !showLabel }).takeIf { value.isEmpty() }, style, enabled, icon, input = input,
-            )
-        },
-    )
+    PlainField(value, onValueChange, field, style, options, send, enabled, source, singleLine) { input ->
+        val height = if (singleLine) FieldHeight else maxOf(TextLine * rows + 22.dp, TextAreaHeight)
+        FieldFrame(
+            labelText.takeIf { showLabel }, required, errorText, hintText, focused, height,
+            (placeholder ?: labelText.takeIf { !showLabel }).takeIf { value.isEmpty() }, style, enabled, icon, input = input,
+        )
+    }
 }
 
 /**
@@ -279,6 +270,51 @@ private fun PasswordToggle(visible: Boolean, onToggle: () -> Unit) {
         Modifier.padding(end = 4.dp),
         tint = siteColors.mutedText,
         iconSize = 18.dp,
+    )
+}
+
+/**
+ * BasicTextField keeps the cursor before a text that was not typed there. The keyboard's key leads to the cursor, so here it
+ * goes to the end, where the text can be corrected. The rest is as BasicTextField does it with a plain text.
+ */
+@Suppress("LongParameterList")
+@Composable
+private fun PlainField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    textStyle: TextStyle,
+    options: KeyboardOptions,
+    onDone: (() -> Unit)?,
+    enabled: Boolean,
+    source: MutableInteractionSource,
+    singleLine: Boolean,
+    frame: @Composable (input: @Composable () -> Unit) -> Unit,
+) {
+    val focused by source.collectIsFocusedAsState()
+    val untouched = TextFieldValue(value, TextRange(value.length))
+    var typed by remember { mutableStateOf(untouched) }
+    val shown = if (focused || typed.text == value) typed.copy(text = value) else untouched
+    SideEffect { if (shown.selection != typed.selection || shown.composition != typed.composition) typed = shown }
+    var told by remember(value) { mutableStateOf(value) }
+    BasicTextField(
+        value = shown,
+        onValueChange = {
+            typed = it
+            if (it.text != told) {
+                told = it.text
+                onValueChange(it.text)
+            }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        textStyle = textStyle,
+        keyboardOptions = options,
+        keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
+        singleLine = singleLine,
+        interactionSource = source,
+        cursorBrush = SolidColor(siteColors.primary),
+        decorationBox = frame,
     )
 }
 

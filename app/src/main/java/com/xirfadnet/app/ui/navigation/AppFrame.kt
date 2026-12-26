@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.xirfadnet.app.ui.components.stopTypingOnTap
 import com.xirfadnet.app.ui.components.typingInAStrip
 import com.xirfadnet.app.ui.theme.siteColors
 
@@ -28,7 +29,7 @@ internal fun AppFrame(messages: SnackbarHostState, header: @Composable () -> Uni
             contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         ) { padding ->
             // The window does not become smaller for the keyboard (edge to edge), so every page makes room for it here
-            Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) { content() }
+            Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().stopTypingOnTap()) { content() }
         }
         ToastHost(messages, Modifier.align(Alignment.TopCenter))
     }

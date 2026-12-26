@@ -1,5 +1,6 @@
 package com.xirfadnet.app.ui.components
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
@@ -7,7 +8,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -50,4 +54,11 @@ internal fun rememberStopTyping(): () -> Unit {
     val focus = LocalFocusManager.current
     val input = LocalInputModeManager.current
     return { if (input.inputMode == InputMode.Touch) focus.clearFocus() }
+}
+
+/** A tap on an empty place ends the typing, as in a browser. Fields, buttons and links keep their taps to themselves. */
+@Composable
+internal fun Modifier.stopTypingOnTap(): Modifier {
+    val stop by rememberUpdatedState(rememberStopTyping())
+    return pointerInput(Unit) { detectTapGestures { stop() } }
 }
