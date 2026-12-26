@@ -77,5 +77,5 @@ class AdminInboxViewModel @Inject constructor(tools: PageTools, private val repo
     fun delete(message: ContactMessage) = once(message.id) { list.remove(message) { repository.deleteMessage(message.id) }.quietly() }
 
     /** The list shows what was done; only a refusal is said. */
-    private fun AppResult<*>.quietly() = onFailure { messages.show(it.message) }.announce(Topic.Contact)
+    private fun AppResult<*>.quietly() = onFailure { messages.refused(it.message) }.announce(Topic.Contact)
 }

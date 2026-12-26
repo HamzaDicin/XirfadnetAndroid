@@ -2,6 +2,7 @@ package com.xirfadnet.app.ui.components
 
 import android.app.Application
 import android.content.Context
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,10 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,16 +36,19 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.Formatters
+import com.xirfadnet.app.testing.textDirection
 import com.xirfadnet.app.testing.textStyle
 import com.xirfadnet.app.ui.profile.AvatarCard
 import com.xirfadnet.app.ui.profile.ProfileEditState
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +110,25 @@ class ComponentsTest {
         assertEquals(2, chosen)
         compose.onNodeWithContentDescription("Trade, Welder").assertExists()
         compose.onNodeWithText("Mason").assertDoesNotExist()
+    }
+
+    @Test fun `a menu says which entry is chosen and is as wide as on the website`() {
+        compose.setContent {
+            XirfadNetTheme {
+                Box {
+                    XnMenu(true, {}) {
+                        XnMenuItem("Yes", {}, selected = true)
+                        XnMenuItem("No", {}, selected = false)
+                        XnMenuItem("Edit", {})
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Yes").assertIsSelected()
+        compose.onNodeWithText("No").assertIsNotSelected()
+        compose.onNodeWithText("Edit").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.Selected))
+        val bounds = compose.onNodeWithText("Edit").getBoundsInRoot()
+        assertTrue("${bounds.right - bounds.left}", bounds.right - bounds.left >= 192.dp)
     }
 
     @Test fun `a field is filled through its tag and reads its label`() {

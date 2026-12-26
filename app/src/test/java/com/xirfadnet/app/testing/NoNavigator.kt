@@ -8,5 +8,5 @@ object NoNavigator : Navigator {
     override fun replace(route: Any) = Unit
     override fun openTab(route: Any, fresh: Boolean) = Unit
     override fun back() = Unit
-    override fun say(message: String) = Unit
+    override fun say(message: String, done: Boolean) = Unit
 }

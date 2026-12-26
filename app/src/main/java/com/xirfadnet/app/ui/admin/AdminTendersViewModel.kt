@@ -46,7 +46,7 @@ class AdminTendersViewModel @Inject constructor(
     )
     val tenders: StateFlow<Pages<AdminTender>> = list.state
     val tab: StateFlow<TenderTab> = list.filter
-    val csv = CsvExport(viewModelScope, messages::show)
+    val csv = CsvExport(viewModelScope, messages::refused)
 
     fun refresh() = list.refresh()
 

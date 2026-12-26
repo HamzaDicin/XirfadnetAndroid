@@ -35,9 +35,11 @@ import com.xirfadnet.app.testing.sent
 import com.xirfadnet.app.testing.session
 import com.xirfadnet.app.testing.table
 import com.xirfadnet.app.testing.userCache
+import com.xirfadnet.app.ui.navigation.shows
 import io.github.jan.supabase.SupabaseClient
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -212,7 +214,7 @@ class OwnTendersTest {
             if (it.table == "delete_tender_by_token") delay(5.seconds)
             roof()
         }
-        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it } } }
+        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it.text } } }
         repeat(3) { open.model.delete() }
         runCurrent()
         assertTrue(open.model.deleting.value)

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.role
 import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.Role
@@ -47,9 +47,11 @@ import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.XnLogo
 import com.xirfadnet.app.ui.components.XnMenu
 import com.xirfadnet.app.ui.components.XnMenuItem
+import com.xirfadnet.app.ui.components.XnMenuLine
 import com.xirfadnet.app.ui.components.label
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.siteColors
+import kotlin.math.round
 
 /** Badge text of the website's bell: the number, or "9+". */
 fun badgeText(count: Long): String = if (count > BADGE_MAX) "$BADGE_MAX+" else count.toString()
@@ -170,14 +172,14 @@ private fun AccountMenu(profile: Profile?, onSignOut: () -> Unit, nav: Navigator
             }
         }
         XnMenu(open, { open = false }) {
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).widthIn(min = 200.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                 Text(
                     profile?.fullName.orEmpty().ifBlank { stringResource(R.string.common_myAccount) },
                     style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 profile?.let { Text(stringResource(it.role.label), style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText) }
             }
-            Hairline(Modifier.padding(vertical = 4.dp))
+            XnMenuLine()
             entries(profile).forEach { e ->
                 XnMenuItem(
                     stringResource(e.label),
@@ -188,7 +190,7 @@ private fun AccountMenu(profile: Profile?, onSignOut: () -> Unit, nav: Navigator
                     icon = e.icon,
                 )
             }
-            Hairline(Modifier.padding(vertical = 4.dp))
+            XnMenuLine()
             XnMenuItem(
                 stringResource(R.string.nav_logout),
                 {

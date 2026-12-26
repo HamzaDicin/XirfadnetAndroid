@@ -37,7 +37,7 @@ class RegistrationDocuments @Inject constructor(
             val user = withTimeoutOrNull(LOGIN_WAIT) { auth.state.mapNotNull { it.user }.first() } ?: return@launch
             documents.submit(user.userId, DocKind.CompanyRegistration, file)
                 .onSuccess { changes.announce(Topic.Documents) }
-                .onFailure { notices.messages.show(it.message) }
+                .onFailure { notices.messages.refused(it.message) }
         }
     }
 

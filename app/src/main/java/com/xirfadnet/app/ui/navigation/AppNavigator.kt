@@ -11,7 +11,7 @@ import androidx.navigation.NavController
 internal class AppNavigator(
     private val nav: NavController,
     private val page: NavBackStackEntry?,
-    private val show: (String) -> Unit,
+    private val show: (message: String, done: Boolean) -> Unit,
 ) : Navigator {
     private inline fun ifOpen(action: NavController.() -> Unit) {
         if (page == null || nav.currentBackStackEntry?.id == page.id) nav.action()
@@ -28,5 +28,5 @@ internal class AppNavigator(
 
     override fun back() = ifOpen { popBackStack() }
 
-    override fun say(message: String) = show(message)
+    override fun say(message: String, done: Boolean) = show(message, done)
 }

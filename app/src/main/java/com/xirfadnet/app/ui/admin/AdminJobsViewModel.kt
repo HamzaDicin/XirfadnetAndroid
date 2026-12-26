@@ -73,7 +73,7 @@ class AdminJobsViewModel @Inject constructor(
     val query: StateFlow<String> = box.text
 
     val editing = SheetForm(this, handle, "edited", EditedJob.serializer(), check = { it.edit.errors() })
-    val csv = CsvExport(viewModelScope, messages::show)
+    val csv = CsvExport(viewModelScope, messages::refused)
 
     fun refresh() = list.refresh()
 

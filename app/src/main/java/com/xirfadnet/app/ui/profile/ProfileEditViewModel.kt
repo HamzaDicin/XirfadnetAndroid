@@ -11,7 +11,6 @@ import com.xirfadnet.app.core.load.WHILE_SHOWN
 import com.xirfadnet.app.core.load.finish
 import com.xirfadnet.app.core.result.AppError
 import com.xirfadnet.app.core.result.AppResult
-import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.result.onFailure
 import com.xirfadnet.app.core.result.onSuccess
 import com.xirfadnet.app.core.ui.UiText
@@ -24,6 +23,7 @@ import com.xirfadnet.app.data.model.with
 import com.xirfadnet.app.data.profile.ProfileRepository
 import com.xirfadnet.app.ui.PageTools
 import com.xirfadnet.app.ui.account.AccountViewModel
+import com.xirfadnet.app.ui.admin.errors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -184,7 +184,7 @@ class ProfileEditViewModel @Inject constructor(
         }
         _state.update { it.copy(sending = it.sending - pictures.toSet()) }
         if (added > 0) AppResult.Success(added).tell(Txt.profile_photosAdded(added), Topic.Profile)
-        refusal?.let { messages.show(it.message) }
+        refusal?.let { messages.refused(it.message) }
     }
 
     private suspend fun add(picture: Uri): AppResult<List<String>> = when (val sent = profiles.uploadPhoto(userId, picture)) {
@@ -197,7 +197,7 @@ class ProfileEditViewModel @Inject constructor(
     }
 
     fun removePhoto(url: String) {
-        finish { changePhotos({ it - url }) { profiles.removePhoto(userId, url) }.onFailure { messages.show(it.message) }.announce(Topic.Profile) }
+        finish { changePhotos({ it - url }) { profiles.removePhoto(userId, url) }.onFailure { messages.refused(it.message) }.announce(Topic.Profile) }
     }
 
     /** Shows a [change] of the pictures at once, and then those the server has. */

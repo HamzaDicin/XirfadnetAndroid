@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelStore
+import com.xirfadnet.app.core.ui.Toast
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.prefs.SettingsFile
 import com.xirfadnet.app.data.supabase.SupabaseModule
@@ -23,13 +24,13 @@ import kotlinx.coroutines.test.runCurrent
 import java.io.IOException
 
 /** A page somebody has open: its [states] are followed and what it says is noted down until they leave it. */
-class OpenPage<P : ViewModel>(private val test: TestScope, val model: P, messages: Flow<UiText>, vararg states: Flow<*>) {
+class OpenPage<P : ViewModel>(private val test: TestScope, val model: P, messages: Flow<Toast>, vararg states: Flow<*>) {
     val said = mutableListOf<UiText>()
     private val screen = CoroutineScope(test.backgroundScope.coroutineContext + Job(test.backgroundScope.coroutineContext.job))
 
     init {
         states.forEach { state -> screen.launch { state.collect {} } }
-        screen.launch { messages.collect { said += it } }
+        screen.launch { messages.collect { said += it.text } }
         test.runCurrent()
     }
 

@@ -8,14 +8,17 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.auth.role
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.testing.AdminPageTest
 import com.xirfadnet.app.testing.FakeServer
 import com.xirfadnet.app.testing.OpenPage
 import com.xirfadnet.app.testing.id
+import com.xirfadnet.app.testing.lines
 import com.xirfadnet.app.testing.reopened
 import com.xirfadnet.app.testing.sent
 import com.xirfadnet.app.testing.table
+import com.xirfadnet.app.ui.navigation.shows
 import io.ktor.client.request.HttpRequestData
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -148,7 +151,7 @@ class AdminUsersTest : AdminPageTest() {
 
     @Test fun `what was done is said also when the page was left`() = runTest {
         val said = mutableListOf<UiText>()
-        backgroundScope.launch { notices.messages.collect { said += it } }
+        backgroundScope.launch { notices.messages.collect { said += it.text } }
         val open = page { if (it.changes) done().also { delay(5.seconds) } else rows(user("u1", "Ali")) }
         open.model.toggleSuspended(open.model.users.value.items.single())
         runCurrent()

@@ -98,6 +98,7 @@ fun <T> Picker(
                             onSelect(option.value)
                         },
                         selected = option.value == selected,
+                        style = MaterialTheme.typography.bodyLarge, // as the field itself
                     )
                 }
             }

@@ -75,7 +75,7 @@ fun rememberStartChat(nav: Navigator): StartChat {
         viewModel.results.collect {
             when (it) {
                 is StartChatResult.Opened -> nav.open(ChatRoute(it.conversationId))
-                is StartChatResult.Refused -> nav.say(it.text.resolve(context))
+                is StartChatResult.Refused -> nav.say(it.text.resolve(context), done = false)
             }
         }
     }

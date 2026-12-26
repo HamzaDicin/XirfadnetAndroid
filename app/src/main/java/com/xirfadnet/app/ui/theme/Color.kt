@@ -98,6 +98,17 @@ internal val DarkSite = SiteColors(
     deep = hsl(219f, 40f, 5.5f),
 )
 
+/** Short messages in the website's "rich colours": green for what was done, red for what was refused. */
+@Immutable
+class ToastColors(val paper: Color, val border: Color, val ink: Color)
+
+fun SiteColors.toast(done: Boolean): ToastColors = when {
+    done && isDark -> ToastColors(hsl(150f, 100f, 6f), hsl(147f, 100f, 12f), hsl(150f, 86f, 65f))
+    done -> ToastColors(hsl(143f, 85f, 96f), hsl(145f, 92f, 87f), hsl(140f, 100f, 27f))
+    isDark -> ToastColors(hsl(358f, 76f, 10f), hsl(357f, 89f, 16f), hsl(358f, 100f, 81f))
+    else -> ToastColors(hsl(359f, 100f, 97f), hsl(359f, 100f, 94f), hsl(360f, 100f, 45f))
+}
+
 internal val LocalSiteColors = staticCompositionLocalOf { LightSite }
 
 /** The website's colours in the current theme. */

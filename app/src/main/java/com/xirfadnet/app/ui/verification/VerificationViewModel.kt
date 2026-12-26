@@ -22,6 +22,7 @@ import com.xirfadnet.app.data.profile.VerificationRepository
 import com.xirfadnet.app.data.storage.UploadRepository
 import com.xirfadnet.app.ui.PageTools
 import com.xirfadnet.app.ui.account.AccountViewModel
+import com.xirfadnet.app.ui.theme.note
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -104,7 +105,7 @@ class VerificationViewModel @Inject constructor(
         finish {
             sent.change({ rows -> rows.filterNot { it.id == document.id } }) { repository.delete(document) }
                 .onFailure {
-                    messages.show(it.message)
+                    messages.refused(it.message)
                     sent.refresh() // somebody may have decided on it
                 }
                 .announce(Topic.Documents)

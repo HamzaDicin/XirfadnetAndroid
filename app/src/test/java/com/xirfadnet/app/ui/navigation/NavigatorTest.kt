@@ -30,11 +30,11 @@ class NavigatorTest {
         NavHost(controller, startDestination = HomeRoute) {
             composable<HomeRoute> { BasicText("home") }
             composable<JobsRoute> { entry ->
-                val nav = AppNavigator(controller, entry) {}.also { navigators["jobs"] = it }
+                val nav = AppNavigator(controller, entry) { _, _ -> }.also { navigators["jobs"] = it }
                 BasicText("jobs", Modifier.clickable { nav.open(JobDetailRoute("j1")) })
             }
             composable<JobDetailRoute> { entry ->
-                navigators["job"] = AppNavigator(controller, entry) {}
+                navigators["job"] = AppNavigator(controller, entry) { _, _ -> }
                 BasicText("job")
             }
             composable<WorkersRoute> { BasicText("workers") }

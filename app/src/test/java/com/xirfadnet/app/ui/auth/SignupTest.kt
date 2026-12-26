@@ -39,6 +39,8 @@ import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.MainDispatcherRule
 import com.xirfadnet.app.testing.NoNavigator
 import com.xirfadnet.app.testing.lines
+import com.xirfadnet.app.testing.sent
+import com.xirfadnet.app.ui.navigation.shows
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -46,6 +48,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -100,7 +103,7 @@ class SignupTest {
     @Test fun `the user is told when the document could not be sent, wherever they are by then`() = runTest(main.dispatcher) {
         coEvery { documents.submit(any(), any(), any(), any()) } returns FakeAuthRepository.failure("network")
         val told = mutableListOf<UiText>()
-        backgroundScope.launch { notices.messages.toList(told) }
+        backgroundScope.launch { notices.messages.map { it.text }.toList(told) }
         val page = page()
         page.fillCompany()
         page.onDocument("content://files/1".toUri())
@@ -187,7 +190,7 @@ class SignupTest {
         auth.user()
         val page = ResetPasswordViewModel(SavedStateHandle(), auth)
         val told = mutableListOf<UiText>()
-        backgroundScope.launch { page.messages.toList(told) }
+        backgroundScope.launch { page.messages.map { it.text }.toList(told) }
         listOf("password1", "password2").forEach {
             page.onPassword(it)
             page.onConfirm(it)

@@ -110,12 +110,12 @@ class JobDetailViewModel @Inject constructor(
                 is AppResult.Success -> {
                     mine.value?.update { result.value }
                     tools.changes.announce(Topic.Applications)
-                    messages.show(done)
+                    messages.done(done)
                 }
                 is AppResult.Failure -> {
                     // For example sent before, on another phone
                     checkApplication()
-                    messages.show(result.error.message)
+                    messages.refused(result.error.message)
                 }
                 null -> Unit
             }

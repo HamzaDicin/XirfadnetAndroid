@@ -200,7 +200,7 @@ private fun Bottom(app: AppViewModel, navController: NavController, nav: Navigat
 private class Pages(
     private val nav: NavHostController,
     val app: AppViewModel,
-    val say: (String) -> Unit,
+    val say: (message: String, done: Boolean) -> Unit,
     val signOut: () -> Unit,
 ) {
     /** For the header and the bottom bar. */

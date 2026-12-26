@@ -12,18 +12,19 @@ import com.xirfadnet.app.data.model.Job
 import com.xirfadnet.app.data.model.MyApplication
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.model.WorkerProfile
-import com.xirfadnet.app.data.profile.ProfileRepository
 import com.xirfadnet.app.data.model.WorkerProfileData
-import com.xirfadnet.app.data.supabase.SupabaseModule
+import com.xirfadnet.app.data.profile.ProfileRepository
+import com.xirfadnet.app.data.supabase.part
 import com.xirfadnet.app.data.work.ApplicationsRepository
 import com.xirfadnet.app.data.work.DashboardRepository
 import com.xirfadnet.app.data.work.EmployerJobsRepository
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.FakeServer
 import com.xirfadnet.app.testing.MainDispatcherRule
-import com.xirfadnet.app.testing.pageTools
 import com.xirfadnet.app.testing.look
+import com.xirfadnet.app.testing.pageTools
 import com.xirfadnet.app.testing.session
+import com.xirfadnet.app.testing.table
 import com.xirfadnet.app.testing.userCache
 import io.github.jan.supabase.SupabaseClient
 import io.ktor.client.request.HttpRequestData
@@ -111,7 +112,7 @@ class DashboardTest {
             if (it.method == HttpMethod.Patch && refuse) json("""{"message":"no","code":"42501"}""", HttpStatusCode.Forbidden) else worker(it)
         }
         val said = mutableListOf<UiText>()
-        backgroundScope.launch { page.messages.collect { said += it } }
+        backgroundScope.launch { page.messages.collect { said += it.text } }
         page.setAvailable(false)
         runCurrent()
         assertEquals(Availability.Busy, page.worker.value.value?.availability)

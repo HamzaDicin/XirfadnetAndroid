@@ -2,7 +2,7 @@ package com.xirfadnet.app.ui.navigation
 
 import androidx.compose.runtime.Stable
 
-/** What a page can do besides showing itself: open other pages (Routes.kt) and say something at the bottom of the screen. */
+/** What a page can do besides showing itself: open other pages (Routes.kt) and say something at the top of the screen. */
 @Stable
 interface Navigator {
     /** Opens a page on top of this one. */
@@ -17,6 +17,6 @@ interface Navigator {
     /** Leaves this page. */
     fun back()
 
-    /** A short message about what was done or refused. */
-    fun say(message: String)
+    /** A short message about what was [done], or why it was not. */
+    fun say(message: String, done: Boolean = true)
 }

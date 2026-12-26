@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,17 +16,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -206,15 +206,14 @@ fun XnMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    offset: DpOffset = DpOffset(0.dp, 4.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = siteColors
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = modifier,
-        offset = offset,
+        modifier = modifier.widthIn(min = 192.dp),
+        offset = DpOffset(0.dp, 6.dp),
         shape = MaterialTheme.shapes.large,
         containerColor = c.popover,
         tonalElevation = 0.dp,
@@ -224,42 +223,38 @@ fun XnMenu(
     )
 }
 
-/** One line of a [XnMenu]; [selected] adds a tick at the end. */
+/** One line of a [XnMenu]. Where one of several is chosen, [selected] says whether it is this one and adds a tick at the end. */
 @Composable
 fun XnMenuItem(
     text: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    selected: Boolean = false,
+    selected: Boolean? = null,
     danger: Boolean = false,
-    enabled: Boolean = true,
-    badge: (@Composable () -> Unit)? = null,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     val c = siteColors
-    val color = if (danger) c.danger else c.foreground
-    DropdownMenuItem(
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
-                badge?.invoke()
-            }
-        },
-        onClick = onClick,
-        modifier = modifier,
-        enabled = enabled,
-        leadingIcon = icon?.let { { Icon(it, contentDescription = null, tint = if (danger) c.danger else c.mutedText, modifier = Modifier.size(18.dp)) } },
-        trailingIcon = if (selected) {
-            { Icon(Lucide.Check, contentDescription = null, tint = LocalContentColor.current, modifier = Modifier.size(16.dp)) }
-        } else {
-            null
-        },
-        colors = MenuDefaults.itemColors(textColor = color),
-    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .let { if (selected == null) it.clickable(onClick = onClick) else it.selectable(selected, role = Role.RadioButton, onClick = onClick) }
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon?.let { Icon(it, contentDescription = null, tint = c.mutedText, modifier = Modifier.size(16.dp)) }
+        Text(text, style = style, color = if (danger) c.danger else c.foreground, modifier = Modifier.weight(1f))
+        if (selected == true) Icon(Lucide.Check, contentDescription = null, tint = c.primary, modifier = Modifier.size(16.dp))
+    }
 }
 
 /** Quiet heading inside a menu. */
 @Composable
 fun XnMenuLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = siteColors.mutedText, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
 }
+
+/** The line between two parts of a menu. */
+@Composable
+fun XnMenuLine() = Hairline(Modifier.padding(vertical = 6.dp))

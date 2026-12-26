@@ -58,7 +58,7 @@ class AdminNamedViewModel @Inject constructor(
     fun toggle(row: NamedRow) = once(row.id.toString()) {
         val active = !row.isActive
         list.change({ rows -> rows.map { if (it.id == row.id) it.copy(isActive = active) else it } }) { repository.setNamedActive(table, row.id, active) }
-            .onSuccess { changed() }.onFailure { messages.show(it.message) }
+            .onSuccess { changed() }.onFailure { messages.refused(it.message) }
     }
 
     fun add() = editing.open(NamedRules.new(rows.value.value?.size ?: 0))

@@ -86,7 +86,7 @@ class NotificationsTest {
     private fun NotificationsViewModel.item(n: Int) = items.first { it.id == "n$n" }
 
     private fun TestScope.said(page: NotificationsViewModel) = mutableListOf<UiText>().also { list ->
-        backgroundScope.launch { page.messages.collect { list += it } }
+        backgroundScope.launch { page.messages.collect { list += it.text } }
         runCurrent()
     }
 

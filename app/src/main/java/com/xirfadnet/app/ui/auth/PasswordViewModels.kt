@@ -120,7 +120,7 @@ class ResetPasswordViewModel @Inject constructor(
         viewModelScope.launch {
             when (val r = auth.updatePassword(s.password)) {
                 is AppResult.Success -> {
-                    messages.show(R.string.auth_passwordUpdated)
+                    messages.done(R.string.auth_passwordUpdated)
                     _state.update { it.copy(loading = false, done = true, password = "", confirm = "") }
                 }
                 is AppResult.Failure -> _state.update { it.copy(loading = false, formError = r.error.message) }

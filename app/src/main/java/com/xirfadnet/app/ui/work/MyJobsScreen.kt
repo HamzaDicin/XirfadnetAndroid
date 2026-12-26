@@ -31,7 +31,6 @@ import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.ConfirmDialog
 import com.xirfadnet.app.ui.components.EmptyState
-import com.xirfadnet.app.ui.components.Hairline
 import com.xirfadnet.app.ui.components.JobStatusBadge
 import com.xirfadnet.app.ui.components.LoadedRows
 import com.xirfadnet.app.ui.components.PageGutter
@@ -45,6 +44,7 @@ import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.XnMenu
 import com.xirfadnet.app.ui.components.XnMenuItem
 import com.xirfadnet.app.ui.components.XnMenuLabel
+import com.xirfadnet.app.ui.components.XnMenuLine
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.dotted
 import com.xirfadnet.app.ui.components.gutter
@@ -139,10 +139,10 @@ private fun JobMenu(job: MyJob, nav: Navigator, onStatus: (JobStatus) -> Unit, o
         XnMenu(open, { open = false }) {
             XnMenuItem(stringResource(R.string.common_view), entry { nav.open(JobDetailRoute(job.id)) }, icon = Lucide.Eye)
             XnMenuItem(stringResource(R.string.common_edit), entry { nav.open(JobFormRoute(job.id)) }, icon = Lucide.Pencil)
-            Hairline()
+            XnMenuLine()
             XnMenuLabel(stringResource(R.string.myJobs_changeStatus))
             JobStatus.entries.filter { it != job.status }.forEach { status -> XnMenuItem(stringResource(status.label), entry { onStatus(status) }) }
-            Hairline()
+            XnMenuLine()
             XnMenuItem(stringResource(R.string.common_delete), entry(onDelete), icon = Lucide.Trash, danger = true)
         }
     }

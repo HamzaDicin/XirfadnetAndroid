@@ -116,7 +116,7 @@ class AdminVerificationViewModel @Inject constructor(
     }
 
     fun openElsewhere(document: AdminDocument) = once(LINK) {
-        repository.signedUrl(document.filePath).onSuccess { _link.value = it }.onFailure { messages.show(it.message) }
+        repository.signedUrl(document.filePath).onSuccess { _link.value = it }.onFailure { messages.refused(it.message) }
     }
 
     fun linkOpened() {

@@ -61,7 +61,7 @@ class NotificationsViewModel @Inject constructor(
         val result = list.change(change, send)
         if (result is AppResult.Failure) {
             live.notified(null)
-            if (!quietly) messages.show(result.error.message)
+            if (!quietly) messages.refused(result.error.message)
         }
     }
 }

@@ -88,7 +88,7 @@ class TenderNewViewModel @Inject constructor(
     private suspend fun post(form: TenderForm) {
         when (val result = repository.create(form.toInput())) {
             is AppResult.Success -> keep(result.value, form.title.trim())
-            is AppResult.Failure -> messages.show(result.error.message)
+            is AppResult.Failure -> messages.refused(result.error.message)
         }
         _state.update { it.copy(saving = false) }
     }
@@ -98,7 +98,7 @@ class TenderNewViewModel @Inject constructor(
         _state.update { it.copy(posted = PostedTender(tender.id, tender.manageToken, tender.isApproved)) }
         links.save(SavedTender(tender.id, tender.manageToken, title, Instant.now().toString()))
         tools.changes.announce(Topic.Tenders)
-        if (!messages.heard) messages.show(R.string.tenders_postedTitle)
+        if (!messages.heard) messages.done(R.string.tenders_postedTitle)
     }
 }
 

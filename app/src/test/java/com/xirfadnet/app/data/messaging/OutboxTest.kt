@@ -1,11 +1,13 @@
 package com.xirfadnet.app.data.messaging
 
+import androidx.compose.runtime.getValue
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.FakeServer
@@ -79,7 +81,7 @@ class OutboxTest {
     }
 
     private fun TestScope.said() = mutableListOf<UiText>().also { list ->
-        backgroundScope.launch { notices.messages.collect { list += it } }
+        backgroundScope.launch { notices.messages.collect { list += it.text } }
         runCurrent()
     }
 

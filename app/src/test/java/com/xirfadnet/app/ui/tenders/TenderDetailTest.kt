@@ -27,6 +27,7 @@ import com.xirfadnet.app.testing.reopened
 import com.xirfadnet.app.testing.sent
 import com.xirfadnet.app.testing.session
 import com.xirfadnet.app.testing.table
+import com.xirfadnet.app.ui.admin.errors
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -271,7 +272,7 @@ class TenderDetailTest {
                 usual(it)
             }
         }
-        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it } } }
+        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it.text } } }
         val news = changes.version(setOf(Topic.Tenders))
         open.model.type("5000")
         repeat(3) { open.model.send() }

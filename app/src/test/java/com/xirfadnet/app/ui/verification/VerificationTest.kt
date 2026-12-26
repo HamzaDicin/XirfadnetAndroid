@@ -9,6 +9,7 @@ import com.xirfadnet.app.R
 import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.core.ui.Notices
+import com.xirfadnet.app.core.ui.Toast
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.model.DocKind
@@ -26,8 +27,11 @@ import com.xirfadnet.app.testing.FakeServer
 import com.xirfadnet.app.testing.MainDispatcherRule
 import com.xirfadnet.app.testing.look
 import com.xirfadnet.app.testing.pageTools
+import com.xirfadnet.app.testing.sent
 import com.xirfadnet.app.testing.session
+import com.xirfadnet.app.testing.table
 import com.xirfadnet.app.testing.userCache
+import com.xirfadnet.app.ui.theme.note
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -115,8 +119,8 @@ class VerificationTest {
         }
 
     /** The messages of a page, or those shown after it was left. */
-    private fun TestScope.said(messages: Flow<UiText>) = mutableListOf<UiText>().also { list ->
-        backgroundScope.launch { messages.collect { list += it } }
+    private fun TestScope.said(messages: Flow<Toast>) = mutableListOf<UiText>().also { list ->
+        backgroundScope.launch { messages.collect { list += it.text } }
         runCurrent()
     }
 

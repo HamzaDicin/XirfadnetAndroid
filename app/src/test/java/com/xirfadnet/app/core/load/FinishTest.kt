@@ -7,6 +7,7 @@ import com.xirfadnet.app.core.ui.Toasts
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.testing.MainDispatcherRule
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -29,7 +30,7 @@ class FinishTest {
         fun save() = finish {
             delay(10.seconds)
             saved = true
-            messages.show(UiText.Raw("saved"))
+            messages.done(UiText.Raw("saved"))
         }
     }
 
@@ -37,7 +38,7 @@ class FinishTest {
     private val told = mutableListOf<UiText>()
 
     @Test fun `what they asked for is still done, and they are told where they are by then`() = runTest(main.dispatcher) {
-        backgroundScope.launch { notices.messages.toList(told) }
+        backgroundScope.launch { notices.messages.map { it.text }.toList(told) }
         val store = ViewModelStore()
         val page = Page(notices)
         store.put("page", page)
@@ -52,8 +53,8 @@ class FinishTest {
     @Test fun `who stays on the page is told there, once`() = runTest(main.dispatcher) {
         val here = mutableListOf<UiText>()
         val page = Page(notices)
-        backgroundScope.launch { notices.messages.toList(told) }
-        backgroundScope.launch { page.messages.toList(here) }
+        backgroundScope.launch { notices.messages.map { it.text }.toList(told) }
+        backgroundScope.launch { page.messages.map { it.text }.toList(here) }
         page.save()
         advanceTimeBy(11.seconds)
         assertEquals(listOf<UiText>(UiText.Raw("saved")) to emptyList<UiText>(), here to told)

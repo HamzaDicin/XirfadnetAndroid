@@ -8,6 +8,7 @@ import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.ui.Notices
 import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.auth.AuthState
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.supabase.SupabaseConfig
 import com.xirfadnet.app.data.tenders.TenderRepository
 import com.xirfadnet.app.testing.FakeAuthRepository
@@ -19,7 +20,10 @@ import com.xirfadnet.app.testing.id
 import com.xirfadnet.app.testing.pageTools
 import com.xirfadnet.app.testing.reopened
 import com.xirfadnet.app.testing.savedTenders
+import com.xirfadnet.app.testing.sent
 import com.xirfadnet.app.testing.table
+import com.xirfadnet.app.ui.admin.errors
+import com.xirfadnet.app.ui.navigation.shows
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -128,7 +132,7 @@ class TenderNewTest {
     @Test fun `the private link is kept when the user leaves while the tender is being posted`() = runTest {
         wait = 8.seconds
         val open = open()
-        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it } } }
+        val elsewhere = mutableListOf<UiText>().also { list -> backgroundScope.launch { notices.messages.collect { list += it.text } } }
         val news = changes.version(setOf(Topic.Tenders))
         open.model.fill()
         open.model.publish()

@@ -84,7 +84,7 @@ data class CsvTable(val kind: String, val headers: List<UiText>, val rows: List<
 }
 
 /** The export of a whole list, one at a time. What is [ready] waits until the page is shown: only then it can be handed over. */
-class CsvExport(private val scope: CoroutineScope, private val say: (UiText) -> Unit) {
+class CsvExport(private val scope: CoroutineScope, private val refused: (UiText) -> Unit) {
     private val _running = MutableStateFlow(false)
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
@@ -95,7 +95,7 @@ class CsvExport(private val scope: CoroutineScope, private val say: (UiText) -> 
         if (_running.value) return
         _running.value = true
         scope.launch {
-            make().onSuccess { _ready.value = it }.onFailure { say(it.message) }
+            make().onSuccess { _ready.value = it }.onFailure { refused(it.message) }
             _running.value = false
         }
     }
@@ -103,7 +103,7 @@ class CsvExport(private val scope: CoroutineScope, private val say: (UiText) -> 
     /** Writes the file. On a phone without any room left that fails, and it is not the network that is to blame. */
     suspend fun write(context: Context, table: CsvTable): File? =
         runCatchingApp({ ErrorKind.Generic.toError() }) { withContext(Dispatchers.IO) { Csv.write(context, table) } }
-            .onFailure { say(it.message) }.getOrNull()
+            .onFailure { refused(it.message) }.getOrNull()
 
     fun done() {
         _ready.value = null

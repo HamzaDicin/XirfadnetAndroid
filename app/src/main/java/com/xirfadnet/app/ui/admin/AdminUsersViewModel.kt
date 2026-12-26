@@ -81,7 +81,7 @@ class AdminUsersViewModel @Inject constructor(
 
     val editing = SheetForm(this, handle, "edited", EditedUser.serializer())
     val creating = SheetForm(this, handle, "new", NewWorker.serializer())
-    val csv = CsvExport(viewModelScope, messages::show)
+    val csv = CsvExport(viewModelScope, messages::refused)
 
     private val _password = MutableStateFlow(PasswordField())
     val password: StateFlow<PasswordField> = _password.asStateFlow()

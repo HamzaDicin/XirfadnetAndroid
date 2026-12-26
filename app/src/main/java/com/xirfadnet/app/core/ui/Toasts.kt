@@ -12,27 +12,36 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** A short message about what was [done], or why it was not. */
+data class Toast(val text: UiText, val done: Boolean)
+
 /**
- * Short messages of a page about what was done or refused, shown once at the bottom of the screen (the website's
+ * Short messages of a page about what was done or refused, shown once at the top of the screen (the website's
  * toasts). When the page is not open any more they go [elsewhere].
  */
 class Toasts(
     private val elsewhere: Toasts? = null,
-    private val sent: MutableSharedFlow<UiText> = MutableSharedFlow(extraBufferCapacity = 4),
-) : Flow<UiText> by sent {
+    private val sent: MutableSharedFlow<Toast> = MutableSharedFlow(extraBufferCapacity = 4),
+) : Flow<Toast> by sent {
     /** Whether the page is open. */
     val heard: Boolean get() = sent.subscriptionCount.value > 0
 
-    fun show(text: UiText) {
-        if (elsewhere != null && !heard) elsewhere.show(text) else sent.tryEmit(text)
+    private fun show(toast: Toast) {
+        if (elsewhere != null && !heard) elsewhere.show(toast) else sent.tryEmit(toast)
     }
 
-    fun show(@StringRes id: Int) = show(UiText.Res(id))
+    /** Something was done. */
+    fun done(what: UiText) = show(Toast(what, done = true))
 
-    /** [done], or why it was not done. */
+    fun done(@StringRes what: Int) = done(UiText.Res(what))
+
+    /** Something was not done. */
+    fun refused(why: UiText) = show(Toast(why, done = false))
+
+    /** What was [done], or why it was not. */
     fun show(result: AppResult<*>, @StringRes done: Int) = show(result, UiText.Res(done))
 
-    fun show(result: AppResult<*>, done: UiText) = show(if (result is AppResult.Failure) result.error.message else done)
+    fun show(result: AppResult<*>, done: UiText) = if (result is AppResult.Failure) refused(result.error.message) else done(done)
 }
 
 /** Messages about work whose page was left meanwhile: they are shown wherever the user is by then. */
@@ -43,8 +52,8 @@ class Notices @Inject constructor() {
 
 /** Passes the messages of a page to [show] while the page is there. */
 @Composable
-fun ShowToasts(toasts: Flow<UiText>, show: (String) -> Unit) {
+fun ShowToasts(toasts: Flow<Toast>, show: (message: String, done: Boolean) -> Unit) {
     val context = LocalContext.current
     val current by rememberUpdatedState(show)
-    LaunchedEffect(toasts) { toasts.collect { current(it.resolve(context)) } }
+    LaunchedEffect(toasts) { toasts.collect { current(it.text.resolve(context), it.done) } }
 }

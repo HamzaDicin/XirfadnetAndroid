@@ -6,7 +6,7 @@ import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.i18n.LanguageManager
 import com.xirfadnet.app.core.network.Connectivity
 import com.xirfadnet.app.core.ui.Notices
-import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.core.ui.Toast
 import com.xirfadnet.app.data.auth.AuthRepository
 import com.xirfadnet.app.data.auth.AuthState
 import com.xirfadnet.app.data.auth.user
@@ -68,7 +68,7 @@ class AppViewModel @Inject constructor(
     val unread: StateFlow<UnreadCounts> = live.unread
 
     /** Messages of work that went on after its page was left, such as sending a document. */
-    val notices: Flow<UiText> = later.messages
+    val notices: Flow<Toast> = later.messages
 
     private var away = false
 

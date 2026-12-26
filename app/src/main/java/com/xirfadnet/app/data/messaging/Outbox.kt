@@ -146,7 +146,7 @@ class Outbox @Inject constructor(
 
     private fun failed(error: AppError, first: Unsent, which: (Unsent) -> Boolean) {
         _unsent.update { list -> list.map { if (which(it)) it.copy(problem = error.kind, told = true) else it } }
-        if (!first.told) notices.messages.show(UiText.Res(R.string.app_messageNotSent, listOf(error.message)))
+        if (!first.told) notices.messages.refused(UiText.Res(R.string.app_messageNotSent, listOf(error.message)))
     }
 
     private companion object {

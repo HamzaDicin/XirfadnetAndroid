@@ -9,7 +9,9 @@ import com.xirfadnet.app.core.load.Changes
 import com.xirfadnet.app.core.load.Topic
 import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.ui.Notices
+import com.xirfadnet.app.core.ui.Toast
 import com.xirfadnet.app.core.ui.UiText
+import com.xirfadnet.app.data.auth.user
 import com.xirfadnet.app.data.market.JobsRepository
 import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.market.StatsRepository
@@ -36,6 +38,7 @@ import com.xirfadnet.app.testing.session
 import com.xirfadnet.app.ui.home.HomeViewModel
 import com.xirfadnet.app.ui.jobs.JobDetailViewModel
 import com.xirfadnet.app.ui.jobs.JobsViewModel
+import com.xirfadnet.app.ui.navigation.shows
 import com.xirfadnet.app.ui.workers.WorkerDetailViewModel
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -43,6 +46,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -76,16 +80,16 @@ class PublicPagesTest {
 
     /** The user goes on to another page, and this one is gone. */
     private fun TestScope.leave(page: ViewModel) {
-        backgroundScope.launch { notices.messages.toList(messages) }
+        backgroundScope.launch { notices.messages.map { it.text }.toList(messages) }
         open?.cancel()
         ViewModelStore().apply { put("page", page) }.clear()
         runCurrent()
     }
 
-    private fun TestScope.show(toasts: Flow<UiText>, vararg states: Flow<*>) {
+    private fun TestScope.show(toasts: Flow<Toast>, vararg states: Flow<*>) {
         val page = CoroutineScope(backgroundScope.coroutineContext + kotlinx.coroutines.Job()).also { open = it }
         states.forEach { state -> page.launch { state.collect {} } }
-        page.launch { toasts.toList(messages) }
+        page.launch { toasts.map { it.text }.toList(messages) }
         runCurrent()
     }
 
