@@ -1,11 +1,16 @@
 package com.xirfadnet.app.ui.messages
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -15,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.core.load.Loaded
 import com.xirfadnet.app.core.result.ErrorKind
@@ -27,6 +33,7 @@ import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.data.model.Party
 import com.xirfadnet.app.data.model.Profile
 import com.xirfadnet.app.data.model.Role
+import com.xirfadnet.app.testing.keyboard
 import com.xirfadnet.app.testing.textDirection
 import com.xirfadnet.app.ui.navigation.JobDetailRoute
 import com.xirfadnet.app.ui.navigation.Navigator
@@ -37,6 +44,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,7 +77,7 @@ class ChatScreenTest {
     private fun show(role: Role = Role.Worker, suspended: Boolean = false) {
         val id = if (role == Role.Worker) "w1" else "e1"
         val user = AuthState.SignedIn(id, "77 12 34 56", isPhoneAccount = true, Profile(id, role, isSuspended = suspended), isAdmin = false)
-        compose.setContent { XirfadNetTheme { ChatScreen(user, nav, viewModel) } }
+        compose.setContent { XirfadNetTheme { Box(Modifier.imePadding()) { ChatScreen(user, nav, viewModel) } } }
     }
 
     private fun message(n: Int, delivery: Delivery? = null, day: Int = 20) =
@@ -114,6 +122,21 @@ class ChatScreenTest {
         draft.value = "Hello"
         compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
         verify(exactly = 1) { viewModel.send() }
+    }
+
+    @Test
+    @Config(qualifiers = "w760dp-h360dp-land")
+    fun `what is written can be seen on a phone that lies on its side`() {
+        shown(message(1))
+        show()
+        compose.keyboard(200.dp)
+        compose.onNodeWithContentDescription("Write a message…").run {
+            assertHeightIsAtLeast(46.dp)
+            assertTrue("above the keyboard", getBoundsInRoot().bottom <= 160.dp)
+        }
+        compose.onNodeWithText("ACME").assertDoesNotExist()
+        compose.keyboard(0.dp)
+        compose.onNodeWithText("ACME").assertIsDisplayed()
     }
 
     @Test fun `suspended users cannot write`() {

@@ -79,6 +79,7 @@ import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.currentLanguage
 import com.xirfadnet.app.ui.components.fieldBox
+import com.xirfadnet.app.ui.components.typingInAStrip
 import com.xirfadnet.app.ui.navigation.JobDetailRoute
 import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
@@ -109,8 +110,10 @@ fun ChatScreen(user: AuthState.SignedIn, nav: Navigator, viewModel: ChatViewMode
     val older by viewModel.older.collectAsStateWithLifecycle()
     val draft by viewModel.draft.collectAsStateWithLifecycle()
     MessagesCard {
-        ChatHeader(conversation.value, user, nav)
-        Hairline()
+        if (!typingInAStrip()) {
+            ChatHeader(conversation.value, user, nav)
+            Hairline()
+        }
         Box(Modifier.weight(1f).fillMaxWidth().background(siteColors.muted)) { Thread(thread, older, viewModel) }
         Hairline()
         WriteBox(draft, viewModel::type, viewModel::send, enabled = user.profile?.isSuspended != true)

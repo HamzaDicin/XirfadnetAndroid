@@ -61,6 +61,7 @@ import com.xirfadnet.app.ui.components.gutter
 import com.xirfadnet.app.ui.components.lift
 import com.xirfadnet.app.ui.components.link
 import com.xirfadnet.app.ui.components.linkLook
+import com.xirfadnet.app.ui.components.typingInAStrip
 import com.xirfadnet.app.ui.navigation.Navigator
 import com.xirfadnet.app.ui.navigation.VerificationRoute
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
@@ -106,9 +107,11 @@ fun ProfileEditScreen(user: AuthState.SignedIn, nav: Navigator, viewModel: Profi
                 if (isWorker && details.value != null) PortfolioCard(viewModel, state)
             }
         }
-        SaveBar(enabled = state.changed, saving = state.saving) {
-            viewModel.save()
-            errors.showFirst()
+        if (!typingInAStrip()) {
+            SaveBar(enabled = state.changed, saving = state.saving) {
+                viewModel.save()
+                errors.showFirst()
+            }
         }
     }
 }
@@ -254,7 +257,7 @@ private fun CertificatesCard(certificates: List<CertificateDraft>, errors: Map<S
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             certificates.forEachIndexed { i, certificate ->
                 CertificateBox(
-                    certificate, { field -> errors["cert.$i.$field"] },
+                    certificate, last = i == certificates.lastIndex, error = { field -> errors["cert.$i.$field"] },
                     onChange = { new -> onChange(certificates.mapIndexed { at, old -> if (at == i) new else old }) },
                     onDelete = { onChange(certificates.filterIndexed { at, _ -> at != i }) },
                 )
@@ -270,7 +273,13 @@ private fun CertificatesCard(certificates: List<CertificateDraft>, errors: Map<S
 }
 
 @Composable
-private fun CertificateBox(certificate: CertificateDraft, error: (String) -> Int?, onChange: (CertificateDraft) -> Unit, onDelete: () -> Unit) {
+private fun CertificateBox(
+    certificate: CertificateDraft,
+    last: Boolean,
+    error: (String) -> Int?,
+    onChange: (CertificateDraft) -> Unit,
+    onDelete: () -> Unit,
+) {
     Column(
         Modifier.fillMaxWidth().border(1.dp, siteColors.border, MaterialTheme.shapes.large).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -279,7 +288,7 @@ private fun CertificateBox(certificate: CertificateDraft, error: (String) -> Int
         FormField(certificate.issuer, { onChange(certificate.copy(issuer = it)) }, R.string.fields_certIssuer, error = error("issuer"))
         FormField(
             certificate.year, { v -> onChange(certificate.copy(year = v.filter(Char::isDigit))) }, R.string.fields_certYear,
-            error = error("year"), keyboardType = KeyboardType.Number,
+            error = error("year"), keyboardType = KeyboardType.Number, last = last,
         )
         XnIconButton(Lucide.Trash, stringResource(R.string.common_delete), onDelete, iconSize = 16.dp)
     }

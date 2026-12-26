@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.core.load.Loaded
 import com.xirfadnet.app.core.ui.Toasts
@@ -15,11 +16,13 @@ import com.xirfadnet.app.data.model.DocStatus
 import com.xirfadnet.app.data.model.VerificationDocument
 import com.xirfadnet.app.testing.FakeAuthRepository
 import com.xirfadnet.app.testing.NoNavigator
+import com.xirfadnet.app.testing.keyOfLastField
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +57,11 @@ class VerificationScreenTest {
         verify(exactly = 1) { viewModel.submit() }
         sending.value = true
         compose.onNodeWithText("Submit for review").assertIsNotEnabled()
+    }
+
+    @Test fun `the keyboard goes away after the note`() {
+        show()
+        assertEquals(ImeAction.Done, compose.keyOfLastField())
     }
 
     @Test fun `only a document that nobody has decided on can be deleted, and that is asked first`() {

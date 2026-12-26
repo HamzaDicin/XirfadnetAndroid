@@ -209,6 +209,7 @@ fun XnMenu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = siteColors
+    if (expanded) StopTyping()
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,

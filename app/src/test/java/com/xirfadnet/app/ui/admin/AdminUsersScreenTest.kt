@@ -8,8 +8,6 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -18,10 +16,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.i18n.AppLanguage
 import com.xirfadnet.app.core.load.Pages
@@ -33,20 +30,16 @@ import com.xirfadnet.app.core.ui.UiText
 import com.xirfadnet.app.data.admin.UserFilter
 import com.xirfadnet.app.data.model.AdminUser
 import com.xirfadnet.app.data.model.Role
-import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.testing.AdminScreenTest
-import com.xirfadnet.app.ui.navigation.Navigator
+import com.xirfadnet.app.testing.keyOfLastField
 import com.xirfadnet.app.ui.navigation.WorkerDetailRoute
-import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -210,6 +203,7 @@ class AdminUsersScreenTest : AdminScreenTest() {
         text("Verified").assertDoesNotExist()
         text("Set a new password").assertDoesNotExist()
         assertEquals("only in the list", 1, compose.onAllNodesWithText("Suspended").fetchSemanticsNodes().size)
+        assertEquals("the key after the numbers", ImeAction.Done, compose.keyOfLastField())
     }
 
     @Test fun `a new password is set in the sheet, which says how it went`() {

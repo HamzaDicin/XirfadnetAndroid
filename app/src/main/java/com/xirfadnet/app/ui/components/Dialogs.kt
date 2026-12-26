@@ -59,6 +59,7 @@ fun ConfirmDialog(
     confirmTag: String? = null,
     extra: (@Composable () -> Unit)? = null,
 ) {
+    StopTyping()
     Dialog(onDismissRequest = { if (!busy) onDismiss() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             Modifier.padding(16.dp).widthIn(max = 448.dp).fillMaxWidth(),
@@ -122,6 +123,7 @@ fun XnSheet(
     val scope = rememberCoroutineScope()
     val dismiss by rememberUpdatedState(onDismiss)
     val close: () -> Unit = { if (!locked) scope.launch { state.hide() }.invokeOnCompletion { dismiss() } }
+    StopTyping()
     ModalBottomSheet(
         onDismissRequest = { dismiss() },
         sheetState = state,

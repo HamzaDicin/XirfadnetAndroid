@@ -163,7 +163,7 @@ private fun ContactFields(state: TenderNewState, edit: ((TenderForm) -> TenderFo
     )
     FormField(
         f.contactEmail, { v -> edit { it.copy(contactEmail = v) } }, R.string.tenders_fEmail, error = e["email"],
-        ltr = true, keyboardType = KeyboardType.Email, autofill = ContentType.EmailAddress,
+        ltr = true, keyboardType = KeyboardType.Email, autofill = ContentType.EmailAddress, last = true,
     )
     Text(stringResource(R.string.tenders_contactPrivacy), style = MaterialTheme.typography.note, color = siteColors.mutedText)
 }

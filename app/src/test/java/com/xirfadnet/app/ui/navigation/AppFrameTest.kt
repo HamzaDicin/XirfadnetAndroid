@@ -1,6 +1,5 @@
 package com.xirfadnet.app.ui.navigation
 
-import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,7 +9,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,11 +21,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.Insets
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.data.prefs.ThemeMode
+import com.xirfadnet.app.testing.keyboard
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,17 +31,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE) // real colours and text sizes
 class AppFrameTest {
     @get:Rule val compose = createComposeRule()
-    private lateinit var view: View
     private lateinit var say: (String, Boolean) -> Unit
 
     @Before fun start() = compose.setContent {
-        view = LocalView.current
         val messages = remember { SnackbarHostState() }
         say = rememberSay(messages)
         XirfadNetTheme(ThemeMode.Light) {
@@ -61,13 +56,18 @@ class AppFrameTest {
 
     @Test fun `the keyboard does not cover the page`() {
         val screen: Dp = page().bottom + 56.dp
-        val keyboard = 300
-        compose.runOnIdle {
-            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, keyboard)).build()
-            ViewCompat.dispatchApplyWindowInsets(view, insets)
-        }
-        val height = with(compose.density) { keyboard.toDp() }
-        assertEquals((screen - height).value, page().bottom.value, 1f)
+        compose.keyboard(150.dp)
+        assertEquals((screen - 150.dp).value, page().bottom.value, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w760dp-h360dp-land")
+    fun `the header makes room for what is typed on a phone that lies on its side`() {
+        assertEquals("the header", 64f, page().top.value, 1f)
+        compose.keyboard(200.dp)
+        assertEquals("the keyboard is open", 0f, page().top.value, 1f)
+        compose.keyboard(0.dp)
+        assertEquals("and closed again", 64f, page().top.value, 1f)
     }
 
     private fun show(message: String, done: Boolean = true): SemanticsNodeInteraction {

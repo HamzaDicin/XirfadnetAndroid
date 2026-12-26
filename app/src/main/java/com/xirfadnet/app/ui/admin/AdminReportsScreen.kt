@@ -2,7 +2,6 @@ package com.xirfadnet.app.ui.admin
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,7 +127,7 @@ private fun AdminReport.target(): Triple<ImageVector, String?, Any?> = when (tar
 private fun Answer(report: AdminReport, note: String, free: Boolean, viewModel: AdminReportsViewModel) {
     FormField(
         note, { viewModel.note(report.id, it) }, R.string.admin_reports_notePlaceholder, Modifier.padding(top = 12.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), showLabel = false,
+        showLabel = false, last = true,
     )
     ButtonsRow(Modifier.padding(top = 8.dp), gap = 8.dp) {
         val item = report.targetJob ?: report.targetTender

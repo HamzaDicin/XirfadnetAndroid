@@ -13,6 +13,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.xirfadnet.app.ui.components.typingInAStrip
 import com.xirfadnet.app.ui.theme.siteColors
 
 /** What is around the pages: the header, the bar at the bottom and the short messages over the header. */
@@ -20,7 +21,7 @@ import com.xirfadnet.app.ui.theme.siteColors
 internal fun AppFrame(messages: SnackbarHostState, header: @Composable () -> Unit, bottomBar: @Composable () -> Unit, content: @Composable () -> Unit) {
     Box {
         Scaffold(
-            topBar = header,
+            topBar = { if (!typingInAStrip()) header() },
             bottomBar = bottomBar,
             containerColor = siteColors.background,
             contentColor = siteColors.foreground,

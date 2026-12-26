@@ -46,9 +46,6 @@ import com.xirfadnet.app.ui.theme.siteColors
 
 private val Name = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
 
-/** A password the admin reads out to the user: it can be seen, but the keyboard does not learn it. */
-private val ShownPassword = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
-
 /** What the admin may change about a user (EditUserDialog). */
 @Composable
 internal fun EditUserSheet(viewModel: AdminUsersViewModel) {
@@ -64,13 +61,16 @@ internal fun EditUserSheet(viewModel: AdminUsersViewModel) {
             Ltr { Text(user.login, style = MaterialTheme.typography.bodyMedium, color = siteColors.mutedText) }
             FormField(edit.fullName, { v -> change { it.copy(fullName = v) } }, R.string.fields_fullName, keyboardOptions = Name)
             FormField(edit.phone, { v -> change { it.copy(phone = v) } }, R.string.fields_phone, ltr = true, keyboardType = KeyboardType.Phone)
-            FormField(edit.whatsapp, { v -> change { it.copy(whatsapp = v) } }, R.string.fields_whatsapp, ltr = true, keyboardType = KeyboardType.Phone)
+            // Who is an administrator is decided by the list of the owners' addresses, not here
+            val owner = user.role == Role.Admin
+            FormField(
+                edit.whatsapp, { v -> change { it.copy(whatsapp = v) } }, R.string.fields_whatsapp, ltr = true, keyboardType = KeyboardType.Phone,
+                last = owner,
+            )
             LocationPicker(
                 ref.locations, edit.locationId, { v -> change { it.copy(locationId = v) } }, currentLanguage(),
                 label = stringResource(R.string.fields_location), emptyLabel = stringResource(R.string.fields_chooseLocation),
             )
-            // Who is an administrator is decided by the list of the owners' addresses, not here
-            val owner = user.role == Role.Admin
             Picker(
                 stringResource(R.string.account_role),
                 Role.entries.filter { (it == Role.Admin) == owner }.map { PickerOption(it, stringResource(it.label)) },
@@ -99,9 +99,10 @@ private fun PasswordBox(viewModel: AdminUsersViewModel) {
         IconLine(Lucide.Key) { Text(stringResource(R.string.admin_users_setPassword), style = type.bodyMedium.copy(fontWeight = FontWeight.Medium)) }
         Text(stringResource(R.string.admin_users_setPasswordHint), style = type.note, color = siteColors.mutedText)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The admin reads it out to the user: so it can be seen, but the keyboard does not learn it
             FormField(
                 password.text, viewModel::password, R.string.fields_newPassword, Modifier.weight(1f),
-                ltr = true, keyboardOptions = ShownPassword, onDone = viewModel::setPassword, showLabel = false,
+                ltr = true, keyboardType = KeyboardType.Password, onDone = viewModel::setPassword, showLabel = false,
             )
             XnButton(stringResource(R.string.common_save), viewModel::setPassword, kind = ButtonKind.Outline, loading = password.sending)
         }
@@ -136,7 +137,7 @@ internal fun NewWorkerSheet(viewModel: AdminUsersViewModel) {
             )
             FormField(
                 worker.password, { v -> viewModel.creating.edit { it.copy(password = v) } }, R.string.fields_password,
-                hint = R.string.fields_passwordHint, required = true, ltr = true, keyboardOptions = ShownPassword, onDone = create,
+                hint = R.string.fields_passwordHint, required = true, ltr = true, keyboardType = KeyboardType.Password, onDone = create,
             )
             state.error?.let { ErrorBanner(it.asString()) }
         }

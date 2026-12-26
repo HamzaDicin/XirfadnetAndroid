@@ -179,7 +179,7 @@ private fun MessageForm(form: ContactForm, viewModel: ContactViewModel) {
             )
             FormField(
                 form.email, { v -> viewModel.edit("email") { it.copy(email = v) } }, R.string.fields_email, error = form.errors["email"], required = true,
-                ltr = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+                ltr = true, keyboardType = KeyboardType.Email,
                 autofill = ContentType.EmailAddress,
             )
             FormField(

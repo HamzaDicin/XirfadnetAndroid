@@ -111,7 +111,7 @@ private fun DocumentCard(viewModel: VerificationViewModel) {
             viewModel::choose, Modifier.fillMaxWidth(), enabled = !sending,
         )
         FileField(R.string.verification_file, form.name, viewModel::choose, hint = R.string.verification_fileHint, enabled = !sending)
-        FormField(form.note, viewModel::note, R.string.verification_note, enabled = !sending)
+        FormField(form.note, viewModel::note, R.string.verification_note, enabled = !sending, last = true)
         XnButton(
             stringResource(R.string.verification_submit), viewModel::submit, kind = ButtonKind.Accent, icon = Lucide.Upload,
             loading = sending, enabled = form.file != null,

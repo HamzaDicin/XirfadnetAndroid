@@ -55,7 +55,8 @@ private fun buttonColors(kind: ButtonKind): Pair<Color, Color> {
 
 /**
  * The website's button: 6 dp corners, semibold text, an optional icon, and a spinner (and no more taps) while [loading].
- * It takes the room of its [size]; a finger may miss a small one by a little all the same.
+ * It takes the room of its [size]; a finger may miss a small one by a little all the same. A tap also ends the typing on
+ * the page, as in a browser: what comes of it could otherwise be behind the keyboard.
  */
 @Composable
 fun XnButton(
@@ -73,9 +74,13 @@ fun XnButton(
 ) {
     val (container, defaultContent) = buttonColors(kind)
     val active = enabled && !loading
+    val stopTyping = rememberStopTyping()
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides size.height) {
         Surface(
-            onClick = onClick,
+            onClick = {
+                stopTyping()
+                onClick()
+            },
             enabled = active,
             modifier = modifier.alpha(if (active) 1f else DISABLED_ALPHA).semantics { role = Role.Button },
             shape = MaterialTheme.shapes.medium,

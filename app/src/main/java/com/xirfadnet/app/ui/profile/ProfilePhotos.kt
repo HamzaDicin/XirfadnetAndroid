@@ -1,7 +1,6 @@
 package com.xirfadnet.app.ui.profile
 
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -56,11 +54,11 @@ import com.xirfadnet.app.ui.components.ButtonKind
 import com.xirfadnet.app.ui.components.ButtonSize
 import com.xirfadnet.app.ui.components.ConfirmDialog
 import com.xirfadnet.app.ui.components.FieldNote
-import com.xirfadnet.app.ui.components.Intents
 import com.xirfadnet.app.ui.components.Spinner
 import com.xirfadnet.app.ui.components.TitledCard
 import com.xirfadnet.app.ui.components.XnButton
 import com.xirfadnet.app.ui.components.XnCard
+import com.xirfadnet.app.ui.components.rememberChooser
 import com.xirfadnet.app.ui.theme.Lucide
 import com.xirfadnet.app.ui.theme.note
 import com.xirfadnet.app.ui.theme.siteColors
@@ -71,9 +69,8 @@ private const val IN_A_ROW = 3
 /** The picture of the user, with the ways to change it (AvatarUpload). */
 @Composable
 internal fun AvatarCard(profile: Profile?, state: ProfileEditState, onPick: (Uri) -> Unit) {
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(onPick) }
-    val context = LocalContext.current
-    val pick = { Intents.start(context) { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } }
+    val choose = rememberChooser(ActivityResultContracts.PickVisualMedia()) { it?.let(onPick) }
+    val pick = { choose(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     val sending = state.avatar != null
     XnCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -105,8 +102,7 @@ private fun CameraButton(onClick: () -> Unit, enabled: Boolean, modifier: Modifi
 internal fun PortfolioCard(viewModel: ProfileEditViewModel, state: ProfileEditState) {
     val photos by viewModel.photos.collectAsStateWithLifecycle()
     val room = ProfileRepository.MAX_PORTFOLIO - photos.size - state.sending.size
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ProfileRepository.MAX_PORTFOLIO), viewModel::addPhotos)
-    val context = LocalContext.current
+    val choose = rememberChooser(ActivityResultContracts.PickMultipleVisualMedia(ProfileRepository.MAX_PORTFOLIO), viewModel::addPhotos)
     var remove by rememberSaveable { mutableStateOf<String?>(null) }
     TitledCard(stringResource(R.string.workers_portfolio), subtitle = stringResource(R.string.profile_portfolioDesc)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,8 +112,7 @@ internal fun PortfolioCard(viewModel: ProfileEditViewModel, state: ProfileEditSt
                     i < photos.size + state.sending.size -> SendingTile(state.sending[i - photos.size].toString(), tile)
                     else -> AddTile(tile) {
                         // At least 2, or the phone's picker refuses to open
-                        val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = maxOf(2, room))
-                        Intents.start(context) { picker.launch(request) }
+                        choose(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, maxItems = maxOf(2, room)))
                     }
                 }
             }

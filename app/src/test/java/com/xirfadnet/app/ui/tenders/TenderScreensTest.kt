@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.input.ImeAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.xirfadnet.app.core.load.Loaded
 import com.xirfadnet.app.core.load.Pages
@@ -34,6 +35,7 @@ import com.xirfadnet.app.data.model.TenderDetail
 import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.reference.ReferenceData
 import com.xirfadnet.app.testing.FakeAuthRepository
+import com.xirfadnet.app.testing.keyOfLastField
 import com.xirfadnet.app.ui.navigation.LoginRoute
 import com.xirfadnet.app.ui.navigation.MyTendersRoute
 import com.xirfadnet.app.ui.navigation.Navigator
@@ -47,6 +49,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -170,6 +173,11 @@ class TenderScreensTest {
         compose.onNodeWithText("Publish my call for tenders").performScrollTo().performClick()
         compose.onNodeWithText("Project title", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("This field is required").onFirst().assertIsDisplayed()
+    }
+
+    @Test fun `the keyboard goes away after the last field`() {
+        show { TenderNewScreen(nav, newModel) }
+        assertEquals(ImeAction.Done, compose.keyOfLastField())
     }
 
     @Test fun `only people without an account read that they need none`() {

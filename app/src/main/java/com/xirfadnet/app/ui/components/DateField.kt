@@ -70,6 +70,7 @@ fun DateField(value: String, @StringRes label: Int, modifier: Modifier = Modifie
         FieldNote(null, hint?.let { stringResource(it) })
     }
     if (open) {
+        StopTyping()
         val before = value.takeIf { it.isNotBlank() }?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
         val picker = rememberDatePickerState(initialSelectedDateMillis = before?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli())
         DatePickerDialog(

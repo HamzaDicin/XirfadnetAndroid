@@ -45,6 +45,7 @@ import com.xirfadnet.app.ui.admin.AdminBadges
 import com.xirfadnet.app.ui.components.Hairline
 import com.xirfadnet.app.ui.components.PageGutter
 import com.xirfadnet.app.ui.components.QuietWhite
+import com.xirfadnet.app.ui.components.StopTyping
 import com.xirfadnet.app.ui.components.WhiteLine
 import com.xirfadnet.app.ui.components.XnIconButton
 import com.xirfadnet.app.ui.components.XnLogo
@@ -109,7 +110,10 @@ internal fun AdminMenu(state: DrawerState, page: AdminPage?, badges: AdminBadges
         nav.openTab(route)
     }
     LaunchedEffect(page) { if (state.targetValue == DrawerValue.Open) state.close() }
-    if (state.targetValue == DrawerValue.Open) LightStatusBar()
+    if (state.targetValue == DrawerValue.Open) {
+        LightStatusBar()
+        StopTyping()
+    }
     ModalNavigationDrawer(
         drawerContent = {
             // Always as wide, also when it is empty: how far it slides is measured when it is not open

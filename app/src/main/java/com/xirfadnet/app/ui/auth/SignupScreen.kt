@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role as SemanticsRole
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -119,14 +118,14 @@ internal fun SignupScreen(state: SignupUiState, form: SignupViewModel, onLogin: 
             if (f.role == Role.Employer) {
                 FormField(
                     f.email, form::onEmail, R.string.fields_email, error = state.errors[SignupField.Email], required = true, ltr = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false), autofill = ContentType.EmailAddress,
+                    keyboardType = KeyboardType.Email, autofill = ContentType.EmailAddress,
                     modifier = Modifier.testTag("signup_email"),
                 )
             }
             FormField(
                 state.password, form::onPassword, R.string.fields_password, error = state.errors[SignupField.Password],
                 hint = R.string.fields_passwordHint, required = true, ltr = true, password = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), autofill = ContentType.NewPassword,
+                keyboardType = KeyboardType.Password, autofill = ContentType.NewPassword, last = true,
                 modifier = Modifier.testTag("signup_password"),
             )
             Terms(f.terms, form::onTerms, state.errors[SignupField.Terms], onTerms)

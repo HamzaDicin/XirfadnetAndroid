@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -36,6 +38,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -58,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
@@ -176,7 +180,8 @@ private fun FieldFrame(
  * lets the phone's password manager fill the field. A longer text ([singleLine] = false) starts
  * [rows] lines high, never lower than the website's smallest box, and grows with what is typed.
  * [icon] is shown before the text. A label that is not shown above the field ([showLabel] = false)
- * stands in it as long as it is empty.
+ * stands in it as long as it is empty. The keyboard leads to the next field; after the [last] one it goes away, and then
+ * the form is sent if the page says how ([onDone]).
  */
 @Composable
 fun FormField(
@@ -199,14 +204,18 @@ fun FormField(
     rows: Int = TEXT_ROWS,
     icon: ImageVector? = null,
     showLabel: Boolean = true,
+    last: Boolean = false,
 ) {
     val style = MaterialTheme.typography.bodyLarge.copy(
         color = siteColors.foreground, textDirection = if (ltr) TextDirection.Ltr else TextDirection.Content,
     )
-    val options = if (singleLine && keyboardOptions.imeAction == ImeAction.Unspecified) {
-        keyboardOptions.copy(imeAction = if (onDone != null) ImeAction.Done else ImeAction.Next)
-    } else {
-        keyboardOptions
+    val options = keyboardOptions.forField(singleLine, last || onDone != null)
+    val stopTyping = rememberStopTyping()
+    val send: (() -> Unit)? = onDone?.let { done ->
+        {
+            stopTyping()
+            done()
+        }
     }
     val labelText = stringResource(label)
     val field = modifier.fillMaxWidth().errorTarget(error != null).semantics {
@@ -218,7 +227,7 @@ fun FormField(
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     if (password) {
-        PasswordField(value, onValueChange, field, style, options, onDone, enabled, source) { visible, toggle, input ->
+        PasswordField(value, onValueChange, field, style, options, send, enabled, source) { visible, toggle, input ->
             FieldFrame(
                 labelText, required, errorText, hintText, focused, FieldHeight, null, style, enabled,
                 trailing = { PasswordToggle(visible, toggle) },
@@ -234,7 +243,7 @@ fun FormField(
         enabled = enabled,
         textStyle = style,
         keyboardOptions = options,
-        keyboardActions = if (onDone != null) KeyboardActions(onDone = { onDone() }) else KeyboardActions.Default,
+        keyboardActions = if (send != null) KeyboardActions(onDone = { send() }) else KeyboardActions.Default,
         singleLine = singleLine,
         interactionSource = source,
         cursorBrush = SolidColor(siteColors.primary),
@@ -245,6 +254,19 @@ fun FormField(
                 (placeholder ?: labelText.takeIf { !showLabel }).takeIf { value.isEmpty() }, style, enabled, icon, input = input,
             )
         },
+    )
+}
+
+/**
+ * What the keyboard does if the page does not say: it leads to the next field, and it helps with ordinary text as in a browser,
+ * with capital letters and corrections, but not with addresses and passwords.
+ */
+private fun KeyboardOptions.forField(singleLine: Boolean, last: Boolean): KeyboardOptions {
+    val text = keyboardType == KeyboardType.Text || keyboardType == KeyboardType.Unspecified
+    return copy(
+        capitalization = if (text && capitalization == KeyboardCapitalization.Unspecified) KeyboardCapitalization.Sentences else capitalization,
+        autoCorrectEnabled = autoCorrectEnabled ?: text,
+        imeAction = if (singleLine && imeAction == ImeAction.Unspecified) (if (last) ImeAction.Done else ImeAction.Next) else imeAction,
     )
 }
 
@@ -359,15 +381,21 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
     )
 }
 
-/** A form-level error, announced by screen readers. */
+/** Why a form was refused, announced by screen readers. It comes into view: the button that was tapped may be far below it. */
 @Composable
 fun ErrorBanner(text: String, modifier: Modifier = Modifier) {
     val c = siteColors
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(text) {
+        withFrameNanos { } // after this one it has its place on the page
+        view.bringIntoView()
+    }
     Text(
         text,
         color = c.danger,
         style = MaterialTheme.typography.bodyMedium,
         modifier = modifier
+            .bringIntoViewRequester(view)
             .fillMaxWidth()
             .background(c.danger.copy(alpha = TINT), MaterialTheme.shapes.large)
             .padding(12.dp)

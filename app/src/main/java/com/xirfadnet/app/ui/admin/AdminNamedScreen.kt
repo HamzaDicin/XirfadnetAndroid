@@ -146,6 +146,7 @@ private fun NamedSheet(viewModel: AdminNamedViewModel, trades: Boolean) {
             }
             FormField(
                 form.sortOrder, { v -> edit { it.copy(sortOrder = v) } }, R.string.admin_named_order, ltr = true, keyboardType = KeyboardType.Number,
+                last = true,
             )
             SwitchBox(stringResource(R.string.admin_named_active), form.isActive, { v -> edit { it.copy(isActive = v) } })
             if (form.id != null) {

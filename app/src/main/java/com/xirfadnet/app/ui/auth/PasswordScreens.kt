@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,7 +59,7 @@ fun ForgotPasswordPage(nav: Navigator, viewModel: ForgotPasswordViewModel = hilt
         state.formError?.let { ErrorBanner(it.asString()) }
         FormField(
             state.email, viewModel::onEmail, R.string.fields_email, error = state.emailError, ltr = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),
+            keyboardType = KeyboardType.Email,
             onDone = viewModel::submit, autofill = ContentType.EmailAddress,
         )
         LoadingButton(stringResource(R.string.auth_sendReset), viewModel::submit, loading = state.loading)

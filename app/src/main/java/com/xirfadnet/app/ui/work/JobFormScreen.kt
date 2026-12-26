@@ -161,7 +161,7 @@ private fun Conditions(f: JobForm, e: Map<String, Int>, edit: ((JobForm) -> JobF
     FormField(
         f.payAmount, { v -> edit { it.copy(payAmount = v.filter(Char::isDigit)) } },
         if (f.payType == PayType.Daily) R.string.jobForm_payAmountDaily else R.string.jobForm_payAmountFixed,
-        error = e["pay"], required = true, keyboardType = KeyboardType.Number,
+        error = e["pay"], required = true, keyboardType = KeyboardType.Number, last = true,
     )
     val statuses = JobStatus.entries.map { PickerOption(it, stringResource(it.label)) }
     Picker(stringResource(R.string.jobForm_status), statuses, f.status, { v -> edit { it.copy(status = v) } }, Modifier.fillMaxWidth())

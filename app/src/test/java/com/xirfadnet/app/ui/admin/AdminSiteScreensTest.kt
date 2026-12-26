@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.input.ImeAction
 import androidx.lifecycle.SavedStateHandle
 import com.xirfadnet.app.R
 import com.xirfadnet.app.core.load.Loaded
@@ -24,6 +25,7 @@ import com.xirfadnet.app.data.model.NamedRow
 import com.xirfadnet.app.data.model.NamedTable
 import com.xirfadnet.app.data.model.SiteSettings
 import com.xirfadnet.app.testing.AdminScreenTest
+import com.xirfadnet.app.testing.keyOfLastField
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -69,6 +71,7 @@ class AdminNamedScreenTest : AdminScreenTest() {
     @Test fun `a trade is changed in a sheet`() {
         show()
         buttons("Edit").onFirst().performClick()
+        assertEquals("the key after the last field", ImeAction.Done, compose.keyOfLastField())
         texts("Maçon").onLast().performTextReplacement("Maçonne")
         texts("Mason").onLast().performTextReplacement("Bricklayer")
         texts("بنّاء").onLast().performTextReplacement("بناء")

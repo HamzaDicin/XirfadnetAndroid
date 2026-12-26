@@ -2,10 +2,16 @@ package com.xirfadnet.app.ui.components
 
 import android.app.Application
 import android.content.Context
+import android.text.InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
+import android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+import android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+import android.view.View
+import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,8 +31,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -37,9 +46,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -55,6 +67,7 @@ import com.xirfadnet.app.ui.profile.AvatarCard
 import com.xirfadnet.app.ui.profile.ProfileEditState
 import com.xirfadnet.app.ui.theme.XirfadNetTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -174,6 +187,86 @@ class ComponentsTest {
         compose.onNodeWithTag("name").performTextInput("Amina")
         assertEquals("Amina", name)
         compose.onNodeWithText("Full name", substring = true).assertExists()
+    }
+
+    @Test fun `the keyboard helps with ordinary text, and leaves addresses and passwords as they are typed`() {
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            XirfadNetTheme {
+                Column {
+                    FormField("", {}, R.string.fields_bio, Modifier.testTag("about"), singleLine = false)
+                    FormField("", {}, R.string.fields_fullName, Modifier.testTag("name"), keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words))
+                    FormField("", {}, R.string.fields_email, Modifier.testTag("e-mail"), keyboardType = KeyboardType.Email)
+                    FormField("", {}, R.string.fields_password, Modifier.testTag("password"), password = true, keyboardType = KeyboardType.Password)
+                }
+            }
+        }
+        fun help(field: String): Int {
+            compose.onNodeWithTag(field).performClick()
+            val asked = EditorInfo()
+            compose.runOnIdle { view.onCreateInputConnection(asked) }
+            return asked.inputType and (TYPE_TEXT_FLAG_CAP_SENTENCES or TYPE_TEXT_FLAG_CAP_WORDS or TYPE_TEXT_FLAG_AUTO_CORRECT)
+        }
+        assertEquals("a sentence begins with a capital letter", TYPE_TEXT_FLAG_CAP_SENTENCES or TYPE_TEXT_FLAG_AUTO_CORRECT, help("about"))
+        assertEquals("and every part of a name", TYPE_TEXT_FLAG_CAP_WORDS or TYPE_TEXT_FLAG_AUTO_CORRECT, help("name"))
+        for (field in listOf("e-mail", "password")) assertEquals(field, 0, help(field))
+    }
+
+    @Test fun `what opens over a page ends the typing there, or else the keyboard would come back over it`() {
+        var over by mutableStateOf("")
+        compose.setContent {
+            XirfadNetTheme {
+                Column {
+                    FormField("", {}, R.string.fields_bio, Modifier.testTag("field"))
+                    Picker("Trade", listOf(PickerOption(1, "Mason")), 1, {})
+                    DateField("", R.string.jobForm_startDate) {}
+                    FileField(R.string.fields_registrationDoc, null, {})
+                    AvatarCard(null, ProfileEditState(), {})
+                }
+                if (over == "dialog") ConfirmDialog("Delete?", "", "Delete", {}, {})
+                if (over == "sheet") XnSheet("Report", {}) {}
+            }
+        }
+        fun typingUntil(what: String, open: () -> Unit) {
+            compose.onNodeWithTag("field").performClick().assertIsFocused()
+            open()
+            compose.waitForIdle()
+            assertFalse(what, compose.onNodeWithTag("field").fetchSemanticsNode().config[SemanticsProperties.Focused])
+        }
+        typingUntil("a list") { compose.onNodeWithContentDescription("Trade, Mason").performClick() }
+        compose.onNodeWithText("Mason").performClick()
+        typingUntil("the calendar") { compose.onNodeWithContentDescription("Start date", substring = true).performClick() }
+        compose.onNodeWithText("Cancel").performClick()
+        typingUntil("a question") { over = "dialog" }
+        over = ""
+        typingUntil("a sheet") { over = "sheet" }
+        over = ""
+        typingUntil("the phone's files") { compose.onNodeWithText("Choose a file").performClick() }
+        typingUntil("the phone's pictures") { compose.onNodeWithText("Change photo").performClick() }
+    }
+
+    @Test fun `sending a form ends the typing, or else the answer could be behind the keyboard`() {
+        var sent = 0
+        compose.setContent {
+            XirfadNetTheme {
+                Column {
+                    FormField("", {}, R.string.fields_email, Modifier.testTag("email"), onDone = { sent++ })
+                    FormField("", {}, R.string.fields_password, Modifier.testTag("password"), password = true, onDone = { sent++ })
+                    XnButton("Send", { sent++ })
+                }
+            }
+        }
+        for (field in listOf("email", "password")) {
+            compose.onNodeWithTag(field).performClick().assertIsFocused().performImeAction()
+            compose.onNodeWithTag(field).assertIsNotFocused()
+        }
+        compose.onNodeWithTag("password").performClick()
+        compose.onNodeWithContentDescription("Show password").performClick()
+        compose.onNodeWithTag("password").assertIsFocused() // this one belongs to the field
+        compose.onNodeWithText("Send").performClick()
+        compose.onNodeWithTag("password").assertIsNotFocused()
+        assertEquals(3, sent)
     }
 
     @Test fun `a password can be typed and shown`() {
