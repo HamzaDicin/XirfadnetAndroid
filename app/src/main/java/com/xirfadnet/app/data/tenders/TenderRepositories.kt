@@ -25,8 +25,6 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -39,15 +37,6 @@ private fun mapError(e: Throwable) = e.toAppError()
 
 /** TENDER_AUTH_COLS: the public columns plus the poster's contact details (signed-in users only). */
 const val TENDER_AUTH_COLS = Selects.TENDER_PUBLIC + ", contact_phone, contact_whatsapp, contact_email"
-
-@Serializable
-private data class BidRow(
-    @SerialName("tender_id") val tenderId: String,
-    @SerialName("bidder_id") val bidderId: String,
-    val amount: Long,
-    @SerialName("duration_days") val durationDays: Int?,
-    val message: String,
-)
 
 /** Tender pages: detail and quotes, posting, management by private link, and "my tenders". */
 @Singleton
@@ -77,7 +66,13 @@ class TenderRepository @Inject constructor(private val supabase: SupabaseClient)
      * another phone, is sent as a new one. Returns it as the server has saved it.
      */
     suspend fun saveBid(tenderId: String, userId: String, existingId: String?, bid: BidInput): AppResult<TenderBid> = runCatchingApp(::mapError) {
-        val row = BidRow(tenderId, userId, bid.amount, bid.durationDays, bid.message.trim())
+        val row = buildJsonObject {
+            put("tender_id", tenderId)
+            put("bidder_id", userId)
+            put("amount", bid.amount)
+            put("duration_days", bid.durationDays) // also when it is empty: there may have been one before
+            put("message", bid.message.trim())
+        }
         val changed = existingId?.let { id ->
             supabase.from("tender_bids").update(row) {
                 select()

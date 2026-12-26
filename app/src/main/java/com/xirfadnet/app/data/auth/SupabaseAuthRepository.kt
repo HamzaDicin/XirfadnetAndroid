@@ -7,6 +7,7 @@ import com.xirfadnet.app.core.result.ErrorKind
 import com.xirfadnet.app.core.result.ErrorMapper
 import com.xirfadnet.app.core.result.getOrNull
 import com.xirfadnet.app.core.result.runCatchingApp
+import com.xirfadnet.app.core.result.toError
 import com.xirfadnet.app.data.db.UserCache
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Profile
@@ -91,9 +92,9 @@ class SupabaseAuthRepository @Inject constructor(
             // Supabase answers with a user without identities when the e-mail is already registered
             user?.identities?.isEmpty() == true
         }
-        val taken = created.getOrNull() == true || (created is AppResult.Failure && created.error.kind == ErrorKind.EmailTaken)
+        val known = created.getOrNull() == true || (created is AppResult.Failure && created.error.kind in ACCOUNT_MAY_EXIST)
         return when {
-            taken -> signInInsteadOf(address, input.password)
+            known -> signInInstead(address, input.password, refused = created as? AppResult.Failure ?: EMAIL_TAKEN)
             created is AppResult.Failure -> created
             supabase.auth.currentSessionOrNull() == null -> AppResult.Success(SignupOutcome.CheckEmail(address))
             else -> {
@@ -103,13 +104,13 @@ class SupabaseAuthRepository @Inject constructor(
         }
     }
 
-    /** As for the phone: the e-mail may be "taken" by this very sign-up, whose answer was lost. */
-    private suspend fun signInInsteadOf(address: String, password: String): AppResult<SignupOutcome> =
+    /** As for the phone: the account may have been created by this very sign-up, whose answer was lost. Otherwise it was [refused]. */
+    private suspend fun signInInstead(address: String, password: String, refused: AppResult.Failure): AppResult<SignupOutcome> =
         when (val r = openSession(address, password)) {
             is AppResult.Success -> AppResult.Success(SignupOutcome.SignedIn)
             is AppResult.Failure -> when {
                 r.error.kind == ErrorKind.EmailNotConfirmed -> AppResult.Success(SignupOutcome.CheckEmail(address))
-                r.isRefused() -> AppResult.Failure(ErrorMapper.error("already registered"))
+                r.isRefused() -> refused
                 else -> r
             }
         }
@@ -180,6 +181,11 @@ class SupabaseAuthRepository @Inject constructor(
     }
 
     private companion object {
+        val EMAIL_TAKEN = AppResult.Failure(ErrorKind.EmailTaken.toError())
+
+        /** A sign-up is refused like this when the e-mail has an account, or when a link was sent to it less than a minute ago. */
+        val ACCOUNT_MAY_EXIST = setOf(ErrorKind.EmailTaken, ErrorKind.RateLimited)
+
         val LINK_REFUSED = setOf(400, 401, 403, 404, 422)
 
         /** Seconds a Supabase access token lasts when the link does not say. */

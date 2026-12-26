@@ -239,6 +239,34 @@ class SupabaseAuthRepositoryTest {
         assertEquals("u1", auth.user.userId)
     }
 
+    /** Within a minute after an e-mail was sent to the same address, the server refuses to send another one. */
+    private fun FakeServer.justSent() = json(
+        """{"code":429,"error_code":"over_email_send_rate_limit","msg":"For security purposes, you can only request this after 54 seconds."}""",
+        HttpStatusCode.TooManyRequests,
+    )
+
+    @Test fun `an employer who signs up again at once is told of the e-mail that was sent`() = runTest(timeout = 30.seconds) {
+        val auth = repository(null) { request ->
+            if (request.url.encodedPath.endsWith("/token")) {
+                json("""{"code":400,"error_code":"email_not_confirmed","msg":"Email not confirmed"}""", HttpStatusCode.BadRequest)
+            } else {
+                justSent()
+            }
+        }
+        assertEquals(AppResult.Success(SignupOutcome.CheckEmail("amina@example.com")), auth.signUpEmployer(employer))
+    }
+
+    @Test fun `too many sign-ups are still too many`() = runTest(timeout = 30.seconds) {
+        val auth = repository(null) { request ->
+            if (request.url.encodedPath.endsWith("/token")) {
+                json("""{"code":"invalid_credentials","message":"Invalid login credentials"}""", HttpStatusCode.BadRequest)
+            } else {
+                justSent()
+            }
+        }
+        assertEquals(ErrorKind.RateLimited, (auth.signUpEmployer(employer) as AppResult.Failure).error.kind)
+    }
+
     @Test fun `an e-mail used by someone else is still refused`() = runTest(timeout = 30.seconds) {
         val auth = repository(null) { request ->
             if (request.url.encodedPath.endsWith("/token")) {

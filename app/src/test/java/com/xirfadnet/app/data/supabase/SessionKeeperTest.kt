@@ -7,6 +7,7 @@ import com.xirfadnet.app.data.market.Seen
 import com.xirfadnet.app.data.market.StatsRepository
 import com.xirfadnet.app.data.work.EmployerJobsRepository
 import com.xirfadnet.app.testing.FakeServer
+import com.xirfadnet.app.testing.accessToken
 import com.xirfadnet.app.testing.bearer
 import com.xirfadnet.app.testing.isRenewal
 import com.xirfadnet.app.testing.session
@@ -29,6 +30,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -125,6 +127,18 @@ class SessionKeeperTest {
         assertTrue(jobs.delete("j1") is AppResult.Success)
         assertEquals(1, server.requests.count { it.isRenewal })
         assertEquals("Bearer new", server.requests.last().bearer)
+    }
+
+    @Test fun `tokens with a short life are renewed in time, not all the time`() = runTest(timeout = 30.seconds) {
+        val server = FakeServer(this) {
+            delay(1.seconds)
+            json(sessionJson(accessToken(5.minutes), life = 5.minutes))
+        }
+        server.client(stored = session(accessToken(5.minutes), expiresIn = 5.minutes))
+        backgroundScope.launch { server.keeper.keepFresh() }
+        advanceTimeBy(1.hours)
+        val renewals = server.requests.count { it.isRenewal }
+        assertTrue("$renewals renewals in an hour", renewals in 12..20)
     }
 
     @Test fun `a visitor's request keeps the public key`() = runTest(timeout = 30.seconds) {

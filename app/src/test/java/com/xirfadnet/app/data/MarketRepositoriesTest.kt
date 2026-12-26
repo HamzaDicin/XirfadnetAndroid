@@ -4,14 +4,20 @@ import com.xirfadnet.app.core.result.AppResult
 import com.xirfadnet.app.data.market.JobFilter
 import com.xirfadnet.app.data.market.JobsRepository
 import com.xirfadnet.app.data.market.Seen
+import com.xirfadnet.app.data.market.TenderFilter
 import com.xirfadnet.app.data.market.TendersRepository
 import com.xirfadnet.app.data.market.WorkerFilter
 import com.xirfadnet.app.data.market.WorkerSort
 import com.xirfadnet.app.data.market.WorkersRepository
 import com.xirfadnet.app.data.market.sanitizeSearch
+import com.xirfadnet.app.data.messaging.NotificationsRepository
+import com.xirfadnet.app.data.model.AppNotification
 import com.xirfadnet.app.data.model.EmployerType
 import com.xirfadnet.app.data.model.Job
+import com.xirfadnet.app.data.model.Page
 import com.xirfadnet.app.data.model.PayType
+import com.xirfadnet.app.data.model.Tender
+import com.xirfadnet.app.data.model.WorkerSummary
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
@@ -98,6 +104,16 @@ class MarketRepositoriesTest {
         seen.jobs.add(rows(301..500, "old"))
         assertEquals("new", seen.jobs["j10"]?.title)
         assertNull(seen.jobs["j11"])
+    }
+
+    @Test fun `a list that has become shorter meanwhile just ends`() = runTest {
+        val refusal = """{"code":"PGRST103","details":"An offset of 24 was requested, but there are only 20 rows.","hint":null,
+            "message":"Requested range not satisfiable"}"""
+        fun shorter() = client(refusal, "*/20", HttpStatusCode.RequestedRangeNotSatisfiable)
+        assertEquals(AppResult.Success(Page<Job>(emptyList(), 24)), JobsRepository(shorter()).page(JobFilter(), 24, 12))
+        assertEquals(AppResult.Success(Page<WorkerSummary>(emptyList(), 24)), WorkersRepository(shorter()).page(WorkerFilter(), 24, 12))
+        assertEquals(AppResult.Success(Page<Tender>(emptyList(), 24)), TendersRepository(shorter()).page(TenderFilter(), 24, 12))
+        assertEquals(AppResult.Success(Page<AppNotification>(emptyList(), 24)), NotificationsRepository(shorter()).page("u1", 24, 20))
     }
 
     @Test fun `a permission error becomes a failure, not a crash`() = runTest {

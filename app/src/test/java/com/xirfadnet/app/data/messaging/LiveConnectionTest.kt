@@ -18,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -31,9 +32,10 @@ class LiveConnectionTest {
     private val told = mutableListOf<String>()
     private var sent = 0
 
-    private suspend fun TestScope.start(onConnect: suspend () -> Unit = {}) {
+    private suspend fun TestScope.start(listensAfter: Duration = Duration.ZERO, onConnect: suspend () -> Unit = {}) {
         requests = FakeServer(this) { json("0") }
-        server = FakeLive(requests.keeper)
+        server = FakeLive(requests.keeper, backgroundScope)
+        server.listensAfter = listensAfter
         server.onConnect = onConnect
         val client = requests.client(session(accessToken(), 50.minutes), server)
         live = LiveUpdates(
@@ -67,6 +69,15 @@ class LiveConnectionTest {
         start()
         assertTrue(hears())
         assertEquals("one connection, joined once", listOf(1), server.connections.map { it.joins })
+    }
+
+    @Test fun `what happened until the server listened is asked for`() = runTest(timeout = 30.seconds) {
+        start(listensAfter = 5.seconds)
+        assertFalse("the channel is joined, but the server does not listen yet", hears())
+        val before = changes.returns.value
+        advanceTimeBy(5.seconds)
+        assertEquals("the pages and the counts ask for what they have missed", before + 1, changes.returns.value)
+        assertTrue(hears())
     }
 
     @Test fun `a lost connection is opened again`() = runTest(timeout = 30.seconds) {

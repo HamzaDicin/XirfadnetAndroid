@@ -25,16 +25,15 @@ import com.xirfadnet.app.data.model.ReviewTab
 import com.xirfadnet.app.data.model.Role
 import com.xirfadnet.app.data.model.SiteSettings
 import com.xirfadnet.app.data.model.TenderTab
+import com.xirfadnet.app.data.supabase.part
 import com.xirfadnet.app.data.supabase.toAppError
 import com.xirfadnet.app.data.tenders.TENDER_AUTH_COLS
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.PostgrestRequestBuilder
-import io.github.jan.supabase.postgrest.result.PostgrestResult
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -77,19 +76,11 @@ suspend fun <T> everything(id: (T) -> Any, fetch: suspend (offset: Int, limit: I
     }
 }
 
-/** The rows of a list from [offset] on; the answer also tells how many there are in all. */
-private fun PostgrestRequestBuilder.piece(offset: Int, limit: Int) {
-    count(Count.EXACT)
-    range(offset.toLong(), (offset + limit - 1).toLong())
-}
-
 /** In the order of time; what came at the same moment never changes places, so that no row falls between two pieces. */
 private fun PostgrestRequestBuilder.byTime(order: Order = Order.DESCENDING) {
     order("created_at", order)
     order("id", order)
 }
-
-private inline fun <reified T : Any> PostgrestResult.page(): Page<T> = Page(decodeList<T>(), countOrNull() ?: 0)
 
 /**
  * Every admin query of the website's admin pages. Row-level security lets these through only
@@ -156,11 +147,10 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     /** Pending documents oldest first (a queue), the others newest first. */
     suspend fun documents(status: DocStatus, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminDocument>> = runCatchingApp(::mapError) {
         supabase.from("verification_documents")
-            .select(Columns.raw("*, user:profiles!verification_documents_user_id_fkey(id, full_name, role, avatar_url)")) {
+            .part<AdminDocument>(offset, limit, Columns.raw("*, user:profiles!verification_documents_user_id_fkey(id, full_name, role, avatar_url)")) {
                 filter { eq("status", status.name.lowercase()) }
                 byTime(if (status == DocStatus.Pending) Order.ASCENDING else Order.DESCENDING)
-                piece(offset, limit)
-            }.page<AdminDocument>()
+            }
     }
 
     suspend fun signedUrl(path: String): AppResult<String> = runCatchingApp(::mapError) {
@@ -185,15 +175,14 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- jobs ---
 
     suspend fun jobs(filter: JobFilter, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<Job>> = runCatchingApp(::mapError) {
-        supabase.from("jobs").select(Columns.raw(Selects.JOB)) {
+        supabase.from("jobs").part<Job>(offset, limit, Columns.raw(Selects.JOB)) {
             filter {
                 if (filter.search.isNotBlank()) ilike("title", "%${filter.search.trim()}%")
                 filter.status?.let { eq("status", it.name.lowercase()) }
                 filter.approved?.let { eq("is_approved", it) }
             }
             byTime()
-            piece(offset, limit)
-        }.page<Job>()
+        }
     }
 
     suspend fun updateJob(id: String, patch: JsonObject): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -211,7 +200,7 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- tenders ---
 
     suspend fun tenders(tab: TenderTab, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminTender>> = runCatchingApp(::mapError) {
-        supabase.from("tenders").select(Columns.raw("$TENDER_AUTH_COLS, tender_bids(count)")) {
+        supabase.from("tenders").part<AdminTender>(offset, limit, Columns.raw("$TENDER_AUTH_COLS, tender_bids(count)")) {
             filter {
                 when (tab) {
                     TenderTab.Pending -> eq("is_approved", false)
@@ -220,8 +209,7 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
                 }
             }
             byTime()
-            piece(offset, limit)
-        }.page<AdminTender>()
+        }
     }
 
     suspend fun updateTender(id: String, patch: JsonObject): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -237,11 +225,10 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- reports ---
 
     suspend fun reports(status: ReportStatus, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminReport>> = runCatchingApp(::mapError) {
-        supabase.from("reports").select(Columns.raw(REPORT_SELECT)) {
+        supabase.from("reports").part<AdminReport>(offset, limit, Columns.raw(REPORT_SELECT)) {
             filter { eq("status", status.name.lowercase()) }
             byTime()
-            piece(offset, limit)
-        }.page<AdminReport>()
+        }
     }
 
     /** The note typed now, or the one already saved (Reports.tsx setStatus). */
@@ -258,7 +245,7 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- reviews ---
 
     suspend fun reviews(tab: ReviewTab, offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<AdminReview>> = runCatchingApp(::mapError) {
-        supabase.from("reviews").select(Columns.raw(REVIEW_SELECT)) {
+        supabase.from("reviews").part<AdminReview>(offset, limit, Columns.raw(REVIEW_SELECT)) {
             filter {
                 when (tab) {
                     ReviewTab.Hidden -> eq("is_hidden", true)
@@ -267,8 +254,7 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
                 }
             }
             byTime()
-            piece(offset, limit)
-        }.page<AdminReview>()
+        }
     }
 
     suspend fun setReviewHidden(id: String, hidden: Boolean): AppResult<Unit> = runCatchingApp(::mapError) {
@@ -309,10 +295,9 @@ class AdminRepository @Inject constructor(private val supabase: SupabaseClient, 
     // --- inbox and settings ---
 
     suspend fun inbox(offset: Int = 0, limit: Int = ADMIN_PAGE): AppResult<Page<ContactMessage>> = runCatchingApp(::mapError) {
-        supabase.from("contact_messages").select {
+        supabase.from("contact_messages").part<ContactMessage>(offset, limit) {
             byTime()
-            piece(offset, limit)
-        }.page<ContactMessage>()
+        }
     }
 
     suspend fun setMessageRead(id: String, read: Boolean): AppResult<Unit> = runCatchingApp(::mapError) {

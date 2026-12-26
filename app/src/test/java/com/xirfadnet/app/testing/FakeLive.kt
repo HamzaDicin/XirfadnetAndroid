@@ -7,9 +7,11 @@ import io.github.jan.supabase.realtime.RealtimeProtocolVersion
 import io.github.jan.supabase.realtime.websocket.RealtimeWebsocket
 import io.github.jan.supabase.realtime.websocket.RealtimeWebsocketFactory
 import io.ktor.websocket.Frame
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.io.IOException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -23,10 +25,11 @@ import kotlin.time.Duration
 
 /**
  * The server's side of the live connection. It treats channels as the real one does: when the same one is joined a second
- * time over the same connection, that counts and the first is closed.
+ * time over the same connection, that counts and the first is closed. A join is confirmed at once, but what changes is only
+ * told from the moment the server says that it is listening to the database.
  */
 @OptIn(SupabaseInternal::class)
-class FakeLive(private val keeper: SessionKeeper) : RealtimeWebsocketFactory {
+class FakeLive(private val keeper: SessionKeeper, private val scope: CoroutineScope) : RealtimeWebsocketFactory {
     val connections = mutableListOf<Connection>()
 
     /** Runs before a connection is there; throws when there will be none. */
@@ -34,6 +37,9 @@ class FakeLive(private val keeper: SessionKeeper) : RealtimeWebsocketFactory {
 
     /** How long it takes to send something. */
     var sending = Duration.ZERO
+
+    /** How long after a join it takes until the server listens to the database. */
+    var listensAfter = Duration.ZERO
 
     /** What becomes of a join: [OK], [REFUSED], [UNANSWERED] (the channel is open, but the app does not know) or [LOST]. */
     var onJoin: () -> String = { OK }
@@ -53,6 +59,7 @@ class FakeLive(private val keeper: SessionKeeper) : RealtimeWebsocketFactory {
         var open = true
             private set
         private val joined = mutableMapOf<String, RealtimeMessage>()
+        private val listening = mutableSetOf<RealtimeMessage>()
         val channels: Set<String> get() = joined.keys
         private val incoming = Channel<Frame>(Channel.UNLIMITED)
         private var ref = 0
@@ -81,6 +88,15 @@ class FakeLive(private val keeper: SessionKeeper) : RealtimeWebsocketFactory {
             if (status != REFUSED) joined[message.topic] = message
             if (status != UNANSWERED) say(message, "phx_reply", reply(status, "postgres_changes" to wanted(message)))
             if (before != null) say(before, "phx_close")
+            if (status != REFUSED) scope.launch { listen(message) }
+        }
+
+        private suspend fun listen(join: RealtimeMessage) {
+            delay(listensAfter)
+            if (joined[join.topic] !== join) return
+            listening += join
+            val news = mapOf("extension" to "postgres_changes", "status" to OK, "message" to "Subscribed to PostgreSQL", "channel" to join.topic)
+            say(join, "system", JsonObject(news.mapValues { text(it.value) }))
         }
 
         /** The server ends the channel, as it does when the token it was joined with has ended. */
@@ -102,12 +118,12 @@ class FakeLive(private val keeper: SessionKeeper) : RealtimeWebsocketFactory {
                     "record" to JsonObject(row.mapValues { text(it.value) }),
                 ),
             )
-            val listening = joined.values.filter { join -> wanted(join).any { it.jsonObject["table"]?.jsonPrimitive?.content == table } }
-            listening.forEach { join ->
+            val told = joined.values.filter { join -> join in listening && wanted(join).any { it.jsonObject["table"]?.jsonPrimitive?.content == table } }
+            told.forEach { join ->
                 val ids = wanted(join).filter { it.jsonObject["table"]?.jsonPrimitive?.content == table }.map { it.jsonObject.getValue("id") }
                 say(join, "postgres_changes", JsonObject(mapOf("ids" to JsonArray(ids), "data" to change)))
             }
-            return listening.isNotEmpty()
+            return told.isNotEmpty()
         }
 
         private fun say(to: RealtimeMessage, event: String, payload: JsonObject = JsonObject(emptyMap())) {

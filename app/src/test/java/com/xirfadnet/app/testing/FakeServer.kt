@@ -120,7 +120,7 @@ fun accessToken(expiresIn: Duration = 50.minutes): String {
 }
 
 /** What the server answers to a sign-in or a renewal. */
-fun sessionJson(token: String, userId: String = "u1", email: String = "a@b.dj") = """
-    {"access_token":"$token","refresh_token":"refresh-$token","expires_in":3600,"token_type":"bearer",
+fun sessionJson(token: String, userId: String = "u1", email: String = "a@b.dj", life: Duration = 60.minutes) = """
+    {"access_token":"$token","refresh_token":"refresh-$token","expires_in":${life.inWholeSeconds},"token_type":"bearer",
      "user":{"id":"$userId","aud":"authenticated","email":"$email"}}
 """

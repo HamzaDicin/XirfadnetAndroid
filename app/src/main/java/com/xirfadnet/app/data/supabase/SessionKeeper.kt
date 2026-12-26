@@ -83,7 +83,7 @@ class SessionKeeper @Inject constructor(@ApplicationScope appScope: CoroutineSco
     }
 
     private suspend fun renewInTime(session: UserSession) {
-        delay(session.timeLeft() - RENEW_AHEAD)
+        delay(session.timeLeft() - minOf(RENEW_AHEAD, session.expiresIn.seconds * RENEW_SHARE))
         while (true) {
             try {
                 renew(session)
@@ -168,6 +168,9 @@ class SessionKeeper @Inject constructor(@ApplicationScope appScope: CoroutineSco
         /** A token must last at least this long for a request to leave with it. */
         val SPARE = 1.minutes
         val RENEW_AHEAD = 10.minutes
+
+        /** Not earlier than for this last part of a token's life: where tokens are short-lived, a new one would be due at once. */
+        const val RENEW_SHARE = 0.25
         val RETRY_DELAY = 15.seconds
 
         /** Answers that mean "sign in again"; anything else (busy, rate limit, …) is worth another try later. */

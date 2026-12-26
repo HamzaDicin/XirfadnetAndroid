@@ -13,15 +13,15 @@ import com.xirfadnet.app.data.model.TenderStatus
 import com.xirfadnet.app.data.model.TradeCount
 import com.xirfadnet.app.data.model.WorkerExtras
 import com.xirfadnet.app.data.model.WorkerSummary
+import com.xirfadnet.app.data.supabase.part
 import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
-import io.github.jan.supabase.postgrest.query.Count
 import io.github.jan.supabase.postgrest.query.Order
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -78,8 +78,7 @@ class JobsRepository @Inject constructor(private val supabase: SupabaseClient, p
     /** Open, approved jobs, newest first (Jobs.tsx). */
     suspend fun page(filter: JobFilter, offset: Int, limit: Int): AppResult<Page<Job>> = runCatchingApp(::mapError) {
         val search = sanitizeSearch(filter.q)
-        val result = supabase.from("jobs").select(Columns.raw(Selects.JOB)) {
-            count(Count.EXACT)
+        supabase.from("jobs").part<Job>(offset, limit, Columns.raw(Selects.JOB)) {
             filter {
                 eq("status", "open")
                 eq("is_approved", true)
@@ -94,9 +93,7 @@ class JobsRepository @Inject constructor(private val supabase: SupabaseClient, p
                 filter.pay?.let { eq("pay_type", if (it == PayType.Daily) "daily" else "fixed") }
             }
             order("created_at", Order.DESCENDING)
-            range(offset.toLong(), (offset + limit - 1).toLong())
-        }
-        Page(result.decodeList<Job>().also(seen.jobs::add), result.countOrNull() ?: 0)
+        }.also { seen.jobs.add(it.rows) }
     }
 
     suspend fun latest(): AppResult<List<Job>> = runCatchingApp(::mapError) {
@@ -122,8 +119,7 @@ private data class FavouriteRow(@SerialName("employer_id") val employerId: Strin
 @Singleton
 class WorkersRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen = Seen()) {
     suspend fun page(filter: WorkerFilter, offset: Int, limit: Int): AppResult<Page<WorkerSummary>> = runCatchingApp(::mapError) {
-        val result = supabase.from("worker_directory").select(Columns.ALL) {
-            count(Count.EXACT)
+        supabase.from("worker_directory").part<WorkerSummary>(offset, limit) {
             filter {
                 filter.tradeId?.let { contains("trade_ids", listOf(it)) }
                 filter.locationId?.let { eq("location_id", it) }
@@ -142,9 +138,7 @@ class WorkersRepository @Inject constructor(private val supabase: SupabaseClient
                 WorkerSort.Newest -> order("created_at", Order.DESCENDING)
             }
             order("id", Order.ASCENDING)
-            range(offset.toLong(), (offset + limit - 1).toLong())
-        }
-        Page(result.decodeList<WorkerSummary>().also(seen.workers::add), result.countOrNull() ?: 0)
+        }.also { seen.workers.add(it.rows) }
     }
 
     /** Verified first, then best rated (Home.tsx "featured"). */
@@ -210,8 +204,7 @@ class WorkersRepository @Inject constructor(private val supabase: SupabaseClient
 @Singleton
 class TendersRepository @Inject constructor(private val supabase: SupabaseClient, private val seen: Seen = Seen()) {
     suspend fun page(filter: TenderFilter, offset: Int, limit: Int): AppResult<Page<Tender>> = runCatchingApp(::mapError) {
-        val result = supabase.from("tenders").select(Columns.raw(Selects.TENDER_PUBLIC)) {
-            count(Count.EXACT)
+        supabase.from("tenders").part<Tender>(offset, limit, Columns.raw(Selects.TENDER_PUBLIC)) {
             filter {
                 eq("is_approved", true)
                 filter.status?.let { eq("status", it.name.lowercase()) }
@@ -219,9 +212,7 @@ class TendersRepository @Inject constructor(private val supabase: SupabaseClient
                 filter.locationId?.let { eq("location_id", it) }
             }
             order("created_at", Order.DESCENDING)
-            range(offset.toLong(), (offset + limit - 1).toLong())
-        }
-        Page(result.decodeList<Tender>().also(seen.tenders::add), result.countOrNull() ?: 0)
+        }.also { seen.tenders.add(it.rows) }
     }
 
     suspend fun latestOpen(): AppResult<List<Tender>> = runCatchingApp(::mapError) {

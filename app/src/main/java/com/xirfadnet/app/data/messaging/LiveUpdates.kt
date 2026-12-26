@@ -15,7 +15,6 @@ import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.HasRecord
 import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.decodeRecord
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.CoroutineScope
@@ -130,7 +129,7 @@ class LiveUpdates @Inject constructor(
         news.trySend(topicsOf(type) + Topic.Notifications)
     }
 
-    /** The connection is there. What happened before is not told, and may have come after the pages were loaded. */
+    /** The server tells every change from now on. What happened before is not told, and may have come after the pages were loaded. */
     fun connected() {
         changes.announce(Topic.Messages, Topic.Inbox, Topic.Notifications) // first: pages then load once for both
         changes.connected()
@@ -174,12 +173,14 @@ class LiveUpdates @Inject constructor(
                 .onEach { if (it is HasRecord) arrived(it.decodeRecord<Message>()) }
                 .launchIn(listening)
             postgresChangeFlow<PostgresAction>(schema = "public") { table = "conversations" }.onEach { inboxChanged() }.launchIn(listening)
-            status.filter { it == RealtimeChannel.Status.SUBSCRIBED }.onEach { connected() }.launchIn(listening)
+            // The channel is joined before the server listens to the database, which may take it some seconds
+            systemFlow().filter { it.extension == POSTGRES && it.status == "ok" }.onEach { connected() }.launchIn(listening)
         }
     }
 
     private companion object {
         const val MESSAGE_BUFFER = 16
+        const val POSTGRES = "postgres_changes"
         val MOMENT = 300.milliseconds
         val RECONNECT_AFTER = 15.seconds
     }

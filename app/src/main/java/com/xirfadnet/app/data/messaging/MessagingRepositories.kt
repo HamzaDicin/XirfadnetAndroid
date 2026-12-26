@@ -8,6 +8,7 @@ import com.xirfadnet.app.data.model.Conversation
 import com.xirfadnet.app.data.model.Inbox
 import com.xirfadnet.app.data.model.Message
 import com.xirfadnet.app.data.model.Page
+import com.xirfadnet.app.data.supabase.part
 import com.xirfadnet.app.data.supabase.toAppError
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
@@ -121,13 +122,10 @@ class MessagingRepository @Inject constructor(private val supabase: SupabaseClie
 @Singleton
 class NotificationsRepository @Inject constructor(private val supabase: SupabaseClient) {
     suspend fun page(userId: String, offset: Int, limit: Int): AppResult<Page<AppNotification>> = runCatchingApp(::mapError) {
-        val result = supabase.from("notifications").select {
-            count(Count.EXACT)
+        supabase.from("notifications").part<AppNotification>(offset, limit) {
             filter { eq("user_id", userId) }
             order("created_at", Order.DESCENDING)
-            range(offset.toLong(), offset + limit - 1L)
         }
-        Page(result.decodeList<AppNotification>(), result.countOrNull() ?: 0)
     }
 
     suspend fun unreadCount(userId: String): AppResult<Long> = runCatchingApp(::mapError) {
